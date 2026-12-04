@@ -1,0 +1,417 @@
+// Shotak — client-delivery photo site for photographers.
+// Flow: a photographer signs up, creates a gallery (title + password +
+// expiry), uploads full-quality originals, and shares a link with a
+// client. The client opens the link, enters the password, and downloads
+// the photos from a page branded with the photographer's own logo.
+//
+// Originals are kept FULL quality — no compression (that is the point
+// for photographers). Storage is Cloudflare R2 (same bucket as Mirsal,
+// keys namespaced under shotak/); the local driver mirrors it on disk
+// for tests. Expiry is enforced on read (no background cleanup in v1).
+import express from 'express';
+import multer from 'multer';
+import archiver from 'archiver';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createDb } from './lib/db.js';
+import { createStorage, mimeFromName } from './lib/storage.js';
+import {
+  hashPassword, checkPassword, issueToken, verifyToken,
+  issueGalleryToken, verifyGalleryToken, getSecret,
+} from './lib/auth.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 3000);
+const SITE_URL = (process.env.SITE_URL || 'https://shotak.codersapp.site').replace(/\/$/, '');
+const SECRET = getSecret();
+const EXPIRY_DAYS = [7, 30, 90];
+const DEFAULT_EXPIRY_DAYS = 30;
+const MAX_PHOTOS_PER_REQUEST = 20;
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024; // 25 MB each
+const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
+
+const db = createDb();
+const storage = createStorage();
+
+const app = express();
+app.use(express.json({ limit: '1mb' }));
+app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
+
+// ---- tiny in-memory rate limit (200 req / 60 s per IP on /api) ----
+const hits = new Map();
+app.use('/api', (req, res, next) => {
+  const now = Date.now();
+  const arr = (hits.get(req.ip) || []).filter((t) => now - t < 60_000);
+  arr.push(now); hits.set(req.ip, arr);
+  if (arr.length > 200) return res.status(429).json({ error: 'too many requests, try again in a minute' });
+  next();
+});
+
+const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+function safeName(name) {
+  return String(name || 'photo').replace(/[^\w.\-() ]+/g, '_').slice(0, 120) || 'photo';
+}
+
+function logoUrl(photographer) {
+  if (!photographer?.logo_key) return null;
+  const v = crypto.createHash('md5').update(photographer.logo_key).digest('hex').slice(0, 8);
+  return `/api/logo/${photographer.id}?v=${v}`;
+}
+
+function publicPhotographer(p) {
+  if (!p) return null;
+  return { id: p.id, name: p.name, email: p.email, logo_url: logoUrl(p), created_at: p.created_at };
+}
+
+function isExpired(gallery) {
+  return Date.now() > new Date(gallery.expires_at).getTime();
+}
+
+function isValidEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function requireAuth(req, res, next) {
+  const token = (req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  const photographerId = verifyToken(token, SECRET);
+  if (!photographerId) return res.status(401).json({ error: 'sign in required' });
+  const photographer = await db.getPhotographerById(photographerId);
+  if (!photographer) return res.status(401).json({ error: 'sign in required' });
+  req.photographer = photographer;
+  next();
+}
+
+// Public gallery lookup: 404 unknown, 410 expired. Never leaks the
+// file list or the password hash.
+async function loadPublicGallery(code, res) {
+  const gallery = await db.getGalleryByCode(code);
+  if (!gallery) { res.status(404).json({ error: 'gallery not found' }); return null; }
+  if (isExpired(gallery)) { res.status(410).json({ error: 'this gallery has expired' }); return null; }
+  return gallery;
+}
+
+// ---- API ----
+app.get('/api/health', (req, res) => res.json({ ok: true, db: db.kind, storage: storage.kind, now: new Date().toISOString() }));
+
+// ---- auth ----
+app.post('/api/auth/signup', ah(async (req, res) => {
+  const { email, password, name } = req.body || {};
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'a valid email is required' });
+  if (!password || String(password).length < 8) return res.status(400).json({ error: 'password must be at least 8 characters' });
+  if (!name || String(name).trim().length < 1 || String(name).length > 100) return res.status(400).json({ error: 'name is required (1-100 characters)' });
+  const existing = await db.getPhotographerByEmail(String(email).toLowerCase());
+  if (existing) return res.status(409).json({ error: 'this email is already registered — sign in instead' });
+  let photographer;
+  try {
+    photographer = await db.createPhotographer({
+      email: String(email).toLowerCase(),
+      password_hash: hashPassword(String(password)),
+      name: String(name).trim(),
+    });
+  } catch (e) {
+    // Race with a parallel signup for the same email (unique constraint).
+    if (String(e.message).includes('duplicate') || e.code === '23505') {
+      return res.status(409).json({ error: 'this email is already registered — sign in instead' });
+    }
+    throw e;
+  }
+  res.status(201).json({ token: issueToken(photographer.id, SECRET), photographer: publicPhotographer(photographer) });
+}));
+
+app.post('/api/auth/signin', ah(async (req, res) => {
+  const { email, password } = req.body || {};
+  const photographer = isValidEmail(email) ? await db.getPhotographerByEmail(String(email).toLowerCase()) : null;
+  if (!photographer || !checkPassword(String(password || ''), photographer.password_hash)) {
+    return res.status(401).json({ error: 'wrong email or password' });
+  }
+  res.json({ token: issueToken(photographer.id, SECRET), photographer: publicPhotographer(photographer) });
+}));
+
+// ---- me / logo ----
+app.get('/api/me', requireAuth, ah(async (req, res) => {
+  res.json({ photographer: publicPhotographer(req.photographer) });
+}));
+
+app.patch('/api/me', requireAuth, ah(async (req, res) => {
+  const { name } = req.body || {};
+  if (!name || String(name).trim().length < 1 || String(name).length > 100) {
+    return res.status(400).json({ error: 'name is required (1-100 characters)' });
+  }
+  const updated = await db.updatePhotographer(req.photographer.id, { name: String(name).trim() });
+  res.json({ photographer: publicPhotographer(updated) });
+}));
+
+// The logo is public (it brands the client's download page). Long cache;
+// the ?v= hash in the URL changes whenever the logo is replaced.
+app.get('/api/logo/:photographerId', ah(async (req, res) => {
+  const photographer = await db.getPhotographerById(req.params.photographerId);
+  if (!photographer?.logo_key) return res.status(404).json({ error: 'no logo yet' });
+  const url = await storage.presignedUrl(photographer.logo_key, 900).catch(() => null);
+  if (url) return res.redirect(url);
+  const head = await storage.headObject(photographer.logo_key);
+  if (!head.exists) return res.status(404).json({ error: 'logo not found' });
+  const obj = await storage.getObject(photographer.logo_key);
+  res.setHeader('Content-Type', obj.contentType || mimeFromName(photographer.logo_key));
+  res.setHeader('Content-Length', obj.size);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  obj.stream.pipe(res);
+}));
+
+const LOGO_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+const uploadLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_LOGO_BYTES } });
+app.post('/api/me/logo', requireAuth, (req, res, next) => {
+  uploadLogo.single('logo')(req, res, (err) => {
+    if (err) return next(err);
+    next();
+  });
+}, ah(async (req, res) => {
+  const file = req.file;
+  if (!file) return res.status(400).json({ error: 'no logo uploaded' });
+  const ext = LOGO_EXT[file.mimetype];
+  if (!ext) return res.status(415).json({ error: 'logo must be a JPEG, PNG, WebP or GIF image' });
+  const key = `shotak/logos/${req.photographer.id}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  await storage.putObject(key, file.buffer, file.mimetype);
+  const oldKey = req.photographer.logo_key;
+  const updated = await db.updatePhotographer(req.photographer.id, { logo_key: key });
+  if (oldKey && oldKey !== key) await storage.deleteObject(oldKey).catch(() => {});
+  res.json({ logo_url: logoUrl(updated) });
+}));
+
+// ---- galleries (owner) ----
+app.get('/api/galleries', requireAuth, ah(async (req, res) => {
+  const galleries = await db.listGalleriesByPhotographer(req.photographer.id);
+  res.json({ galleries: galleries.map((g) => ({
+    id: g.id, code: g.code, title: g.title, expires_at: g.expires_at,
+    created_at: g.created_at, file_count: g.file_count,
+    link: `${SITE_URL}/#/g/${g.code}`,
+  })) });
+}));
+
+app.post('/api/galleries', requireAuth, ah(async (req, res) => {
+  const { title, password, expiresInDays, expiresInHours } = req.body || {};
+  if (!title || String(title).trim().length < 1 || String(title).length > 100) {
+    return res.status(400).json({ error: 'title is required (1-100 characters)' });
+  }
+  if (!password || String(password).length < 4 || String(password).length > 32) {
+    return res.status(400).json({ error: 'gallery password must be 4-32 characters' });
+  }
+  let days = Number(expiresInDays);
+  if (!EXPIRY_DAYS.includes(days)) days = DEFAULT_EXPIRY_DAYS;
+  // expiresInHours is accepted for testing / fine-grained expiry; capped at 90 days.
+  let ttlMs = days * 24 * 3600 * 1000;
+  if (expiresInHours && Number(expiresInHours) > 0) {
+    ttlMs = Math.min(Number(expiresInHours) * 3600 * 1000, 90 * 24 * 3600 * 1000);
+  }
+  const gallery = await db.createGallery({
+    photographer_id: req.photographer.id,
+    title: String(title).trim(),
+    password_hash: hashPassword(String(password)),
+    expires_at: new Date(Date.now() + ttlMs).toISOString(),
+  });
+  res.status(201).json({
+    id: gallery.id, code: gallery.code, title: gallery.title,
+    expires_at: gallery.expires_at, link: `${SITE_URL}/#/g/${gallery.code}`,
+  });
+}));
+
+async function loadOwnedGallery(req, res) {
+  const gallery = await db.getGalleryById(req.params.id);
+  if (!gallery) { res.status(404).json({ error: 'gallery not found' }); return null; }
+  if (Number(gallery.photographer_id) !== Number(req.photographer.id)) {
+    res.status(403).json({ error: 'this gallery belongs to another photographer' });
+    return null;
+  }
+  return gallery;
+}
+
+app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const files = await db.listGalleryFiles(gallery.id);
+  res.json({
+    id: gallery.id, code: gallery.code, title: gallery.title,
+    expires_at: gallery.expires_at, created_at: gallery.created_at,
+    link: `${SITE_URL}/#/g/${gallery.code}`,
+    files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
+  });
+}));
+
+app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  await storage.deletePrefix(`shotak/galleries/${gallery.id}/`).catch(() => {});
+  await db.deleteGallery(gallery.id);
+  res.json({ ok: true });
+}));
+
+// Upload full-quality originals. Concurrency is enforced client-side
+// (3 at a time, like Mirsal); the server just accepts and records.
+const uploadPhotos = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES } });
+app.post('/api/galleries/:id/photos', requireAuth, (req, res, next) => {
+  uploadPhotos.array('photos', MAX_PHOTOS_PER_REQUEST)(req, res, (err) => {
+    if (err) return next(err);
+    next();
+  });
+}, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  if (isExpired(gallery)) return res.status(410).json({ error: 'this gallery has expired' });
+  const files = req.files || [];
+  if (!files.length) return res.status(400).json({ error: 'no photos uploaded' });
+  for (const f of files) {
+    if (!f.mimetype.startsWith('image/')) {
+      return res.status(415).json({ error: 'only images are accepted' });
+    }
+  }
+  const rows = [];
+  for (const f of files) {
+    const key = `shotak/galleries/${gallery.id}/${crypto.randomUUID()}-${safeName(f.originalname)}`;
+    await storage.putObject(key, f.buffer, f.mimetype);
+    rows.push({ r2_key: key, filename: f.originalname, size_bytes: f.size });
+  }
+  const saved = await db.addGalleryFiles(gallery.id, rows);
+  res.status(201).json({ files: saved.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })) });
+}));
+
+app.delete('/api/galleries/:id/photos/:fileId', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const file = await db.getGalleryFile(req.params.fileId);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(404).json({ error: 'photo not found' });
+  }
+  await storage.deleteObject(file.r2_key).catch(() => {});
+  await db.deleteGalleryFile(file.id);
+  res.json({ ok: true });
+}));
+
+// Owner preview of one of their own photos (drives the file grid in the
+// gallery detail page). Not a public route: owner auth required.
+app.get('/api/galleries/:id/file/:fileId', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const file = await db.getGalleryFile(req.params.fileId);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(404).json({ error: 'photo not found' });
+  }
+  const url = await storage.presignedUrl(file.r2_key, 900).catch(() => null);
+  if (url) return res.redirect(url);
+  const head = await storage.headObject(file.r2_key);
+  if (!head.exists) return res.status(404).json({ error: 'photo not found' });
+  const obj = await storage.getObject(file.r2_key);
+  res.setHeader('Content-Type', obj.contentType || mimeFromName(file.filename));
+  res.setHeader('Content-Length', obj.size);
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
+  obj.stream.pipe(res);
+}));
+
+// ---- public client flow ----
+app.get('/api/g/:code', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  const photographer = await db.getPhotographerById(gallery.photographer_id);
+  const files = await db.listGalleryFiles(gallery.id);
+  res.json({
+    code: gallery.code, title: gallery.title,
+    photographer_name: photographer?.name || '',
+    logo_url: photographer ? logoUrl(photographer) : null,
+    expires_at: gallery.expires_at, fileCount: files.length,
+  });
+}));
+
+app.post('/api/g/:code/unlock', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  if (!checkPassword(String(req.body?.password || ''), gallery.password_hash)) {
+    return res.status(401).json({ error: 'wrong password' });
+  }
+  const token = issueGalleryToken(gallery.code, SECRET);
+  const files = await db.listGalleryFiles(gallery.id);
+  res.json({
+    token,
+    files: files.map((f) => ({
+      id: f.id, filename: f.filename, size_bytes: f.size_bytes,
+      url: `/api/g/${gallery.code}/file/${f.id}?token=${encodeURIComponent(token)}`,
+    })),
+  });
+}));
+
+app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  if (!verifyGalleryToken(gallery.code, req.query.token, SECRET)) {
+    return res.status(401).json({ error: 'access token required' });
+  }
+  const file = await db.getGalleryFile(req.params.fileId);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(404).json({ error: 'photo not found' });
+  }
+  const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+  const url = await storage.presignedUrl(file.r2_key, 900, { ResponseContentDisposition: disposition }).catch(() => null);
+  if (url) return res.redirect(url);
+  const head = await storage.headObject(file.r2_key);
+  if (!head.exists) return res.status(404).json({ error: 'photo not found' });
+  const obj = await storage.getObject(file.r2_key);
+  res.setHeader('Content-Type', obj.contentType || mimeFromName(file.filename));
+  res.setHeader('Content-Length', obj.size);
+  res.setHeader('Content-Disposition', disposition);
+  obj.stream.pipe(res);
+}));
+
+// Download all as ONE zip. Before streaming, every file is checked; if
+// any is missing the request fails with the missing names instead of
+// silently delivering a short zip.
+app.get('/api/g/:code/zip', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  if (!verifyGalleryToken(gallery.code, req.query.token, SECRET)) {
+    return res.status(401).json({ error: 'access token required' });
+  }
+  const files = await db.listGalleryFiles(gallery.id);
+  const missing = [];
+  let totalBytes = 0;
+  for (const f of files) {
+    const h = await storage.headObject(f.r2_key);
+    if (!h.exists) missing.push(f.filename); else totalBytes += h.size;
+  }
+  if (missing.length) {
+    return res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
+  }
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="shotak-${gallery.code}.zip"`);
+  res.setHeader('X-Total-Bytes', String(totalBytes));
+  res.setHeader('X-File-Count', String(files.length));
+  const archive = archiver('zip', { zlib: { level: 1 } }); // store-ish: photos are already compressed
+  archive.on('error', (err) => { console.error(err); if (!res.headersSent) res.status(500).end(); else res.end(); });
+  archive.pipe(res);
+  for (const f of files) {
+    const obj = await storage.getObject(f.r2_key);
+    archive.append(obj.stream, { name: f.filename });
+  }
+  await archive.finalize();
+}));
+
+// ---- errors (incl. multer size/type errors) ----
+app.use((err, req, res, next) => {
+  if (err?.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'file is too large (max 25 MB per photo, 2 MB for the logo)' });
+  }
+  if (err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.code === 'LIMIT_FILE_COUNT') {
+    return res.status(400).json({ error: 'too many files in one request (max 20 photos)' });
+  }
+  console.error(err);
+  if (!res.headersSent) res.status(500).json({ error: 'something went wrong, please try again' });
+});
+
+// ---- static site + SPA fallback ----
+app.use(express.static(path.join(__dirname, 'public')));
+const sendIndex = (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html'));
+app.get('/g/:code', sendIndex);
+for (const page of ['about', 'privacy', 'terms']) {
+  app.get(`/${page}`, (req, res) => res.sendFile(path.join(__dirname, 'public', `${page}.html`)));
+}
+app.get('/', sendIndex);
+
+export default app;

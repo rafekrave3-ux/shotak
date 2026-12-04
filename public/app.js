@@ -1,0 +1,418 @@
+// Shotak — single-page app (Arabic RTL, v1 Arabic only).
+// Hash routes: #/ (landing or dashboard), #/dashboard, #/gallery/:id,
+// #/settings, #/g/:code (public client page).
+(function () {
+  'use strict';
+
+  const view = document.getElementById('view');
+  const nav = document.getElementById('topnav');
+  const toastEl = document.getElementById('toast');
+  const TOKEN_KEY = 'shotak_token';
+
+  let me = null; // {id, name, email, logo_url}
+
+  function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+  function setToken(t) { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }
+
+  async function api(path, opts) {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = getToken();
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(path, { ...(opts || {}), headers: { ...headers, ...((opts || {}).headers || {}) } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('خطأ ' + res.status));
+    return data;
+  }
+
+  async function apiForm(path, formData, method) {
+    const headers = {};
+    const token = getToken();
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(path, { method: method || 'POST', headers, body: formData });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('خطأ ' + res.status));
+    return data;
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2500);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function fmtDate(iso) {
+    try {
+      return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+    } catch { return String(iso || ''); }
+  }
+
+  function fmtSize(bytes) {
+    const n = Number(bytes || 0);
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' م.ب';
+    if (n >= 1024) return Math.round(n / 1024) + ' ك.ب';
+    return n + ' بايت';
+  }
+
+  function copyText(text, msg) {
+    const done = () => toast(msg || 'تم النسخ');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    } else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+
+  function renderNav() {
+    if (me) {
+      nav.innerHTML =
+        '<a href="#/dashboard">معارضي</a>' +
+        '<a href="#/settings">الإعدادات</a>' +
+        '<button id="nav-logout" type="button">تسجيل الخروج</button>';
+      document.getElementById('nav-logout').onclick = () => {
+        setToken(''); me = null; location.hash = '#/'; route();
+      };
+    } else {
+      nav.innerHTML = '<a href="#/" class="nav-cta">دخول / تسجيل</a>';
+    }
+  }
+
+  async function loadMe() {
+    if (!getToken()) { me = null; return; }
+    try {
+      const d = await api('/api/me');
+      me = d.photographer;
+    } catch { setToken(''); me = null; }
+  }
+
+  // ---- landing ----
+  function renderLanding() {
+    view.innerHTML =
+      '<section class="hero">' +
+        '<h1>سلّم صورك لعملائك <em>بأناقة</em></h1>' +
+        '<p>شوتك موقع تسليم الصور للمصورين: معرض خاص لكل جلسة تصوير، لينك وباسوورد للعميل، وصفحة تحميل عليها شعارك أنت.</p>' +
+      '</section>' +
+      '<section class="features">' +
+        '<div class="feature"><div class="ic">📸</div><h3>جودة كاملة</h3><p>الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط يقلل جودتها.</p></div>' +
+        '<div class="feature"><div class="ic">🔐</div><h3>لينك وباسوورد</h3><p>كل معرض ليه لينك خاص وباسوورد — العميل بس اللي يقدر يشوف صوره.</p></div>' +
+        '<div class="feature"><div class="ic">🎨</div><h3>شعارك على الصفحة</h3><p>صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.</p></div>' +
+        '<div class="feature"><div class="ic">⏳</div><h3>مدة تناسبك</h3><p>اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.</p></div>' +
+      '</section>' +
+      '<section class="auth-grid">' +
+        '<div class="card"><h2>حساب جديد</h2><p class="sub">اعمل حسابك كمصور في أقل من دقيقة.</p>' +
+          '<form id="f-signup">' +
+            '<label>الاسم<input type="text" name="name" required maxlength="100" placeholder="اسمك أو اسم الاستوديو"></label>' +
+            '<label>الإيميل<input type="email" name="email" required placeholder="you@example.com"></label>' +
+            '<label>كلمة السر<input type="password" name="password" required minlength="8" placeholder="٨ أحرف على الأقل"></label>' +
+            '<p class="err" id="e-signup"></p>' +
+            '<button class="btn accent" type="submit">إنشاء الحساب</button>' +
+          '</form></div>' +
+        '<div class="card"><h2>تسجيل الدخول</h2><p class="sub">عندك حساب؟ ادخل على معارضك.</p>' +
+          '<form id="f-signin">' +
+            '<label>الإيميل<input type="email" name="email" required placeholder="you@example.com"></label>' +
+            '<label>كلمة السر<input type="password" name="password" required placeholder="كلمة السر"></label>' +
+            '<p class="err" id="e-signin"></p>' +
+            '<button class="btn" type="submit">دخول</button>' +
+          '</form></div>' +
+      '</section>';
+
+    document.getElementById('f-signup').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-signup');
+      errEl.textContent = '';
+      try {
+        const d = await api('/api/auth/signup', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), email: fd.get('email'), password: fd.get('password') }) });
+        setToken(d.token); me = d.photographer;
+        location.hash = '#/dashboard'; route();
+      } catch (err) { errEl.textContent = err.message; }
+    };
+    document.getElementById('f-signin').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-signin');
+      errEl.textContent = '';
+      try {
+        const d = await api('/api/auth/signin', { method: 'POST', body: JSON.stringify({ email: fd.get('email'), password: fd.get('password') }) });
+        setToken(d.token); me = d.photographer;
+        location.hash = '#/dashboard'; route();
+      } catch (err) { errEl.textContent = err.message; }
+    };
+  }
+
+  // ---- dashboard ----
+  async function renderDashboard() {
+    view.innerHTML = '<div class="page-head"><div><h1>معارضي</h1><p>كل جلسة تصوير ليها معرض خاص بلينك وباسوورد.</p></div></div><div id="dash-body"><p class="hint">جارٍ التحميل…</p></div>';
+    const body = document.getElementById('dash-body');
+    let data;
+    try {
+      data = await api('/api/galleries');
+    } catch (err) {
+      body.innerHTML = '<p class="err">' + esc(err.message) + '</p>';
+      return;
+    }
+    const cards = data.galleries.map((g) => {
+      const expired = Date.now() > new Date(g.expires_at).getTime();
+      return '<article class="gcard">' +
+        '<h3>' + esc(g.title) + '</h3>' +
+        '<p class="meta">' + g.file_count + ' صورة · ينتهي ' + fmtDate(g.expires_at) + ' ' +
+          (expired ? '<span class="badge expired">منتهي</span>' : '<span class="badge">نشط</span>') + '</p>' +
+        '<div class="actions">' +
+          '<button class="btn sm" data-copy-link="' + esc(g.link) + '">نسخ اللينك</button>' +
+          '<a class="btn sm ghost" href="#/gallery/' + g.id + '">فتح المعرض</a>' +
+          '<button class="btn sm danger" data-del="' + g.id + '">حذف</button>' +
+        '</div></article>';
+    }).join('');
+    body.innerHTML =
+      '<div class="card" style="margin-bottom:20px"><h2>معرض جديد</h2><p class="sub">اعمل معرض لجلسة تصوير جديدة وشارك لينكه مع العميل.</p>' +
+        '<form id="f-new"><div class="form-row">' +
+          '<div><label>عنوان المعرض<input type="text" name="title" required maxlength="100" placeholder="مثال: فرح أحمد وسارة"></label></div>' +
+          '<div><label>باسوورد العميل<input type="text" name="password" required minlength="4" maxlength="32" placeholder="٤ أحرف على الأقل"></label></div>' +
+          '<div><label>المدة<select name="expiresInDays"><option value="7">٧ أيام</option><option value="30" selected>٣٠ يوم</option><option value="90">٩٠ يوم</option></select></label></div>' +
+          '<div style="flex:0 0 auto"><button class="btn accent" type="submit">إنشاء المعرض</button></div>' +
+        '</div><p class="err" id="e-new"></p></form></div>' +
+      (data.galleries.length ? '<div class="grid">' + cards + '</div>' : '<div class="empty">لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆</div>');
+
+    document.getElementById('f-new').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-new');
+      errEl.textContent = '';
+      try {
+        const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
+        toast('تم إنشاء المعرض — انسخ لينكه وابعته للعميل');
+        copyText(d.link, 'تم إنشاء المعرض — اللينك اتنسخ');
+        renderDashboard();
+      } catch (err) { errEl.textContent = err.message; }
+    };
+    body.querySelectorAll('[data-copy-link]').forEach((b) => {
+      b.onclick = () => copyText(b.getAttribute('data-copy-link'), 'اللينك اتنسخ — ابعته للعميل');
+    });
+    body.querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm('تحذف المعرض ده نهائياً بكل صوره؟')) return;
+        try {
+          await api('/api/galleries/' + b.getAttribute('data-del'), { method: 'DELETE' });
+          toast('تم حذف المعرض');
+          renderDashboard();
+        } catch (err) { toast(err.message); }
+      };
+    });
+  }
+
+  // ---- gallery detail ----
+  async function renderGalleryDetail(id) {
+    view.innerHTML = '<p class="hint">جارٍ التحميل…</p>';
+    let g;
+    try {
+      g = await api('/api/galleries/' + id);
+    } catch (err) {
+      view.innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a href="#/dashboard">← رجوع للمعارض</a></p>';
+      return;
+    }
+    const expired = Date.now() > new Date(g.expires_at).getTime();
+    view.innerHTML =
+      '<p><a href="#/dashboard">← رجوع للمعارض</a></p>' +
+      '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + g.files.length + ' صورة · ينتهي ' + fmtDate(g.expires_at) + (expired ? ' · <span class="badge expired">منتهي</span>' : '') + '</p></div>' +
+      '<button class="btn sm" id="copy-link">نسخ لينك العميل</button></div>' +
+      '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط. اختار لحد ٢٠ صورة في المرة (كل صورة لحد ٢٥ م.ب).</p>' +
+        '<input type="file" id="up-files" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
+        '<div class="upload-status" id="up-status"></div></div>' +
+      '<div id="files-wrap">' + filesHtml(g) + '</div>';
+
+    document.getElementById('copy-link').onclick = () => copyText(g.link, 'اللينك اتنسخ — ابعته للعميل');
+    const input = document.getElementById('up-files');
+    input.onchange = async () => {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      const status = document.getElementById('up-status');
+      status.innerHTML = '';
+      let next = 0, done = 0, failed = 0;
+      async function worker() {
+        while (next < files.length) {
+          const f = files[next++];
+          const row = document.createElement('div');
+          row.textContent = '⏳ ' + f.name + ' — جارٍ الرفع…';
+          status.appendChild(row);
+          const fd = new FormData();
+          fd.append('photos', f, f.name);
+          try {
+            await apiForm('/api/galleries/' + id + '/photos', fd);
+            row.innerHTML = '<span class="ok">✓ ' + esc(f.name) + ' — اترفعت</span>';
+            done++;
+          } catch (err) {
+            row.innerHTML = '<span class="bad">✕ ' + esc(f.name) + ' — ' + esc(err.message) + '</span>';
+            failed++;
+          }
+        }
+      }
+      await Promise.all([worker(), worker(), worker()]);
+      toast('اترفع ' + done + ' من ' + files.length + (failed ? ' — وفشل ' + failed : ''));
+      input.value = '';
+      try {
+        const fresh = await api('/api/galleries/' + id);
+        document.getElementById('files-wrap').innerHTML = filesHtml(fresh);
+        bindFileDeletes(fresh);
+      } catch { /* keep current list */ }
+    };
+    bindFileDeletes(g);
+  }
+
+  function filesHtml(g) {
+    if (!g.files.length) return '<div class="empty">لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆</div>';
+    return '<div class="files">' + g.files.map((f) =>
+      '<div class="file"><img loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '">' +
+      '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
+      '<div class="fbtns"><a class="btn ghost sm" href="/api/galleries/' + g.id + '/file/' + f.id + '" download="' + esc(f.filename) + '">تحميل</a>' +
+      '<button class="btn danger sm" data-delfile="' + f.id + '" type="button">حذف</button></div></div>'
+    ).join('') + '</div>';
+  }
+
+  function bindFileDeletes(g) {
+    document.querySelectorAll('[data-delfile]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm('تحذف الصورة دي من المعرض؟')) return;
+        try {
+          await api('/api/galleries/' + g.id + '/photos/' + b.getAttribute('data-delfile'), { method: 'DELETE' });
+          toast('تم حذف الصورة');
+          renderGalleryDetail(g.id);
+        } catch (err) { toast(err.message); }
+      };
+    });
+  }
+
+  // ---- settings ----
+  function renderSettings() {
+    view.innerHTML =
+      '<div class="page-head"><div><h1>الإعدادات</h1><p>اسمك وشعارك — الشعار بيظهر على صفحة تحميل العميل.</p></div></div>' +
+      '<div class="card" style="max-width:640px;margin-bottom:16px"><h2>الاسم</h2>' +
+        '<form id="f-name"><label>الاسم<input type="text" name="name" required maxlength="100" value="' + esc(me?.name || '') + '"></label>' +
+        '<p class="err" id="e-name"></p><button class="btn" type="submit">حفظ الاسم</button></form></div>' +
+      '<div class="card" style="max-width:640px"><h2>الشعار</h2><p class="sub">شعارك بيظهر كبير فوق صفحة تحميل العميل. صورة JPG أو PNG أو WebP لحد ٢ م.ب.</p>' +
+        (me?.logo_url ? '<div class="logo-preview"><img id="logo-now" src="' + esc(me.logo_url) + '" alt="الشعار الحالي"></div>' : '<p class="hint">لسه مفيش شعار — ارفع شعارك وهيظهر لعملائك.</p>') +
+        '<label>اختار صورة الشعار<input type="file" id="logo-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>' +
+        '<div class="logo-preview" id="logo-preview" hidden><img id="logo-img" alt="معاينة الشعار"></div>' +
+        '<p class="err" id="e-logo"></p>' +
+        '<button class="btn accent" id="logo-save" type="button" disabled>حفظ الشعار</button></div>';
+
+    document.getElementById('f-name').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-name');
+      errEl.textContent = '';
+      try {
+        const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ name: fd.get('name') }) });
+        me = d.photographer;
+        toast('تم حفظ الاسم');
+      } catch (err) { errEl.textContent = err.message; }
+    };
+    const fileInput = document.getElementById('logo-file');
+    const saveBtn = document.getElementById('logo-save');
+    fileInput.onchange = () => {
+      const f = fileInput.files?.[0];
+      if (!f) { saveBtn.disabled = true; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('logo-img').src = reader.result;
+        document.getElementById('logo-preview').hidden = false;
+        saveBtn.disabled = false;
+      };
+      reader.readAsDataURL(f);
+    };
+    saveBtn.onclick = async () => {
+      const f = fileInput.files?.[0];
+      if (!f) return;
+      const errEl = document.getElementById('e-logo');
+      errEl.textContent = '';
+      saveBtn.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('logo', f, f.name);
+        const d = await apiForm('/api/me/logo', fd);
+        me = { ...me, logo_url: d.logo_url };
+        toast('تم حفظ الشعار — هيظهر على صفحة العميل');
+        renderSettings();
+      } catch (err) {
+        errEl.textContent = err.message;
+        saveBtn.disabled = false;
+      }
+    };
+  }
+
+  // ---- public client page ----
+  async function renderPublicGallery(code) {
+    view.innerHTML = '<p class="hint" style="text-align:center">جارٍ التحميل…</p>';
+    let meta;
+    try {
+      meta = await api('/api/g/' + code);
+    } catch (err) {
+      view.innerHTML = '<div class="pub"><h1>المعرض غير موجود</h1><p class="by">' + esc(err.message) + '</p><p><a href="#/">شوتك — الرئيسية</a></p></div>';
+      return;
+    }
+    view.innerHTML =
+      '<div class="pub">' +
+        (meta.logo_url ? '<img class="logo" src="' + esc(meta.logo_url) + '" alt="شعار ' + esc(meta.photographer_name) + '">' : '') +
+        '<h1>' + esc(meta.title) + '</h1>' +
+        '<p class="by">تصوير: ' + esc(meta.photographer_name) + ' · ' + meta.fileCount + ' صورة · متاح لحد ' + fmtDate(meta.expires_at) + '</p>' +
+        '<div class="card lock"><h2>ادخل باسوورد المعرض</h2><p class="sub">الباسوورد اللي المصور بعتهولك مع اللينك.</p>' +
+          '<form id="f-unlock"><label>الباسوورد<input type="password" name="password" required></label>' +
+          '<p class="err" id="e-unlock"></p><button class="btn accent" type="submit">فتح الصور</button></form></div>' +
+        '<div id="pub-files"></div>' +
+      '</div>';
+
+    document.getElementById('f-unlock').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-unlock');
+      errEl.textContent = '';
+      try {
+        const d = await api('/api/g/' + code + '/unlock', { method: 'POST', body: JSON.stringify({ password: fd.get('password') }) });
+        const wrap = document.getElementById('pub-files');
+        wrap.innerHTML =
+          '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(code) + '/zip?token=' + encodeURIComponent(d.token) + '">تحميل الكل ZIP (' + d.files.length + ' صورة)</a></div>' +
+          '<div class="pubgrid">' + d.files.map((f) =>
+            '<div class="file"><img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '">' +
+            '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
+            '<div class="fbtns"><a class="btn ghost sm" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">تحميل</a></div></div>'
+          ).join('') + '</div>';
+        document.querySelector('.lock').style.display = 'none';
+      } catch (err) { errEl.textContent = err.message; }
+    };
+  }
+
+  // ---- router ----
+  async function route() {
+    const hash = location.hash || '#/';
+    const parts = hash.replace(/^#\/?/, '').split('/');
+    renderNav();
+    if (parts[0] === 'g' && parts[1]) {
+      await renderPublicGallery(parts[1]);
+      return;
+    }
+    if (!me) {
+      renderLanding();
+      return;
+    }
+    if (parts[0] === 'dashboard' || parts[0] === '') {
+      await renderDashboard();
+    } else if (parts[0] === 'gallery' && parts[1]) {
+      await renderGalleryDetail(parts[1]);
+    } else if (parts[0] === 'settings') {
+      renderSettings();
+    } else {
+      await renderDashboard();
+    }
+  }
+
+  window.addEventListener('hashchange', route);
+  loadMe().then(route);
+})();
