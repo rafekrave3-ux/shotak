@@ -43,7 +43,7 @@ const server = spawn('node', ['server.js'], {
   cwd: new URL('..', import.meta.url).pathname,
   env: {
     ...process.env, PORT: String(PORT), DB_DRIVER: 'local', STORAGE_DRIVER: 'local',
-    DATA_DIR: DATA, SESSION_SECRET: 'test-secret',
+    DATA_DIR: DATA, SESSION_SECRET: 'test-secret', CRON_SECRET: 'test-cron-secret',
     // OAuth stub endpoints (local fake Google / Facebook).
     GOOGLE_CLIENT_ID: 'test-google-client-id',
     GOOGLE_CLIENT_SECRET: 'test-google-secret',
@@ -267,9 +267,93 @@ try {
   check('short-lived gallery created (201)', r.status === 201, `code=${short.code}`);
   await sleep(4500);
   r = await fetch(`${BASE}/api/g/${short.code}`);
-  check('expired gallery meta (410)', r.status === 410, `got ${r.status}`);
+  check('expired gallery meta (404)', r.status === 404, `got ${r.status}`);
   r = await json('POST', `/api/g/${short.code}/unlock`, { password: 'abcd' });
-  check('expired gallery unlock (410)', r.status === 410, `got ${r.status}`);
+  check('expired gallery unlock (404)', r.status === 404, `got ${r.status}`);
+
+  // --- auto-delete of expired galleries (cron + lazy cleanup) ---
+  check('second server up for cron tests', await waitHealth2());
+  const readJson = (name) => {
+    try { return JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8')); } catch { return []; }
+  };
+  // Cron auth: no CRON_SECRET on server2 -> 503; wrong/missing -> 401.
+  r = await fetch(`${BASE2}/api/cron/cleanup`);
+  check('cleanup without CRON_SECRET configured (503)', r.status === 503, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/cron/cleanup`);
+  check('cleanup without secret rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer wrong-secret' } });
+  check('cleanup with wrong secret rejected (401)', r.status === 401, `got ${r.status}`);
+
+  // Expired gallery with files + an open event + a favorite + a testimonial.
+  r = await json('POST', '/api/galleries', { title: 'ينتهي ويتمسح', password: 'abcd', expiresInHours: 0.001 }, token1);
+  const g3 = await r.json();
+  check('cleanup gallery created (201)', r.status === 201);
+  const upFd3 = new FormData();
+  upFd3.append('photos', new Blob([jpeg(3)], { type: 'image/jpeg' }), 'c1.jpg');
+  upFd3.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'c2.jpg');
+  r = await fetch(`${BASE}/api/galleries/${g3.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd3 });
+  const up3 = await r.json();
+  check('cleanup gallery has 2 photos', r.status === 201 && up3.files.length === 2);
+  r = await json('POST', `/api/g/${g3.code}/unlock`, { password: 'abcd', client_ref: 'cleanupClient' });
+  const un3 = await r.json();
+  check('cleanup gallery unlocks before expiry (200)', r.status === 200 && !!un3.token);
+  await json('POST', `/api/g/${g3.code}/favorites?token=${encodeURIComponent(un3.token)}`, { file_id: up3.files[0].id, client_ref: 'cleanupClient' });
+  await json('POST', `/api/g/${g3.code}/testimonials?token=${encodeURIComponent(un3.token)}`, { text: 'شغل جميل', rating: 5, client_ref: 'cleanupClient' });
+  await sleep(4500);
+
+  // Upload batch cap: the server still takes at most 20 files per request.
+  r = await json('POST', '/api/galleries', { title: 'سقف الرفع', password: 'abcd', expiresInDays: 30 }, token1);
+  const capG = await r.json();
+  check('cap-test gallery created (201)', r.status === 201);
+  const bigFd = new FormData();
+  for (let i = 0; i < 21; i++) bigFd.append('photos', new Blob([jpeg(1)], { type: 'image/jpeg' }), `big-${i}.jpg`);
+  r = await fetch(`${BASE}/api/galleries/${capG.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: bigFd });
+  check('21 photos in one request rejected (400, max 20)', r.status === 400, `got ${r.status}`);
+  const okFd = new FormData();
+  for (let i = 0; i < 20; i++) okFd.append('photos', new Blob([jpeg(1)], { type: 'image/jpeg' }), `ok-${i}.jpg`);
+  r = await fetch(`${BASE}/api/galleries/${capG.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: okFd });
+  const okUp = await r.json();
+  check('20 photos in one request accepted (201, chunk size)', r.status === 201 && okUp.files.length === 20, `got ${r.status}`);
+
+  // The cron deletes the expired gallery (files + rows, incl. the
+  // favorites/events/testimonials cascade) and leaves live ones alone.
+  r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
+  const clean = await r.json();
+  check('cleanup deletes the expired gallery (200, counts)', r.status === 200 && clean.deletedGalleries >= 1 && clean.deletedFiles === 2, JSON.stringify(clean));
+  r = await fetch(`${BASE}/api/g/${g3.code}`);
+  check('cleaned gallery is gone (404)', r.status === 404);
+  r = await json('GET', `/api/galleries/${g3.id}`, undefined, token1);
+  check('cleaned gallery detail gone (404)', r.status === 404);
+  check('cleaned gallery rows gone (files + favorites + events + testimonials)',
+    !readJson('galleries.json').some((g) => g.id === g3.id)
+    && !readJson('gallery_files.json').some((f) => f.gallery_id === g3.id)
+    && !readJson('gallery_favorites.json').some((x) => x.gallery_id === g3.id)
+    && !readJson('gallery_events.json').some((x) => x.gallery_id === g3.id)
+    && !readJson('gallery_testimonials.json').some((x) => x.gallery_id === g3.id));
+  check('cleaned gallery files gone from storage', !fs.existsSync(path.join(DATA, 'shotak', 'galleries', String(g3.id))));
+  r = await json('GET', `/api/galleries/${capG.id}`, undefined, token1);
+  check('non-expired gallery untouched by cleanup (200, 20 files)', r.status === 200 && (await r.json()).files.length === 20);
+  r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
+  const clean2 = await r.json();
+  check('second cleanup run deletes nothing', r.status === 200 && clean2.deletedGalleries === 0 && clean2.deletedFiles === 0, JSON.stringify(clean2));
+
+  // Lazy cleanup: accessing an expired gallery returns 404 and the
+  // gallery is deleted in the background.
+  r = await json('POST', '/api/galleries', { title: 'ينتهي لوحده', password: 'abcd', expiresInHours: 0.001 }, token1);
+  const g4 = await r.json();
+  check('lazy-cleanup gallery created (201)', r.status === 201);
+  const upFd4 = new FormData();
+  upFd4.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'l1.jpg');
+  r = await fetch(`${BASE}/api/galleries/${g4.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd4 });
+  check('lazy-cleanup gallery has 1 photo', r.status === 201);
+  await sleep(4500);
+  r = await json('POST', `/api/g/${g4.code}/unlock`, { password: 'abcd' });
+  check('expired gallery unlock returns 404 (and cleans up)', r.status === 404, `got ${r.status}`);
+  await sleep(1000); // background cleanup finishes
+  check('lazy-cleaned gallery rows gone',
+    !readJson('galleries.json').some((g) => g.id === g4.id)
+    && !readJson('gallery_files.json').some((f) => f.gallery_id === g4.id));
+  check('lazy-cleaned gallery files gone from storage', !fs.existsSync(path.join(DATA, 'shotak', 'galleries', String(g4.id))));
 
   // --- static pages ---
   r = await fetch(`${BASE}/`);
@@ -398,6 +482,139 @@ try {
   r = await fetch(`${BASE}/api/auth/facebook/callback?code=fbcode2&state=${encodeURIComponent(fState3)}`, { redirect: 'manual' });
   check('facebook callback without email redirects to auth-error=no-email', r.status === 302 && (r.headers.get('location') || '').includes('auth-error=no-email'));
   stub.facebookEmail = 'oauth-fb@example.com';
+
+  // --- favorites / activity / testimonials ---
+  // Fresh gallery with 2 photos for the new features.
+  r = await json('POST', '/api/galleries', { title: 'فرح التفاعلات', password: 'client77', expiresInDays: 30 }, token1);
+  const g2 = await r.json();
+  check('features gallery created (201)', r.status === 201);
+  const gid2 = g2.id; const code2 = g2.code;
+  const upFd2 = new FormData();
+  upFd2.append('photos', new Blob([jpeg(3)], { type: 'image/jpeg' }), 'f1.jpg');
+  upFd2.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'f2.jpg');
+  r = await fetch(`${BASE}/api/galleries/${gid2}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd2 });
+  const up2 = await r.json();
+  check('features gallery has 2 photos', r.status === 201 && up2.files.length === 2);
+  const [fid1, fid2] = up2.files.map((f) => f.id);
+  const CLIENT_A = 'clientA';
+  const CLIENT_B = 'clientB';
+  r = await json('POST', `/api/g/${code2}/unlock`, { password: 'client77', client_ref: CLIENT_A });
+  const un2 = await r.json();
+  check('features unlock (200, token)', r.status === 200 && !!un2.token);
+  const tok2 = un2.token;
+
+  // favorites: auth + validation
+  r = await json('POST', `/api/g/${code2}/favorites`, { file_id: fid1, client_ref: CLIENT_A });
+  check('favorite without token rejected (401)', r.status === 401);
+  r = await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: fid1, client_ref: '' });
+  check('favorite with empty client_ref rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: 999999, client_ref: CLIENT_A });
+  check('favorite of unknown photo rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: fid1, client_ref: 'bad ref!' });
+  check('favorite with invalid client_ref rejected (400)', r.status === 400);
+  // toggle on
+  r = await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: fid1, client_ref: CLIENT_A });
+  let favBody = await r.json();
+  check('favorite toggle on (200, favorited true, count 1)', r.status === 200 && favBody.favorited === true && favBody.count === 1);
+  r = await fetch(`${BASE}/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_A}`);
+  let mine = await r.json();
+  check('my favorites list the photo', r.status === 200 && mine.favorites.length === 1 && mine.favorites[0] === fid1);
+  // second client favorites both photos — isolation between clients
+  await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: fid1, client_ref: CLIENT_B });
+  await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: fid2, client_ref: CLIENT_B });
+  r = await fetch(`${BASE}/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_B}`);
+  mine = await r.json();
+  check('second client favorites are isolated (2 photos)', mine.favorites.length === 2);
+  r = await fetch(`${BASE}/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_A}`);
+  mine = await r.json();
+  check('first client still sees only their 1 favorite', mine.favorites.length === 1);
+  // owner summary
+  r = await json('GET', `/api/galleries/${gid2}/favorites`, undefined, token1);
+  const sum = await r.json();
+  check('owner favorites summary (file1 count 2, file2 count 1)', r.status === 200 && sum.byFile.find((x) => x.file_id === fid1)?.count === 2 && sum.byFile.find((x) => x.file_id === fid2)?.count === 1, JSON.stringify(sum.byFile));
+  check('owner favorites byClient lists both clients', sum.byClient.length === 2 && sum.byClient.find((c) => c.client_ref === CLIENT_B)?.file_ids.length === 2);
+  r = await json('GET', `/api/galleries/${gid2}/favorites`, undefined, token2);
+  check('cross-owner favorites summary rejected (403)', r.status === 403);
+  // toggle off
+  r = await json('POST', `/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}`, { file_id: fid1, client_ref: CLIENT_A });
+  favBody = await r.json();
+  check('favorite toggle off (200, favorited false, count 1)', r.status === 200 && favBody.favorited === false && favBody.count === 1);
+  r = await fetch(`${BASE}/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_A}`);
+  mine = await r.json();
+  check('my favorites empty after toggle off', mine.favorites.length === 0);
+
+  // activity: unlock + download + zip are logged
+  r = await fetch(`${BASE}/api/g/${code2}/file/${fid1}?token=${encodeURIComponent(tok2)}`);
+  check('features file download (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${code2}/zip?token=${encodeURIComponent(tok2)}`);
+  check('features zip download (200)', r.status === 200);
+  r = await json('GET', '/api/me/activity', undefined, token1);
+  const act = await r.json();
+  const act2 = act.events.filter((e) => e.gallery_title === 'فرح التفاعلات');
+  const types2 = act2.map((e) => e.type);
+  check('activity lists open/download/zip for the gallery', r.status === 200 && types2.includes('open') && types2.includes('download') && types2.includes('zip'), JSON.stringify(types2));
+  check('activity download row carries the filename', act2.some((e) => e.type === 'download' && typeof e.filename === 'string' && e.filename.includes('f1')));
+  check('activity open row carries the client_ref', act2.some((e) => e.type === 'open' && e.client_ref === CLIENT_A));
+  r = await json('GET', '/api/me/activity');
+  check('activity without token rejected (401)', r.status === 401);
+  r = await json('GET', '/api/me/activity', undefined, token2);
+  const actOther = await r.json();
+  check('other photographer sees no events from my galleries', r.status === 200 && actOther.events.every((e) => e.gallery_title !== 'فرح التفاعلات'));
+
+  // testimonials: validation
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: '', client_ref: CLIENT_A });
+  check('empty testimonial rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'x'.repeat(501), client_ref: CLIENT_A });
+  check('testimonial over 500 chars rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'جميل', rating: 6, client_ref: CLIENT_A });
+  check('rating 6 rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'جميل', rating: 0, client_ref: CLIENT_A });
+  check('rating 0 rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'جميل', client_ref: '' });
+  check('testimonial without client_ref rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${code2}/testimonials`, { text: 'جميل', client_ref: CLIENT_A });
+  check('testimonial without token rejected (401)', r.status === 401);
+  // create
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'أحلى صور شفتها', rating: 5, name: 'أحمد', client_ref: CLIENT_A });
+  let testi = await r.json();
+  check('testimonial created (201)', r.status === 201 && testi.testimonial.text === 'أحلى صور شفتها' && testi.testimonial.rating === 5 && testi.testimonial.client_name === 'أحمد');
+  const tid = testi.testimonial.id;
+  // upsert: same client posts again — same id, updated text
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'تعديل: شغل ممتاز', rating: 4, client_ref: CLIENT_A });
+  testi = await r.json();
+  check('testimonial upsert keeps one row per client', r.status === 201 && testi.testimonial.id === tid && testi.testimonial.text === 'تعديل: شغل ممتاز' && testi.testimonial.rating === 4);
+  // own testimonial fetch
+  r = await fetch(`${BASE}/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_A}`);
+  const own = await r.json();
+  check('own testimonial fetch returns the submitted row', r.status === 200 && own.testimonial && own.testimonial.id === tid);
+  r = await fetch(`${BASE}/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_B}`);
+  const ownB = await r.json();
+  check('client without testimonial gets null', r.status === 200 && ownB.testimonial === null);
+  // owner list + delete
+  r = await json('GET', `/api/galleries/${gid2}/testimonials`, undefined, token1);
+  const tlist = await r.json();
+  check('owner testimonials list (1 row)', r.status === 200 && tlist.testimonials.length === 1);
+  r = await json('GET', `/api/galleries/${gid2}/testimonials`, undefined, token2);
+  check('cross-owner testimonials list rejected (403)', r.status === 403);
+  r = await json('DELETE', `/api/galleries/${gid2}/testimonials/${tid}`, undefined, token2);
+  check('cross-owner testimonial delete rejected (403)', r.status === 403);
+  r = await json('DELETE', `/api/galleries/${gid2}/testimonials/999999`, undefined, token1);
+  check('delete of unknown testimonial rejected (404)', r.status === 404);
+  r = await json('DELETE', `/api/galleries/${gid2}/testimonials/${tid}`, undefined, token1);
+  check('owner deletes testimonial (200)', r.status === 200);
+  r = await json('GET', `/api/galleries/${gid2}/testimonials`, undefined, token1);
+  check('testimonials empty after delete', (await r.json()).testimonials.length === 0);
+
+  // client code markers (favorites + activity + story cards)
+  const clientJs = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const clientCss = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  check('client has favorites UI (heart button + filter chip)', clientJs.includes('fav-btn') && clientJs.includes('المفضلة'));
+  check('client has testimonial box (رأيك يهمنا + stars)', clientJs.includes('رأيك يهمنا') && clientJs.includes('stars-pick'));
+  check('client has story card + canvas PNG download (1080x1920)', clientJs.includes('story-card') && clientJs.includes('تحميل كصورة') && clientJs.includes('1080') && clientJs.includes('1920'));
+  check('client has activity section on dashboard', clientJs.includes('آخر النشاطات') && clientJs.includes('اليوم'));
+  check('css has story-card 9:16 + fav + stars styles', clientCss.includes('story-card') && clientCss.includes('9/16') && clientCss.includes('fav-btn') && clientCss.includes('stars-pick'));
+  check('client caps selection at 200 and uploads in chunks of 20 (progress bar)', clientJs.includes('MAX_SELECT_FILES = 200') && clientJs.includes('UPLOAD_CHUNK_SIZE = 20') && clientJs.includes('اخترت ') && clientJs.includes('جارٍ رفع ') && clientJs.includes('لحد ٢٠٠ صورة في المرة'));
+  check('css has upload progress bar styles', clientCss.includes('up-progress') && clientCss.includes('up-progress-bar'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

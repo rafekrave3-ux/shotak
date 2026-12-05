@@ -37,6 +37,7 @@ npm start       # http://127.0.0.1:3000
 | `R2_SECRET_ACCESS_KEY` | نفس مفاتيح R2 بتاع مرسال |
 | `R2_BUCKET` | `mirsal` (نفس الباكت — مفاتيح شوتك تحت prefix `shotak/`) |
 | `SITE_URL` | `https://shotak.codersapp.site` (اختياري — دي القيمة الافتراضية) |
+| `CRON_SECRET` | سر عشوائي طويل لحماية endpoint التنظيف اليومي (`GET /api/cron/cleanup`) — لازم يتظبط في Production عشان الكرون يشتغل |
 
 مفيش أي قيمة سرية مكتوبة في الملفات — كل الأسرار في env vars بس.
 
@@ -91,10 +92,96 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `photographers` (id, email unique, password_hash scrypt (nullable — حسابات السوشيال مالهاش كلمة سر), auth_provider: google/facebook/null, name, logo_key, created_at)
 - `galleries` (id, photographer_id FK CASCADE, code unique ٨ حروف، title، password_hash scrypt، expires_at، created_at)
 - `gallery_files` (id, gallery_id FK CASCADE, r2_key, filename, size_bytes, created_at)
+- `gallery_favorites` (id, gallery_id FK CASCADE, file_id FK CASCADE, client_ref, created_at, unique (gallery_id, file_id, client_ref))
+- `gallery_events` (id, gallery_id FK CASCADE, type: open/download/zip, file_id nullable FK CASCADE, client_ref nullable, created_at)
+- `gallery_testimonials` (id, gallery_id FK CASCADE, client_name nullable, rating 1-5 nullable, text 1-500, client_ref, created_at, unique (gallery_id, client_ref))
+
+### اختيارات العميل (المفضلة ❤)
+
+العميل المجهول (من غير حساب) بياخد `client_ref` عشوائي بيتولد في
+المتصفح وبيتحفظ في localStorage — هو اللي بيربط اختياراته ورأيه ببعض
+عبر الزيارات.
+
+- `POST /api/g/:code/favorites?token=…` `{file_id, client_ref}` — بيبدّل
+  المفضلة (نفس النداء مرتين بيلغيها)؛ بيرجع `{favorited, file_id, count}`
+- `GET /api/g/:code/favorites?token=…&client_ref=…` — صور العميل المفضلة
+- `GET /api/galleries/:id/favorites` — مالك المعرض بس؛ `{byFile: [{file_id, filename, count, clients}], byClient: [{client_ref, file_ids, created_at}]}`
+- الواجهة: قلب 🤍/❤️ على كل صورة في صفحة العميل (تبديل فوري متفائل)
+  + شريحة «المفضلة ❤ (N)» لعرض المفضلة بس؛ وفي صفحة تفاصيل المعرض
+  شارة ❤ بعدد الاختيارات على كل صورة + قسم «اختيارات العملاء» بيعرض
+  كل عميل مجهول اختار إيه (مصغرات).
+
+### إشعارات النشاط (داخل الموقع بس)
+
+كل فتح/تحميل بيتسجل في `gallery_events` — fire-and-forget، فشل
+التسجيل عمره ما يبوظ العملية الأصلية:
+
+- `open` عند فتح المعرض بالباسوورد (مع `client_ref` لو اتبعت)،
+  `download` عند تحميل صورة واحدة، `zip` عند تحميل ZIP الكل.
+- `GET /api/me/activity` — مالك الحساب بس؛ آخر ٥٠ حدث (الأحدث أولاً)،
+  كل حدث معاه عنوان المعرض واسم الصورة لو موجود.
+- الواجهة: قسم «آخر النشاطات» في لوحة التحكم تحت المعارض، بأوقات
+  نسبية («منذ ٥ دقائق»، «أمس») + شريحة «اليوم (N)»؛ ولو مفيش نشاط
+  بيظهر «لا يوجد نشاط بعد». مفيش إيميل — الإشعار داخل الموقع بس.
+
+### رأي العميل (شهادة جاهزة للستوري)
+
+بعد ما العميل يشوف صوره بيقدر يكتب رأيه من صندوق «رأيك يهمنا» تحت
+شبكة الصور: الاسم اختياري، ٥ نجوم اختيارية، ونص الرأي ١–٥٠٠ حرف.
+رأي واحد لكل عميل في كل معرض — الإرسال التاني بيحدّث نفس الصف
+(upsert). لو العميل بعت رأيه قبل كده الصندوق بيختفي وبيظهر رأيه
+مع زرار «تعديل رأيي».
+
+- `POST /api/g/:code/testimonials?token=…` `{name?, rating? 1-5, text 1-500, client_ref}` → 201 (400 لو النص فاضي/أطول من ٥٠٠ أو التقييم خارج ١–٥)
+- `GET /api/g/:code/testimonials?token=…&client_ref=…` — رأي العميل نفسه (أو null)
+- `GET /api/galleries/:id/testimonials` · `DELETE /api/galleries/:id/testimonials/:testimonialId` — مالك المعرض بس
+- الواجهة (صفحة تفاصيل المعرض): قسم «آراء العملاء» — كل رأي كارت
+  ستوري ٩:١٦ (خلفية التدرج البنفسجي→الوردي، شعار المصور واسمه فوق،
+  كلام العميل كبير بخط Cairo، نجوم ذهبية، اسم العميل، و«شوتك» تحت)
+  + أزرار: «نسخ النص»، «تحميل كصورة» (بيرسم الكارت على canvas
+  ١٠٨٠×١٩٢٠ بالـ gradient والنص والنجوم من غير أي مكتبات)، «حذف».
+
+نفّذ قبل النشر:
+
+- `supabase/migration-2026-12-05-favorites-activity-testimonials.sql` (idempotent — آمن يتكرر)
+
+### المسح التلقائي للمعارض المنتهية
+
+أول ما مدة المعرض تخلص، صوره بتتمسح لوحدها — مفيش ملفات بتفضل في
+التخزين بعد انتهاء المدة:
+
+- **كرون يومي** (`vercel.json` — 03:00 UTC): `GET /api/cron/cleanup`
+  بيمسح كل معرض منتهي — ملفات R2 الأول (`shotak/galleries/<id>/`)،
+  وبعدين صفوف قاعدة البيانات (بتتتابع تلقائياً للملفات والمفضلة
+  والأحداث والآراء عن طريق `ON DELETE CASCADE` في `schema.sql`،
+  ونفس الكاسكيد متنفذ في الـ LocalDb). بيرجع
+  `{deletedGalleries, deletedFiles}`. محمي بـ `CRON_SECRET`:
+  من غير السر 401، ولو السر مش متظبط أصلاً 503.
+- **مسح كسول (lazy):** لو عميل فتح معرض منتهي (ميتا، فتح بالباسوورد،
+  تحميل صورة، أو ZIP)، المعرض بيتمسح في الخلفية best-effort والرد
+  بيكون 404 على طول — المسح عمره ما بيأخّر الرد ولا بيبوظه.
+- **لازم `CRON_SECRET` يتظبط في Vercel** (Production) — من غيره
+  الكرون اليومي بيرجع 503 ومابيمسحش حاجة.
+
+### رفع ٢٠٠ صورة في المرة الواحدة
+
+المصور يقدر يختار لحد **٢٠٠ صورة** في المرة من الـ file picker أو
+بالسحب والإفلات — من غير ما الموقع يعلّق:
+
+- الاختيار بيتقص على ٢٠٠ (لو اختار أكتر بيظهر «اختارت N صورة — الحد
+  الأقصى ٢٠٠ في المرة، هنرفع أول ٢٠٠ بس»)، وبيظهر «اخترت N من 200».
+- الرفع بيتقسم **دفعات متتالية من ٢٠ صورة** (سقف السيرفر في الطلب
+  الواحد `MAX_PHOTOS_PER_REQUEST = 20` — طلب واحد ضخم هو اللي كان
+  بيعلّق)، مع شريط تقدم عام «جارٍ رفع X / 200» و**محاولة تلقائية
+  واحدة** لكل دفعة فاشلة قبل ما صورها تتحسب فاشلة.
+- الثوابت في `public/app.js`: `MAX_SELECT_FILES = 200` و
+  `UPLOAD_CHUNK_SIZE = 20`؛ والسيرفر لسه بيرفض ٢١ صورة في طلب واحد
+  (400).
 
 ## الـ API
 
 - `GET /api/health` → `{ok, db, storage}`
+- `GET /api/cron/cleanup` — كرون التنظيف اليومي (Bearer `CRON_SECRET`؛ 503 لو السر مش متظبط، 401 لو غلط) → `{deletedGalleries, deletedFiles}`
 - `POST /api/auth/signup` `{email, password ≥8, name 1-100}` → 409 لو الإيميل متسجل
 - `POST /api/auth/signin` → 401 لو غلط
 - `GET /api/auth/providers` → `{google, facebook}` حسب الـ env vars
@@ -104,11 +191,11 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `GET /api/logo/:photographerId` — عام، كاش سنة (الـ `?v=` بيتغير مع كل شعار جديد)
 - `GET /api/galleries` · `POST /api/galleries` `{title 1-100, password 4-32, expiresInDays: 7|30|90 (default 30)}`
 - `GET /api/galleries/:id` · `DELETE /api/galleries/:id` (مالك المعرض بس — غيره 403)
-- `POST /api/galleries/:id/photos` (multipart لحد ٢٠ صورة، كل صورة ≤25MB، صور بس)
+- `POST /api/galleries/:id/photos` (multipart لحد ٢٠٠ صورة في المرة — الواجهة بترفعهم دفعات ٢٠ صورة، وكل طلب سقفه ٢٠ صورة وكل صورة ≤25MB، صور بس)
 - `DELETE /api/galleries/:id/photos/:fileId`
 - `GET /api/galleries/:id/file/:fileId` — معاينة صورة لصاحب المعرض (لشبكة الصور في صفحة التفاصيل)
-- `GET /api/g/:code` — بيانات عامة **من غير قايمة الملفات** (404 / 410 لو منتهي)
-- `POST /api/g/:code/unlock` `{password}` — 401 لو غلط، 410 لو منتهي؛ الصح بيرجع `{token, files:[{id, filename, size_bytes, url}]}` (التوكن HMAC على الكود، ٢٤ ساعة)
+- `GET /api/g/:code` — بيانات عامة **من غير قايمة الملفات** (404 لو مش موجود أو منتهي — والمعرض المنتهي بيتمسح في الخلفية)
+- `POST /api/g/:code/unlock` `{password}` — 401 لو غلط، 404 لو منتهي؛ الصح بيرجع `{token, files:[{id, filename, size_bytes, url}]}` (التوكن HMAC على الكود، ٢٤ ساعة)
 - `GET /api/g/:code/file/:fileId?token=…` — تحميل صورة (attachment)؛ في وضع R2 بيتحوّل لـ presigned URL
 - `GET /api/g/:code/zip?token=…` — ZIP لكل الصور (بيتأكد إن كل الملفات موجودة الأول)
 
@@ -116,9 +203,10 @@ Rate limit: ٢٠٠ طلب/دقيقة/IP على `/api` (زي مرسال).
 
 ## الملاحظات والحدود (v1)
 
-- **الانتهاء بيتفرض عند القراءة بس** — مفيش تنظيف خلفي للمعارض المنتهية
-  (الملفات بتفضل في R2 لحد ما المصور يحذف المعرض). التنظيف الخلفي
-  مهمة لاحقة لو الرصيد اتملى.
+- **الانتهاء والمسح التلقائي:** المعارض المنتهية بتتمسح لوحدها —
+  كرون يومي 03:00 UTC (`GET /api/cron/cleanup`، لازم `CRON_SECRET`)
+  + مسح كسول عند أول وصول لمعرض منتهي. المعرض المنتهي بيرجع 404
+  (مش 410) وملفاته بتتمسح من R2 وصفوفه من قاعدة البيانات.
 - **التخزين:** R2 free tier = ١٠ جيجا. صور المصورين تقيلة (كل صورة ممكن
   ٥–٢٠ م.ب) — الباكت المشترك مع مرسال ممكن يتملي بسرعة لو كترت المعارض.
   راقب الاستخدام من Cloudflare dashboard.

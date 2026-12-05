@@ -7,7 +7,9 @@
 // Originals are kept FULL quality — no compression (that is the point
 // for photographers). Storage is Cloudflare R2 (same bucket as Mirsal,
 // keys namespaced under shotak/); the local driver mirrors it on disk
-// for tests. Expiry is enforced on read (no background cleanup in v1).
+// for tests. Expired galleries are deleted automatically: a daily cron
+// (GET /api/cron/cleanup, Bearer CRON_SECRET) plus lazy cleanup when an
+// expired gallery is accessed.
 import express from 'express';
 import multer from 'multer';
 import archiver from 'archiver';
@@ -29,6 +31,7 @@ import {
   getFacebookConfig, buildAuthUrl as buildFacebookAuthUrl,
   resolveIdentity as resolveFacebookIdentity,
 } from './lib/facebook.js';
+import SITE_LOGO_PNG from './lib/logo-png.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -92,17 +95,95 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-// Public gallery lookup: 404 unknown, 410 expired. Never leaks the
-// file list or the password hash.
+// Public gallery lookup: 404 unknown or expired. Never leaks the
+// file list or the password hash. An expired gallery is deleted
+// best-effort in the background (files + rows) so its photos never
+// linger after the deadline — the 404 is sent immediately either way.
 async function loadPublicGallery(code, res) {
   const gallery = await db.getGalleryByCode(code);
   if (!gallery) { res.status(404).json({ error: 'gallery not found' }); return null; }
-  if (isExpired(gallery)) { res.status(410).json({ error: 'this gallery has expired' }); return null; }
+  if (isExpired(gallery)) {
+    cleanupExpiredGallery(gallery);
+    res.status(404).json({ error: 'gallery not found' });
+    return null;
+  }
   return gallery;
+}
+
+// Delete one gallery's files + rows, best-effort: a cleanup failure
+// must never break the response the caller is waiting for.
+function cleanupExpiredGallery(gallery) {
+  storage.deletePrefix(`shotak/galleries/${gallery.id}/`).catch(() => {});
+  db.deleteGallery(gallery.id).catch(() => {});
+}
+
+// Delete every expired gallery: R2 objects first, then the DB rows
+// (which cascade to files, favorites, events and testimonials).
+async function deleteExpiredGalleries() {
+  const expired = await db.listExpiredGalleries();
+  let deletedGalleries = 0, deletedFiles = 0;
+  for (const g of expired) {
+    const files = await db.listGalleryFiles(g.id).catch(() => []);
+    await storage.deletePrefix(`shotak/galleries/${g.id}/`).catch(() => {});
+    const ok = await db.deleteGallery(g.id).catch(() => false);
+    if (ok) { deletedGalleries++; deletedFiles += files.length; }
+  }
+  return { deletedGalleries, deletedFiles };
+}
+
+// Anonymous client identity: a random ref the client page generates and
+// keeps in localStorage (1-64 chars, letters/digits/-/_). It links one
+// client's favorites + opinion across visits — no accounts for clients.
+function validClientRef(ref) {
+  return typeof ref === 'string' && ref.length >= 1 && ref.length <= 64 && /^[A-Za-z0-9_-]+$/.test(ref);
+}
+
+// Gallery token for the public endpoints: ?token= (links) or body.token.
+function galleryTokenFrom(req) {
+  return req.query?.token || req.body?.token || '';
+}
+
+// Public gallery endpoint that needs a valid gallery token (favorites /
+// testimonials). Returns the gallery or sends the error itself.
+async function loadTokenGallery(req, res) {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return null;
+  if (!verifyGalleryToken(gallery.code, galleryTokenFrom(req), SECRET)) {
+    res.status(401).json({ error: 'access token required' });
+    return null;
+  }
+  return gallery;
+}
+
+// Fire-and-forget activity log — a logging failure must never break the
+// action the client actually came for (unlock / download / zip).
+function fireEvent(galleryId, type, fileId, clientRef) {
+  try {
+    Promise.resolve(db.logGalleryEvent(galleryId, type, fileId || null, clientRef || null)).catch(() => {});
+  } catch { /* ignore */ }
 }
 
 // ---- API ----
 app.get('/api/health', (req, res) => res.json({ ok: true, db: db.kind, storage: storage.kind, now: new Date().toISOString() }));
+
+// Daily cleanup cron (see vercel.json — 03:00 UTC): deletes every
+// expired gallery's photos + rows. Protected by CRON_SECRET: 503 when
+// the secret is not configured, 401 when it is missing or wrong.
+app.get('/api/cron/cleanup', ah(async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return res.status(503).json({ error: 'cleanup is not configured' });
+  const provided = (req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!provided || provided !== secret) return res.status(401).json({ error: 'invalid cron secret' });
+  res.json(await deleteExpiredGalleries());
+}));
+
+// Site logo + favicon (paper-plane character). Served from base64 text;
+// the ?v= hash changes only when the logo file changes.
+app.get('/api/site-logo.png', (req, res) => {
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.end(Buffer.from(SITE_LOGO_PNG, 'base64'));
+});
 
 // ---- auth ----
 app.post('/api/auth/signup', ah(async (req, res) => {
@@ -410,6 +491,7 @@ app.post('/api/g/:code/unlock', ah(async (req, res) => {
     return res.status(401).json({ error: 'wrong password' });
   }
   const token = issueGalleryToken(gallery.code, SECRET);
+  fireEvent(gallery.id, 'open', null, validClientRef(req.body?.client_ref) ? req.body.client_ref : null);
   const files = await db.listGalleryFiles(gallery.id);
   res.json({
     token,
@@ -430,6 +512,7 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
     return res.status(404).json({ error: 'photo not found' });
   }
+  fireEvent(gallery.id, 'download', file.id, null);
   const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
   const url = await storage.presignedUrl(file.r2_key, 900, { ResponseContentDisposition: disposition }).catch(() => null);
   if (url) return res.redirect(url);
@@ -461,6 +544,7 @@ app.get('/api/g/:code/zip', ah(async (req, res) => {
   if (missing.length) {
     return res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
   }
+  fireEvent(gallery.id, 'zip', null, null);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="shotak-${gallery.code}.zip"`);
   res.setHeader('X-Total-Bytes', String(totalBytes));
@@ -473,6 +557,95 @@ app.get('/api/g/:code/zip', ah(async (req, res) => {
     archive.append(obj.stream, { name: f.filename });
   }
   await archive.finalize();
+}));
+
+// ---- favorites (client picks) ----
+// The client is anonymous: client_ref (localStorage) identifies one
+// client's picks. Toggling is idempotent — the same call twice undoes it.
+app.post('/api/g/:code/favorites', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  const { file_id, client_ref } = req.body || {};
+  if (!validClientRef(client_ref)) return res.status(400).json({ error: 'client_ref is required (1-64 letters, digits, - or _)' });
+  const file = await db.getGalleryFile(file_id);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(400).json({ error: 'photo not found in this gallery' });
+  }
+  const { favorited } = await db.toggleFavorite(gallery.id, file.id, client_ref);
+  const summary = await db.getFavoriteSummary(gallery.id);
+  const count = summary.byFile.find((x) => x.file_id === Number(file.id))?.count || 0;
+  res.json({ favorited, file_id: Number(file.id), count });
+}));
+
+app.get('/api/g/:code/favorites', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  const clientRef = String(req.query.client_ref || '');
+  if (!validClientRef(clientRef)) return res.status(400).json({ error: 'client_ref is required' });
+  res.json({ favorites: await db.getFavoriteFileIds(gallery.id, clientRef) });
+}));
+
+app.get('/api/galleries/:id/favorites', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  res.json(await db.getFavoriteSummary(gallery.id));
+}));
+
+// ---- activity (photographer notifications, in-app only) ----
+app.get('/api/me/activity', requireAuth, ah(async (req, res) => {
+  res.json({ events: await db.listActivity(req.photographer.id, 50) });
+}));
+
+// ---- testimonials (client opinion) ----
+// A client reads their own opinion with the gallery token + client_ref;
+// the owner reads the whole list. One opinion per client — re-submitting
+// updates the same row.
+app.get('/api/g/:code/testimonials', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  const clientRef = String(req.query.client_ref || '');
+  if (!validClientRef(clientRef)) return res.status(400).json({ error: 'client_ref is required' });
+  res.json({ testimonial: await db.getTestimonialByClient(gallery.id, clientRef) });
+}));
+
+app.post('/api/g/:code/testimonials', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  const { name, rating, text, client_ref } = req.body || {};
+  if (!validClientRef(client_ref)) return res.status(400).json({ error: 'client_ref is required (1-64 letters, digits, - or _)' });
+  const cleanText = String(text || '').trim();
+  if (cleanText.length < 1 || cleanText.length > 500) {
+    return res.status(400).json({ error: 'opinion must be 1-500 characters' });
+  }
+  let cleanRating = null;
+  if (rating !== undefined && rating !== null && rating !== '') {
+    cleanRating = Number(rating);
+    if (!Number.isInteger(cleanRating) || cleanRating < 1 || cleanRating > 5) {
+      return res.status(400).json({ error: 'rating must be 1-5 stars' });
+    }
+  }
+  const cleanName = String(name || '').trim().slice(0, 100) || null;
+  const testimonial = await db.upsertTestimonial(gallery.id, {
+    client_name: cleanName, rating: cleanRating, text: cleanText, client_ref,
+  });
+  res.status(201).json({ testimonial });
+}));
+
+app.get('/api/galleries/:id/testimonials', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  res.json({ testimonials: await db.listTestimonials(gallery.id) });
+}));
+
+app.delete('/api/galleries/:id/testimonials/:testimonialId', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const list = await db.listTestimonials(gallery.id);
+  if (!list.some((t) => Number(t.id) === Number(req.params.testimonialId))) {
+    return res.status(404).json({ error: 'testimonial not found' });
+  }
+  await db.deleteTestimonial(req.params.testimonialId);
+  res.json({ ok: true });
 }));
 
 // ---- errors (incl. multer size/type errors) ----

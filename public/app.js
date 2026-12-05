@@ -9,6 +9,12 @@
   const toastEl = document.getElementById('toast');
   const TOKEN_KEY = 'shotak_token';
 
+  // Upload batch: the picker accepts up to 200 photos per selection;
+  // they go up in sequential chunks of 20 (the server cap per request),
+  // one automatic retry per failed chunk.
+  const MAX_SELECT_FILES = 200;
+  const UPLOAD_CHUNK_SIZE = 20;
+
   let me = null; // {id, name, email, logo_url}
 
   function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
@@ -50,6 +56,40 @@
     try {
       return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
     } catch { return String(iso || ''); }
+  }
+
+  function relTime(iso) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const m = Math.floor(diff / 60000);
+    if (m < 1) return 'الآن';
+    if (m < 60) return 'منذ ' + m + ' دقيقة';
+    const h = Math.floor(m / 60);
+    if (h < 24) return 'منذ ' + h + ' ساعة';
+    const days = Math.floor(h / 24);
+    if (days === 1) return 'أمس';
+    if (days < 7) return 'منذ ' + days + ' أيام';
+    return fmtDate(iso);
+  }
+
+  // Anonymous client identity: one random ref per browser, kept in
+  // localStorage — it links a client's favorites + opinion across visits.
+  function getClientRef() {
+    let ref = '';
+    try { ref = localStorage.getItem('shotak_client_ref') || ''; } catch {}
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(ref)) {
+      const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+      let out = 'c';
+      try {
+        const bytes = new Uint8Array(15);
+        crypto.getRandomValues(bytes);
+        for (const b of bytes) out += ALPH[b % ALPH.length];
+      } catch {
+        for (let i = 0; i < 15; i++) out += ALPH[Math.floor(Math.random() * ALPH.length)];
+      }
+      ref = out;
+      try { localStorage.setItem('shotak_client_ref', ref); } catch {}
+    }
+    return ref;
   }
 
   function fmtSize(bytes) {
@@ -214,7 +254,8 @@
           '<div><label>المدة<select name="expiresInDays"><option value="7">٧ أيام</option><option value="30" selected>٣٠ يوم</option><option value="90">٩٠ يوم</option></select></label></div>' +
           '<div style="flex:0 0 auto"><button class="btn accent" type="submit">إنشاء المعرض</button></div>' +
         '</div><p class="err" id="e-new"></p></form></div>' +
-      (data.galleries.length ? '<div class="grid">' + cards + '</div>' : '<div class="empty">لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆</div>');
+      (data.galleries.length ? '<div class="grid">' + cards + '</div>' : '<div class="empty">لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆</div>') +
+      '<div id="activity-wrap" style="margin-top:28px"><p class="hint">جارٍ التحميل…</p></div>';
 
     document.getElementById('f-new').onsubmit = async (e) => {
       e.preventDefault();
@@ -241,6 +282,34 @@
         } catch (err) { toast(err.message); }
       };
     });
+    loadActivity();
+  }
+
+  // ---- activity (in-app notifications: opens / downloads / zips) ----
+  async function loadActivity() {
+    const wrap = document.getElementById('activity-wrap');
+    if (!wrap) return;
+    let data = { events: [] };
+    try { data = await api('/api/me/activity'); } catch { wrap.innerHTML = ''; return; }
+    const events = data.events || [];
+    if (!events.length) {
+      wrap.innerHTML = '<div class="card activity"><h2>آخر النشاطات</h2><p class="sub">لا يوجد نشاط بعد — أول ما عميل يفتح معرض أو يحمّل صورة هتشوفه هنا.</p></div>';
+      return;
+    }
+    const today = new Date().toDateString();
+    const todayCount = events.filter((e) => new Date(e.created_at).toDateString() === today).length;
+    const icons = { open: '👁️', download: '⬇️', zip: '📦' };
+    const verbs = {
+      open: (e) => 'فتح معرض «' + e.gallery_title + '»',
+      download: (e) => 'حمّل صورة' + (e.filename ? ' «' + e.filename + '»' : '') + ' من معرض «' + e.gallery_title + '»',
+      zip: (e) => 'حمّل كل صور معرض «' + e.gallery_title + '» (ZIP)',
+    };
+    wrap.innerHTML = '<div class="card activity"><h2>آخر النشاطات <span class="badge act-chip">اليوم (' + todayCount + ')</span></h2>' +
+      events.map((e) =>
+        '<div class="act-row"><span class="ic">' + (icons[e.type] || '•') + '</span>' +
+        '<span class="tx">' + esc((verbs[e.type] || (() => ''))(e)) + '</span>' +
+        '<span class="tm">' + esc(relTime(e.created_at)) + '</span></div>'
+      ).join('') + '</div>';
   }
 
   // ---- gallery detail ----
@@ -254,20 +323,29 @@
       return;
     }
     const expired = Date.now() > new Date(g.expires_at).getTime();
+    // Favorites + testimonials (best-effort — the page works without them).
+    let favSum = { byFile: [], byClient: [] };
+    let testis = { testimonials: [] };
+    try { favSum = await api('/api/galleries/' + id + '/favorites'); } catch {}
+    try { testis = await api('/api/galleries/' + id + '/testimonials'); } catch {}
+    const favCounts = {};
+    (favSum.byFile || []).forEach((x) => { favCounts[x.file_id] = x.count; });
     view.innerHTML =
       '<p><a class="back-link" href="#/dashboard">← رجوع للمعارض</a></p>' +
       '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + g.files.length + ' صورة · ينتهي ' + fmtDate(g.expires_at) + (expired ? ' · <span class="badge expired">منتهي</span>' : '') + '</p></div>' +
       '<button class="btn sm" id="copy-link">نسخ لينك العميل</button></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط. اختار لحد ٢٠ صورة في المرة (كل صورة لحد ٢٥ م.ب).</p>' +
+      '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط. اختار لحد ٢٠٠ صورة في المرة (كل صورة لحد ٢٥ م.ب — بنرفعهم ٢٠ صورة في كل دفعة عشان مايعلقش).</p>' +
         '<label class="upload-drop' + (expired ? ' disabled' : '') + '" id="up-drop" for="up-files">' +
           '<span class="up-ic">📤</span>' +
           '<span class="up-title">اختار صور من جهازك</span>' +
-          '<span class="up-hint">أو اسحب الصور هنا — لحد ٢٠ صورة في المرة</span>' +
+          '<span class="up-hint">أو اسحب الصور هنا — لحد ٢٠٠ صورة في المرة</span>' +
           '<span class="up-picked" id="up-picked"></span>' +
         '</label>' +
         '<input type="file" id="up-files" class="up-input" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
         '<div class="upload-status" id="up-status"></div></div>' +
-      '<div id="files-wrap">' + filesHtml(g) + '</div>';
+      '<div id="files-wrap">' + filesHtml(g, favCounts) + '</div>' +
+      '<div id="fav-section">' + favoritesSectionHtml(favSum, g) + '</div>' +
+      '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>';
 
     document.getElementById('copy-link').onclick = () => copyText(g.link, 'اللينك اتنسخ — ابعته للعميل');
     const input = document.getElementById('up-files');
@@ -282,51 +360,220 @@
       });
     }
     input.onchange = async () => {
-      const files = Array.from(input.files || []);
-      if (!files.length) return;
-      if (picked) picked.textContent = files.length + ' صورة مختارة — جارٍ الرفع…';
-      const status = document.getElementById('up-status');
-      status.innerHTML = '';
-      let next = 0, done = 0, failed = 0;
-      async function worker() {
-        while (next < files.length) {
-          const f = files[next++];
-          const row = document.createElement('div');
-          row.textContent = '⏳ ' + f.name + ' — جارٍ الرفع…';
-          status.appendChild(row);
-          const fd = new FormData();
-          fd.append('photos', f, f.name);
-          try {
-            await apiForm('/api/galleries/' + id + '/photos', fd);
-            row.innerHTML = '<span class="ok">✓ ' + esc(f.name) + ' — اترفعت</span>';
-            done++;
-          } catch (err) {
-            row.innerHTML = '<span class="bad">✕ ' + esc(f.name) + ' — ' + esc(err.message) + '</span>';
-            failed++;
-          }
-        }
+      const selected = Array.from(input.files || []);
+      if (!selected.length) return;
+      // One selection holds at most 200 photos — anything beyond that is
+      // trimmed with a clear message, never silently sent as one request.
+      let files = selected;
+      if (files.length > MAX_SELECT_FILES) {
+        toast('اختارت ' + files.length + ' صورة — الحد الأقصى ' + MAX_SELECT_FILES + ' في المرة، هنرفع أول ' + MAX_SELECT_FILES + ' بس');
+        files = files.slice(0, MAX_SELECT_FILES);
       }
-      await Promise.all([worker(), worker(), worker()]);
+      const status = document.getElementById('up-status');
+      if (picked) picked.textContent = 'اخترت ' + files.length + ' من ' + MAX_SELECT_FILES;
+      status.innerHTML =
+        '<div class="up-progress"><div class="up-progress-bar" id="up-bar" style="width:0%"></div></div>' +
+        '<div class="up-progress-text" id="up-progress-text">جارٍ رفع 0 / ' + files.length + '</div>';
+      const bar = document.getElementById('up-bar');
+      const progText = document.getElementById('up-progress-text');
+      let done = 0, failed = 0;
+      const failedNames = [];
+      // Sequential chunks of 20 (the server cap per request): a giant
+      // single request is what hangs, so each chunk is its own request
+      // with one automatic retry before its photos count as failed.
+      for (let i = 0; i < files.length; i += UPLOAD_CHUNK_SIZE) {
+        const chunk = files.slice(i, i + UPLOAD_CHUNK_SIZE);
+        const fd = new FormData();
+        chunk.forEach((f) => fd.append('photos', f, f.name));
+        let ok = false;
+        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+          try { await apiForm('/api/galleries/' + id + '/photos', fd); ok = true; }
+          catch { /* one retry, then the chunk counts as failed */ }
+        }
+        if (ok) done += chunk.length;
+        else { failed += chunk.length; chunk.forEach((f) => failedNames.push(f.name)); }
+        const total = done + failed;
+        if (bar) bar.style.width = Math.round((total / files.length) * 100) + '%';
+        if (progText) progText.textContent = 'جارٍ رفع ' + total + ' / ' + files.length;
+      }
+      if (progText) progText.textContent = 'اترفع ' + done + ' من ' + files.length + (failed ? ' — وفشل ' + failed : '');
+      if (failedNames.length) {
+        status.innerHTML += '<div class="up-failed">' + failedNames.slice(0, 10).map((n) => '<div class="bad">✕ ' + esc(n) + '</div>').join('') +
+          (failedNames.length > 10 ? '<div class="bad">…و ' + (failedNames.length - 10) + ' صورة تانية</div>' : '') + '</div>';
+      }
       toast('اترفع ' + done + ' من ' + files.length + (failed ? ' — وفشل ' + failed : ''));
       input.value = '';
       if (picked) picked.textContent = '';
       try {
         const fresh = await api('/api/galleries/' + id);
-        document.getElementById('files-wrap').innerHTML = filesHtml(fresh);
+        document.getElementById('files-wrap').innerHTML = filesHtml(fresh, favCounts);
         bindFileDeletes(fresh);
       } catch { /* keep current list */ }
     };
     bindFileDeletes(g);
+    bindStoryActions(id, testis);
   }
 
-  function filesHtml(g) {
+  // ---- favorites + testimonials (owner view) ----
+  function favoritesSectionHtml(favSum, g) {
+    const byClient = favSum.byClient || [];
+    if (!byClient.length) return '<div class="card section-card"><h2>اختيارات العملاء</h2><p class="sub">لسه مفيش عميل اختار صور من المعرض ده — أول ما عميل يعلّم على صورة بالقلب هتشوفها هنا.</p></div>';
+    const rows = byClient.map((c, i) => {
+      const thumbs = c.file_ids.map((fid) => {
+        const f = g.files.find((x) => x.id === fid);
+        return f ? '<img class="fav-thumb" loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
+      }).join('');
+      return '<div class="fav-client"><div class="fav-client-name">عميل ' + (i + 1) + ' — اختار ' + c.file_ids.length + ' صورة</div><div class="fav-thumbs">' + thumbs + '</div></div>';
+    }).join('');
+    return '<div class="card section-card"><h2>اختيارات العملاء ❤</h2><p class="sub">الصور اللي العملاء علّموا عليها كمفضلة في المعرض ده.</p>' + rows + '</div>';
+  }
+
+  function testimonialsSectionHtml(testis) {
+    const list = testis.testimonials || [];
+    if (!list.length) return '<div class="card section-card"><h2>آراء العملاء</h2><p class="sub">لسه مفيش آراء — أول ما عميل يكتب رأيه هيظهر هنا ككارت جاهز للستوري.</p></div>';
+    const cards = list.map((t) => {
+      const stars = '★'.repeat(t.rating || 0) + '☆'.repeat(5 - (t.rating || 0));
+      return '<div class="story-wrap">' +
+        '<div class="story-card">' +
+          '<div class="story-top">' + (me?.logo_url ? '<img src="' + esc(me.logo_url) + '" alt="">' : '') + '<span>' + esc(me?.name || 'شوتك') + '</span></div>' +
+          '<div class="story-text">“' + esc(t.text) + '”</div>' +
+          (t.rating ? '<div class="story-stars">' + stars + '</div>' : '') +
+          '<div class="story-name">— ' + esc(t.client_name || 'عميل') + '</div>' +
+          '<div class="story-foot">شوتك ✈</div>' +
+        '</div>' +
+        '<div class="story-actions">' +
+          '<button class="btn ghost sm" data-copy-t="' + t.id + '" type="button">نسخ النص</button>' +
+          '<button class="btn sm" data-dl-t="' + t.id + '" type="button">تحميل كصورة</button>' +
+          '<button class="btn danger sm" data-del-t="' + t.id + '" type="button">حذف</button>' +
+        '</div></div>';
+    }).join('');
+    return '<div class="card section-card"><h2>آراء العملاء</h2><p class="sub">كروت جاهزة للستوري — حمّلها كصورة وانشرها عندك.</p><div class="story-grid">' + cards + '</div></div>';
+  }
+
+  function bindStoryActions(id, testis) {
+    document.querySelectorAll('[data-copy-t]').forEach((b) => {
+      b.onclick = () => {
+        const t = (testis.testimonials || []).find((x) => x.id === Number(b.getAttribute('data-copy-t')));
+        if (t) copyText(t.text, 'تم نسخ الرأي');
+      };
+    });
+    document.querySelectorAll('[data-dl-t]').forEach((b) => {
+      b.onclick = () => {
+        const t = (testis.testimonials || []).find((x) => x.id === Number(b.getAttribute('data-dl-t')));
+        if (t) downloadStoryCard(t);
+      };
+    });
+    document.querySelectorAll('[data-del-t]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm('تحذف الرأي ده؟')) return;
+        try {
+          await api('/api/galleries/' + id + '/testimonials/' + b.getAttribute('data-del-t'), { method: 'DELETE' });
+          toast('تم حذف الرأي');
+          renderGalleryDetail(id);
+        } catch (err) { toast(err.message); }
+      };
+    });
+  }
+
+  // Story card → 1080×1920 PNG, drawn on a plain canvas (no deps):
+  // same violet→pink gradient, photographer logo + name, gold stars,
+  // the client's words big in Cairo, and a "شوتك" footer.
+  function loadImageAnon(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('logo load failed'));
+      img.src = src;
+    });
+  }
+  function wrapLines(ctx, text, maxWidth) {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  async function downloadStoryCard(t) {
+    const W = 1080, H = 1920;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#7c3aed'); grad.addColorStop(0.5, '#a855f7'); grad.addColorStop(1, '#ec4899');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath(); ctx.arc(920, 280, 240, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(140, 1680, 280, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Photographer logo in a white circle — skipped if it cannot load
+    // cross-origin, because a tainted canvas cannot be downloaded.
+    let nameY = 300;
+    if (me?.logo_url) {
+      try {
+        const img = await loadImageAnon(me.logo_url);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(W / 2, 260, 110, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
+        const s = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, W / 2 - 110, 150, 220, 220);
+        ctx.restore();
+        nameY = 430;
+      } catch { nameY = 300; }
+    }
+    ctx.fillStyle = '#fff';
+    ctx.font = '900 54px Cairo, "Segoe UI", sans-serif';
+    ctx.fillText(me?.name || 'شوتك', W / 2, nameY);
+    if (t.rating) {
+      ctx.fillStyle = '#fde047';
+      ctx.font = '64px Cairo, "Segoe UI", sans-serif';
+      ctx.fillText('★'.repeat(t.rating) + '☆'.repeat(5 - t.rating), W / 2, nameY + 100);
+    }
+    // The client's words — shrink the font until the text fits the band.
+    let fontSize = 76;
+    let lines = [];
+    while (fontSize >= 40) {
+      ctx.font = '700 ' + fontSize + 'px Cairo, "Segoe UI", sans-serif';
+      lines = wrapLines(ctx, '“' + t.text + '”', W - 160);
+      if (lines.length * fontSize * 1.5 <= 780) break;
+      fontSize -= 6;
+    }
+    ctx.fillStyle = '#fff';
+    const lineH = fontSize * 1.5;
+    let y = 1080 - ((lines.length - 1) * lineH) / 2;
+    for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lineH; }
+    ctx.font = '700 48px Cairo, "Segoe UI", sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillText('— ' + (t.client_name || 'عميل'), W / 2, H - 300);
+    ctx.font = '900 60px Cairo, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('شوتك ✈', W / 2, H - 160);
+    cv.toBlob((blob) => {
+      if (!blob) { toast('تعذر إنشاء الصورة'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'shotak-story-' + t.id + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast('تم تحميل كارت الستوري');
+    }, 'image/png');
+  }
+
+  function filesHtml(g, favCounts) {
     if (!g.files.length) return '<div class="empty">لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆</div>';
-    return '<div class="files">' + g.files.map((f) =>
-      '<div class="file"><img loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '">' +
-      '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
+    return '<div class="files">' + g.files.map((f) => {
+      const count = (favCounts || {})[f.id] || 0;
+      return '<div class="file"><img loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '">' +
+      '<div class="fname"><span class="n">' + esc(f.filename) + (count ? ' <span class="fav-count-badge">❤ ' + count + '</span>' : '') + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
       '<div class="fbtns"><a class="btn ghost sm" href="/api/galleries/' + g.id + '/file/' + f.id + '" download="' + esc(f.filename) + '">تحميل</a>' +
-      '<button class="btn danger sm" data-delfile="' + f.id + '" type="button">حذف</button></div></div>'
-    ).join('') + '</div>';
+      '<button class="btn danger sm" data-delfile="' + f.id + '" type="button">حذف</button></div></div>';
+    }).join('') + '</div>';
   }
 
   function bindFileDeletes(g) {
@@ -419,7 +666,106 @@
           '<form id="f-unlock"><label>الباسوورد<input type="password" name="password" required></label>' +
           '<p class="err" id="e-unlock"></p><button class="btn accent" type="submit">فتح الصور</button></form></div>' +
         '<div id="pub-files"></div>' +
+        '<div id="testi-wrap"></div>' +
       '</div>';
+
+    // Client-side state for this gallery visit.
+    let gToken = '', gFiles = [], gFavs = new Set(), favOnly = false;
+    let myTesti = null, testiEdit = false, testiRating = 0;
+
+    function pubFilesHtml() {
+      const shown = favOnly ? gFiles.filter((f) => gFavs.has(f.id)) : gFiles;
+      const grid = shown.length
+        ? '<div class="pubgrid">' + shown.map((f) => {
+            const on = gFavs.has(f.id);
+            return '<div class="file"><button class="fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
+              '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '">' +
+              '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
+              '<div class="fbtns"><a class="btn ghost sm" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">تحميل</a></div></div>';
+          }).join('') + '</div>'
+        : '<div class="empty">مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.</div>';
+      return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(code) + '/zip?token=' + encodeURIComponent(gToken) + '">تحميل الكل ZIP (' + gFiles.length + ' صورة)</a></div>' +
+        '<div class="favbar"><button class="btn ghost sm fav-chip' + (favOnly ? ' active' : '') + '" id="fav-filter" type="button">المفضلة ❤ (<span id="fav-count">' + gFavs.size + '</span>)</button></div>' +
+        grid;
+    }
+
+    function renderPubFiles() {
+      const wrap = document.getElementById('pub-files');
+      if (!wrap) return;
+      wrap.innerHTML = pubFilesHtml();
+      document.getElementById('fav-filter').onclick = () => { favOnly = !favOnly; renderPubFiles(); };
+      wrap.querySelectorAll('[data-fav]').forEach((b) => {
+        b.onclick = async () => {
+          const fid = Number(b.getAttribute('data-fav'));
+          const wasOn = gFavs.has(fid);
+          // Optimistic: flip now, confirm with the server, revert on failure.
+          if (wasOn) gFavs.delete(fid); else gFavs.add(fid);
+          b.classList.toggle('on', !wasOn);
+          b.textContent = !wasOn ? '❤️' : '🤍';
+          const cnt = document.getElementById('fav-count');
+          if (cnt) cnt.textContent = String(gFavs.size);
+          try {
+            await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(gToken), { method: 'POST', body: JSON.stringify({ file_id: fid, client_ref: getClientRef() }) });
+          } catch (err) {
+            if (wasOn) gFavs.add(fid); else gFavs.delete(fid);
+            b.classList.toggle('on', wasOn);
+            b.textContent = wasOn ? '❤️' : '🤍';
+            if (cnt) cnt.textContent = String(gFavs.size);
+            toast(err.message);
+            return;
+          }
+          if (favOnly) renderPubFiles();
+        };
+      });
+    }
+
+    async function loadTestimonialBox() {
+      const wrap = document.getElementById('testi-wrap');
+      if (!wrap) return;
+      try {
+        const d = await api('/api/g/' + code + '/testimonials?token=' + encodeURIComponent(gToken) + '&client_ref=' + encodeURIComponent(getClientRef()));
+        myTesti = d.testimonial || null;
+      } catch { myTesti = null; }
+      renderTestiBox();
+    }
+
+    function renderTestiBox() {
+      const wrap = document.getElementById('testi-wrap');
+      if (!wrap) return;
+      if (myTesti && !testiEdit) {
+        wrap.innerHTML = '<div class="card testi-box"><h2>رأيك وصلنا ❤</h2>' +
+          (myTesti.rating ? '<div class="stars-shown">' + '★'.repeat(myTesti.rating) + '☆'.repeat(5 - myTesti.rating) + '</div>' : '') +
+          '<p>“' + esc(myTesti.text) + '”</p>' +
+          '<button class="btn ghost sm" id="testi-edit" type="button">تعديل رأيي</button></div>';
+        document.getElementById('testi-edit').onclick = () => { testiEdit = true; testiRating = myTesti.rating || 0; renderTestiBox(); };
+        return;
+      }
+      wrap.innerHTML = '<div class="card testi-box"><h2>رأيك يهمنا</h2><p class="sub">قولنا رأيك في الصور — رأيك ممكن يظهر عند المصور ككارت ستوري.</p>' +
+        '<label>اسمك (اختياري)<input type="text" id="testi-name" maxlength="100" placeholder="اسمك" value="' + esc(myTesti?.client_name || '') + '"></label>' +
+        '<label>تقييمك (اختياري)</label><div class="stars-pick" id="testi-stars">' +
+          [1, 2, 3, 4, 5].map((n) => '<button type="button" data-star="' + n + '" class="' + (n <= testiRating ? 'on' : '') + '">★</button>').join('') + '</div>' +
+        '<label>رأيك<textarea id="testi-text" rows="3" maxlength="500" placeholder="اكتب رأيك هنا…">' + esc(myTesti?.text || '') + '</textarea></label>' +
+        '<p class="err" id="testi-err"></p>' +
+        '<button class="btn accent" id="testi-send" type="button">إرسال رأيي</button></div>';
+      document.querySelectorAll('#testi-stars [data-star]').forEach((b) => {
+        b.onclick = () => {
+          testiRating = Number(b.getAttribute('data-star'));
+          document.querySelectorAll('#testi-stars [data-star]').forEach((x) => x.classList.toggle('on', Number(x.getAttribute('data-star')) <= testiRating));
+        };
+      });
+      document.getElementById('testi-send').onclick = async () => {
+        const errEl = document.getElementById('testi-err');
+        const text = document.getElementById('testi-text').value.trim();
+        if (!text) { errEl.textContent = 'اكتب رأيك الأول'; return; }
+        errEl.textContent = '';
+        try {
+          const d = await api('/api/g/' + code + '/testimonials?token=' + encodeURIComponent(gToken), { method: 'POST', body: JSON.stringify({ name: document.getElementById('testi-name').value.trim(), rating: testiRating || null, text, client_ref: getClientRef() }) });
+          myTesti = d.testimonial; testiEdit = false;
+          renderTestiBox();
+          toast('شكراً لرأيك! ❤');
+        } catch (err) { errEl.textContent = err.message; }
+      };
+    }
 
     document.getElementById('f-unlock').onsubmit = async (e) => {
       e.preventDefault();
@@ -427,15 +773,14 @@
       const errEl = document.getElementById('e-unlock');
       errEl.textContent = '';
       try {
-        const d = await api('/api/g/' + code + '/unlock', { method: 'POST', body: JSON.stringify({ password: fd.get('password') }) });
-        const wrap = document.getElementById('pub-files');
-        wrap.innerHTML =
-          '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(code) + '/zip?token=' + encodeURIComponent(d.token) + '">تحميل الكل ZIP (' + d.files.length + ' صورة)</a></div>' +
-          '<div class="pubgrid">' + d.files.map((f) =>
-            '<div class="file"><img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '">' +
-            '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
-            '<div class="fbtns"><a class="btn ghost sm" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">تحميل</a></div></div>'
-          ).join('') + '</div>';
+        const d = await api('/api/g/' + code + '/unlock', { method: 'POST', body: JSON.stringify({ password: fd.get('password'), client_ref: getClientRef() }) });
+        gToken = d.token; gFiles = d.files || []; gFavs = new Set(); favOnly = false;
+        try {
+          const mine = await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(gToken) + '&client_ref=' + encodeURIComponent(getClientRef()));
+          gFavs = new Set((mine.favorites || []).map(Number));
+        } catch {}
+        renderPubFiles();
+        loadTestimonialBox();
         document.querySelector('.lock').style.display = 'none';
       } catch (err) { errEl.textContent = err.message; }
     };

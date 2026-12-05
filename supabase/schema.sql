@@ -39,5 +39,44 @@ create table if not exists gallery_files (
   created_at timestamptz not null default now()
 );
 
+-- Client favorites: an anonymous client (client_ref, random per browser)
+-- hearts photos in a gallery. One row per (gallery, photo, client).
+create table if not exists gallery_favorites (
+  id bigint generated always as identity primary key,
+  gallery_id bigint not null references galleries(id) on delete cascade,
+  file_id bigint not null references gallery_files(id) on delete cascade,
+  client_ref text not null,
+  created_at timestamptz not null default now(),
+  unique (gallery_id, file_id, client_ref)
+);
+
+-- Activity events for the photographer's in-app notifications:
+-- 'open' (gallery unlocked), 'download' (single photo), 'zip' (ZIP-all).
+create table if not exists gallery_events (
+  id bigint generated always as identity primary key,
+  gallery_id bigint not null references galleries(id) on delete cascade,
+  type text not null check (type in ('open', 'download', 'zip')),
+  file_id bigint references gallery_files(id) on delete cascade,
+  client_ref text,
+  created_at timestamptz not null default now()
+);
+
+-- Client opinions / testimonials: one per (gallery, client) — a re-submit
+-- updates the same row (upsert).
+create table if not exists gallery_testimonials (
+  id bigint generated always as identity primary key,
+  gallery_id bigint not null references galleries(id) on delete cascade,
+  client_name text,
+  rating integer check (rating is null or (rating between 1 and 5)),
+  text text not null,
+  client_ref text not null,
+  created_at timestamptz not null default now(),
+  unique (gallery_id, client_ref)
+);
+
 create index if not exists galleries_photographer_id_idx on galleries(photographer_id);
 create index if not exists gallery_files_gallery_id_idx on gallery_files(gallery_id);
+create index if not exists gallery_favorites_gallery_id_idx on gallery_favorites(gallery_id);
+create index if not exists gallery_events_gallery_id_idx on gallery_events(gallery_id);
+create index if not exists gallery_events_created_at_idx on gallery_events(created_at desc);
+create index if not exists gallery_testimonials_gallery_id_idx on gallery_testimonials(gallery_id);
