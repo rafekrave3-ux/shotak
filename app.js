@@ -180,8 +180,9 @@ async function streamStoredFile(req, res, file, disposition) {
 
 // Public gallery lookup: 404 unknown or expired. Never leaks the
 // file list or the password hash. An expired gallery is deleted
-// best-effort in the background (files + rows) so its photos never
-// linger after the deadline — the 404 is sent immediately either way.
+// in the background (files verified gone from the cloud first, then
+// rows) so its photos never linger after the deadline — the 404 is
+// sent immediately either way.
 async function loadPublicGallery(code, res) {
   const gallery = await db.getGalleryByCode(code);
   if (!gallery) { res.status(404).json({ error: 'gallery not found' }); return null; }
@@ -193,25 +194,65 @@ async function loadPublicGallery(code, res) {
   return gallery;
 }
 
-// Delete one gallery's files + rows, best-effort: a cleanup failure
-// must never break the response the caller is waiting for.
-function cleanupExpiredGallery(gallery) {
-  storage.deletePrefix(`shotak/galleries/${gallery.id}/`).catch(() => {});
-  db.deleteGallery(gallery.id).catch(() => {});
+// Verified cloud delete: delete, then LIST to confirm the prefix is
+// really empty; retry once if objects remain. A delete that silently
+// did nothing (or threw) must never look like success — the caller
+// decides what to do with { cloudDeleted: false, remaining }.
+// remaining is the number of keys still listed (capped at 1000);
+// -1 when even listing failed and the state is unknown.
+async function deleteGalleryFromCloud(galleryId) {
+  const prefix = `shotak/galleries/${galleryId}/`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { await storage.deletePrefix(prefix); } catch { /* verify below */ }
+    const remaining = await storage.listKeys(prefix, 1).catch(() => null);
+    if (remaining && remaining.length === 0) return { cloudDeleted: true, remaining: 0 };
+  }
+  const rest = await storage.listKeys(prefix, 1000).catch(() => null);
+  return { cloudDeleted: false, remaining: rest ? rest.length : -1 };
 }
 
-// Delete every expired gallery: R2 objects first, then the DB rows
-// (which cascade to files, favorites, events and testimonials).
+// Same pattern for one photo: delete, then HEAD must report not-exists.
+async function deletePhotoFromCloud(r2Key) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { await storage.deleteObject(r2Key); } catch { /* verify below */ }
+    const head = await storage.headObject(r2Key).catch(() => null);
+    if (head && !head.exists) return { cloudDeleted: true };
+  }
+  return { cloudDeleted: false };
+}
+
+// Delete one expired gallery's files + rows. The DB row is only
+// deleted when the cloud is VERIFIED empty — otherwise the row stays
+// expired and the next access / cron run retries. Never throws: a
+// cleanup failure must never break the response the caller waits for.
+async function cleanupExpiredGallery(gallery) {
+  try {
+    const cloud = await deleteGalleryFromCloud(gallery.id);
+    if (!cloud.cloudDeleted) return;
+    await db.deleteGallery(gallery.id);
+  } catch { /* never break the caller */ }
+}
+
+// Delete every expired gallery: R2 objects first (verified), then the
+// DB rows (which cascade to files, favorites, events and testimonials).
+// A gallery whose cloud is NOT verified empty keeps its DB row and is
+// reported in pendingCloudDelete so the next run retries it.
 async function deleteExpiredGalleries() {
   const expired = await db.listExpiredGalleries();
-  let deletedGalleries = 0, deletedFiles = 0;
+  const deleted = [];
+  const pendingCloudDelete = [];
+  let deletedFiles = 0;
   for (const g of expired) {
     const files = await db.listGalleryFiles(g.id).catch(() => []);
-    await storage.deletePrefix(`shotak/galleries/${g.id}/`).catch(() => {});
+    const cloud = await deleteGalleryFromCloud(g.id);
+    if (!cloud.cloudDeleted) {
+      pendingCloudDelete.push({ id: g.id, remainingFiles: cloud.remaining });
+      continue;
+    }
     const ok = await db.deleteGallery(g.id).catch(() => false);
-    if (ok) { deletedGalleries++; deletedFiles += files.length; }
+    if (ok) { deleted.push(g.id); deletedFiles += files.length; }
   }
-  return { deletedGalleries, deletedFiles };
+  return { deletedGalleries: deleted.length, deletedFiles, deleted, pendingCloudDelete };
 }
 
 // Anonymous client identity: a random ref the client page generates and
@@ -594,9 +635,12 @@ app.patch('/api/galleries/:id/cover', requireAuth, ah(async (req, res) => {
 app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  await storage.deletePrefix(`shotak/galleries/${gallery.id}/`).catch(() => {});
+  // Cloud first (verified) — but the user's explicit delete stands:
+  // the DB row goes regardless; a partial cloud delete is reported,
+  // never hidden.
+  const cloud = await deleteGalleryFromCloud(gallery.id);
   await db.deleteGallery(gallery.id);
-  res.json({ ok: true });
+  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted, remainingFiles: cloud.remaining });
 }));
 
 // ---- direct-to-storage photo uploads (fast) ----
@@ -701,9 +745,9 @@ app.delete('/api/galleries/:id/photos/:fileId', requireAuth, ah(async (req, res)
   if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
     return res.status(404).json({ error: 'photo not found' });
   }
-  await storage.deleteObject(file.r2_key).catch(() => {});
+  const cloud = await deletePhotoFromCloud(file.r2_key);
   await db.deleteGalleryFile(file.id);
-  res.json({ ok: true });
+  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted });
 }));
 
 // Owner preview of one of their own photos (drives the file grid in the

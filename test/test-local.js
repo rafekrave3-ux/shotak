@@ -28,6 +28,17 @@ const PORT2 = 3104; // second server: OAuth NOT configured
 const BASE2 = `http://127.0.0.1:${PORT2}`;
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'shotak-test-'));
 const DATA2 = fs.mkdtempSync(path.join(os.tmpdir(), 'shotak-test-nocfg-'));
+// Real on-disk prefix for a gallery in the local driver: files live at
+// DATA/shotak/shotak/galleries/<id>/... (the key itself starts with
+// "shotak/"). Earlier checks used DATA/shotak/galleries/<id> — a path
+// that never exists — so they passed vacuously; use these helpers.
+const storeDir = (gid) => path.join(DATA, 'shotak', 'shotak', 'galleries', String(gid));
+const storeFiles = (gid) => { try { return fs.readdirSync(storeDir(gid)); } catch { return []; } };
+// Test hook marker (local driver only): while this file exists in the
+// storage root, cloud deletes pretend to fail — content "throw" makes
+// them throw, anything else makes them silently do nothing. See
+// lib/storage.js.
+const FAIL_MARKER = path.join(DATA, 'shotak', '.fail-cloud-delete');
 // Tiny valid 1x1 red JPEG (base64) reused with different names/sizes.
 const JPEG = Buffer.from(
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==', 'base64');
@@ -326,15 +337,30 @@ try {
 
   // --- delete one photo ---
   r = await json('DELETE', `/api/galleries/${gid}/photos/${fileIds[2]}`, undefined, token1);
-  check('delete photo (200)', r.status === 200);
+  const delPhoto = await r.json();
+  check('delete photo (200, cloud verified)', r.status === 200 && delPhoto.ok === true && delPhoto.cloudDeleted === true, JSON.stringify(delPhoto));
+  check('deleted photo file gone from storage', storeFiles(gid).length === 2);
   r = await json('GET', `/api/galleries/${gid}`, undefined, token1);
   check('detail now lists 2 files', (await r.json()).files.length === 2);
+
+  // --- single-photo cloud delete that fails is REPORTED, not hidden ---
+  // (test hook: marker file "throw" makes local-driver deletes throw).
+  fs.mkdirSync(path.join(DATA, 'shotak'), { recursive: true });
+  fs.writeFileSync(FAIL_MARKER, 'throw');
+  r = await json('DELETE', `/api/galleries/${gid}/photos/${fileIds[1]}`, undefined, token1);
+  const delPhotoFail = await r.json();
+  fs.rmSync(FAIL_MARKER, { force: true });
+  check('failed cloud photo delete reports cloudDeleted: false (200)', r.status === 200 && delPhotoFail.ok === true && delPhotoFail.cloudDeleted === false, JSON.stringify(delPhotoFail));
+  check('failed photo delete still removes the DB row (user delete stands)', (await (await json('GET', `/api/galleries/${gid}`, undefined, token1)).json()).files.length === 1);
+  check('orphaned photo file stays on disk (that is what the warning is for)', storeFiles(gid).length === 2);
 
   // --- cross-owner gallery delete rejected, owner delete works ---
   r = await json('DELETE', `/api/galleries/${gid}`, undefined, token2);
   check('cross-owner gallery delete rejected (403)', r.status === 403);
   r = await json('DELETE', `/api/galleries/${gid}`, undefined, token1);
-  check('owner deletes gallery (200)', r.status === 200);
+  const delGal = await r.json();
+  check('owner deletes gallery (200, cloud verified empty)', r.status === 200 && delGal.ok === true && delGal.cloudDeleted === true && delGal.remainingFiles === 0, JSON.stringify(delGal));
+  check('deleted gallery files gone from storage', !fs.existsSync(storeDir(gid)));
   r = await fetch(`${BASE}/api/g/${code}`);
   check('deleted gallery is gone (404)', r.status === 404);
 
@@ -399,7 +425,7 @@ try {
   // favorites/events/testimonials cascade) and leaves live ones alone.
   r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
   const clean = await r.json();
-  check('cleanup deletes the expired gallery (200, counts)', r.status === 200 && clean.deletedGalleries >= 1 && clean.deletedFiles === 2, JSON.stringify(clean));
+  check('cleanup deletes the expired gallery (200, counts)', r.status === 200 && clean.deletedGalleries >= 1 && clean.deletedFiles === 2 && clean.deleted.includes(g3.id) && Array.isArray(clean.pendingCloudDelete) && clean.pendingCloudDelete.length === 0, JSON.stringify(clean));
   r = await fetch(`${BASE}/api/g/${g3.code}`);
   check('cleaned gallery is gone (404)', r.status === 404);
   r = await json('GET', `/api/galleries/${g3.id}`, undefined, token1);
@@ -410,12 +436,37 @@ try {
     && !readJson('gallery_favorites.json').some((x) => x.gallery_id === g3.id)
     && !readJson('gallery_events.json').some((x) => x.gallery_id === g3.id)
     && !readJson('gallery_testimonials.json').some((x) => x.gallery_id === g3.id));
-  check('cleaned gallery files gone from storage', !fs.existsSync(path.join(DATA, 'shotak', 'galleries', String(g3.id))));
+  check('cleaned gallery files gone from storage', !fs.existsSync(storeDir(g3.id)));
   r = await json('GET', `/api/galleries/${capG.id}`, undefined, token1);
   check('non-expired gallery untouched by cleanup (200, 2 files)', r.status === 200 && (await r.json()).files.length === 2);
   r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
   const clean2 = await r.json();
-  check('second cleanup run deletes nothing', r.status === 200 && clean2.deletedGalleries === 0 && clean2.deletedFiles === 0, JSON.stringify(clean2));
+  check('second cleanup run deletes nothing', r.status === 200 && clean2.deletedGalleries === 0 && clean2.deletedFiles === 0 && clean2.deleted.length === 0 && clean2.pendingCloudDelete.length === 0, JSON.stringify(clean2));
+
+  // --- cron cloud-delete failure: gallery is KEPT + listed pending ---
+  // (test hook: marker "noop" makes local-driver deletes silently do
+  // nothing — the delete claims success, verification catches it).
+  r = await json('POST', '/api/galleries', { title: 'سحابته بتفشل', password: 'abcd', expiresInHours: 0.001 }, token1);
+  const g5 = await r.json();
+  check('failing-cleanup gallery created (201)', r.status === 201);
+  const up5 = await uploadPhotos(g5.id, token1, [pic('f1.jpg', 2), pic('f2.jpg', 2)]);
+  check('failing-cleanup gallery has 2 photos', up5.status === 201 && up5.body.added.length === 2);
+  await sleep(4500);
+  fs.mkdirSync(path.join(DATA, 'shotak'), { recursive: true });
+  fs.writeFileSync(FAIL_MARKER, 'noop');
+  r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
+  const cleanFail = await r.json();
+  fs.rmSync(FAIL_MARKER, { force: true });
+  check('cron keeps a gallery whose cloud delete failed (pendingCloudDelete)', r.status === 200 && cleanFail.pendingCloudDelete.some((p) => p.id === g5.id && p.remainingFiles === 2) && !cleanFail.deleted.includes(g5.id), JSON.stringify(cleanFail));
+  r = await json('GET', `/api/galleries/${g5.id}`, undefined, token1);
+  check('failed-cleanup gallery rows kept (200, 2 files)', r.status === 200 && (await r.json()).files.length === 2);
+  check('failed-cleanup gallery files still on disk', storeFiles(g5.id).length === 2);
+  r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
+  const cleanRetry = await r.json();
+  check('next cron run deletes the gallery once the cloud works again', r.status === 200 && cleanRetry.deleted.includes(g5.id) && !cleanRetry.pendingCloudDelete.some((p) => p.id === g5.id), JSON.stringify(cleanRetry));
+  r = await fetch(`${BASE}/api/g/${g5.code}`);
+  check('retried gallery is gone (404)', r.status === 404);
+  check('retried gallery files gone from storage', !fs.existsSync(storeDir(g5.id)));
 
   // Lazy cleanup: accessing an expired gallery returns 404 and the
   // gallery is deleted in the background.
@@ -431,7 +482,7 @@ try {
   check('lazy-cleaned gallery rows gone',
     !readJson('galleries.json').some((g) => g.id === g4.id)
     && !readJson('gallery_files.json').some((f) => f.gallery_id === g4.id));
-  check('lazy-cleaned gallery files gone from storage', !fs.existsSync(path.join(DATA, 'shotak', 'galleries', String(g4.id))));
+  check('lazy-cleaned gallery files gone from storage', !fs.existsSync(storeDir(g4.id)));
 
   // --- static pages ---
   r = await fetch(`${BASE}/`);
@@ -878,6 +929,11 @@ try {
   const storageJs = fs.readFileSync(new URL('../lib/storage.js', import.meta.url), 'utf8');
   check('server issues fallbackUrl per file + fix-r2-cors endpoint fully removed + no gold on the server', serverJs.includes('fallbackUrl') && !serverJs.includes('/api/admin/fix-r2-cors') && !serverJs.includes('ADMIN_SETUP_KEY') && !serverJs.includes('R2_CORS_RULES') && !storageJs.includes('PutBucketCorsCommand') && !storageJs.includes('setBucketCors') && !/#d4af37|#f5d67b|#9a7b1e/i.test(serverJs) && !/#d4af37|#f5d67b|#9a7b1e/i.test(storageJs) && !/gold/i.test(serverJs) && !/gold/i.test(storageJs));
   check('server supports ?direct=1 streaming (helper + query-token auth for file endpoints)', serverJs.includes("req.query.direct === '1'") && serverJs.includes('streamStoredFile') && serverJs.includes('requireAuthOrQueryToken') && serverJs.includes('Cache-Control') && serverJs.includes('max-age=86400') && serverJs.includes('Content-Disposition'));
+
+  // --- verified cloud delete (delete + list/HEAD to confirm, retry once) ---
+  check('server verifies cloud deletes (helpers + pendingCloudDelete in cron)', serverJs.includes('deleteGalleryFromCloud') && serverJs.includes('deletePhotoFromCloud') && serverJs.includes('pendingCloudDelete') && serverJs.includes('remainingFiles') && serverJs.includes('cloudDeleted') && serverJs.includes('listKeys(prefix, 1)'));
+  check('storage drivers can list keys under a prefix (verification)', storageJs.includes('listKeys(prefix') && storageJs.includes('ListObjectsV2Command') && storageJs.includes('MaxKeys'));
+  check('client warns when a manual delete reports cloudDeleted: false', clientJs.includes('cloudDeleted === false') && clientJs.includes('تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا') && clientJs.includes('تعذّر حذف الصورة من السحابة'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

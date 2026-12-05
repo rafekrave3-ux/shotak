@@ -622,8 +622,9 @@
       b.onclick = async () => {
         if (!confirm('تحذف المعرض ده نهائياً بكل صوره؟')) return;
         try {
-          await api('/api/galleries/' + b.getAttribute('data-del'), { method: 'DELETE' });
-          toast('تم حذف المعرض');
+          const del = await api('/api/galleries/' + b.getAttribute('data-del'), { method: 'DELETE' });
+          if (del && del.cloudDeleted === false) toast('تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا');
+          else toast('تم حذف المعرض');
           renderDashboard();
         } catch (err) { toast(err.message); }
       };
@@ -1038,8 +1039,9 @@
       b.onclick = async () => {
         if (!confirm('تحذف الصورة دي من المعرض؟')) return;
         try {
-          await api('/api/galleries/' + g.id + '/photos/' + b.getAttribute('data-delfile'), { method: 'DELETE' });
-          toast('تم حذف الصورة');
+          const del = await api('/api/galleries/' + g.id + '/photos/' + b.getAttribute('data-delfile'), { method: 'DELETE' });
+          if (del && del.cloudDeleted === false) toast('تعذّر حذف الصورة من السحابة — ستُعاد المحاولة تلقائيًا');
+          else toast('تم حذف الصورة');
           renderGalleryDetail(g.id);
         } catch (err) { toast(err.message); }
       };

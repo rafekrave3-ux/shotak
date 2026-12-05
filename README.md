@@ -301,20 +301,39 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 ### المسح التلقائي للمعارض المنتهية
 
 أول ما مدة المعرض تخلص، صوره بتتمسح لوحدها — مفيش ملفات بتفضل في
-التخزين بعد انتهاء المدة:
+التخزين بعد انتهاء المدة. والمسح **متأكد منه**: بعد ما الملفات
+تتمسح، السيرفر بيرجع يتأكد بالقايمة (`listKeys`) إن البريفكس فاضي
+فعلاً، ولو لسه فيه ملفات بيعيد المحاولة مرة — ولو لسه فاضل حاجة،
+المعرض بيفضل موجود وبيتبلغ عنه بدل ما يختفي بصمت:
 
 - **كرون يومي** (`vercel.json` — 03:00 UTC): `GET /api/cron/cleanup`
   بيمسح كل معرض منتهي — ملفات R2 الأول (`shotak/galleries/<id>/`)،
   وبعدين صفوف قاعدة البيانات (بتتتابع تلقائياً للملفات والمفضلة
   والأحداث والآراء عن طريق `ON DELETE CASCADE` في `schema.sql`،
-  ونفس الكاسكيد متنفذ في الـ LocalDb). بيرجع
-  `{deletedGalleries, deletedFiles}`. محمي بـ `CRON_SECRET`:
-  من غير السر 401، ولو السر مش متظبط أصلاً 503.
+  ونفس الكاسكيد متنفذ في الـ LocalDb). المعرض اللي سحابته مش
+  متأكدة إنها فاضية بيفضل صفوفه موجودة وبيظهر في
+  `pendingCloudDelete` (الـ id + عدد الملفات الفاضلة) وبيتمسح في
+  التشغيل اللي بعده. بيرجع
+  `{deletedGalleries, deletedFiles, deleted: [ids], pendingCloudDelete: [{id, remainingFiles}]}`.
+  محمي بـ `CRON_SECRET`: من غير السر 401، ولو السر مش متظبط أصلاً 503.
 - **مسح كسول (lazy):** لو عميل فتح معرض منتهي (ميتا، فتح بالباسوورد،
-  تحميل صورة، أو ZIP)، المعرض بيتمسح في الخلفية best-effort والرد
-  بيكون 404 على طول — المسح عمره ما بيأخّر الرد ولا بيبوظه.
+  تحميل صورة، أو ZIP)، المعرض بيتمسح في الخلفية والرد بيكون 404
+  على طول — المسح عمره ما بيأخّر الرد ولا بيبوظه. ولو السحابة مش
+  متأكدة إنها فاضية، الصفوف بتفضل والتشغيل اللي بعده يعيد المحاولة.
 - **لازم `CRON_SECRET` يتظبط في Vercel** (Production) — من غيره
   الكرون اليومي بيرجع 503 ومابيمسحش حاجة.
+
+### مسح المعارض والصور — متأكد من السحابة
+
+مسح معرض أو صورة من لوحة التحكم بيمسح الملفات من السحابة الأول
+(متأكد بالقايمة/الـ HEAD + محاولة تانية)، وبعدين الصفوف. الرد بيقول
+الحقيقة: `DELETE /api/galleries/:id` بيرجع
+`{ok: true, cloudDeleted, remainingFiles}` ومسح صورة واحدة بيرجع
+`{ok: true, cloudDeleted}`. لو السحابة فشلت، لوحة التحكم بتطلع
+تحذير «تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا»
+بدل النجاح الصامت — والمسح اليدوي نفسه بيفضل واقف (الصفوف بتتمسح
+زي ما المستخدم طلب)، أما التنظيف التلقائي فبيسيب الصفوف لحد ما
+السحابة تتأكد فاضية.
 
 ### رفع ٢٠٠ صورة في المرة الواحدة — مباشرة للتخزين (presigned URLs)
 
@@ -394,7 +413,7 @@ Cloudflare dashboard (R2 → الباكت → Settings → CORS) أو من ال�
 ## الـ API
 
 - `GET /api/health` → `{ok, db, storage}`
-- `GET /api/cron/cleanup` — كرون التنظيف اليومي (Bearer `CRON_SECRET`؛ 503 لو السر مش متظبط، 401 لو غلط) → `{deletedGalleries, deletedFiles}`
+- `GET /api/cron/cleanup` — كرون التنظيف اليومي (Bearer `CRON_SECRET`؛ 503 لو السر مش متظبط، 401 لو غلط) → `{deletedGalleries, deletedFiles, deleted: [ids], pendingCloudDelete: [{id, remainingFiles}]}`
 - `POST /api/auth/signup` `{email, password ≥8, name 1-100}` → 409 لو الإيميل متسجل
 - `POST /api/auth/signin` → 401 لو غلط
 - `GET /api/auth/providers` → `{google, facebook}` حسب الـ env vars
@@ -406,11 +425,11 @@ Cloudflare dashboard (R2 → الباكت → Settings → CORS) أو من ال�
 - `GET /api/g/:code/testimonials?token=…` — من غير `client_ref` بيرجع القايمة العامة `{testimonials, average, count}`؛ ومع `client_ref` بيرجع رأي العميل نفسه
 - `GET /api/logo/:photographerId` — عام، كاش سنة (الـ `?v=` بيتغير مع كل شعار جديد)
 - `GET /api/galleries` · `POST /api/galleries` `{title 1-100, password 4-32, expiresInDays: 7|30|90 (default 30)}`
-- `GET /api/galleries/:id` · `DELETE /api/galleries/:id` (مالك المعرض بس — غيره 403)
+- `GET /api/galleries/:id` · `DELETE /api/galleries/:id` (مالك المعرض بس — غيره 403) → `{ok: true, cloudDeleted, remainingFiles}` (مسح متأكد من السحابة)
 - `POST /api/galleries/:id/upload-urls` `{files: [{name, size, type}]}` (مالك المعرض بس — ١–٢٠٠ ملف، كل ملف ≤25MB وصورة بس؛ 401/403/404/413/415) → `{urls: [{name, key, url, fallbackUrl, contentType, size}]}` — presigned PUT URLs للرفع المباشر + رابط fallback على نفس السيرفر لكل ملف
 - `PUT /api/upload-put?key=...&exp=...&sig=...` — مستقبل الرفع المباشر في وضع التخزين المحلي (توكن HMAC، مستثنى من الـ rate limit) — وكمان الـ fallback بتاع الرفع المباشر على R2
 - `POST /api/galleries/:id/upload-confirm` `{keys}` (مالك المعرض بس) → `{added, skipped}` — بيسجّل المفاتيح الموجودة فعلاً في التخزين
-- `DELETE /api/galleries/:id/photos/:fileId`
+- `DELETE /api/galleries/:id/photos/:fileId` → `{ok: true, cloudDeleted}` (مسح متأكد من السحابة)
 - `GET /api/galleries/:id/file/:fileId` — معاينة صورة لصاحب المعرض (لشبكة الصور في صفحة التفاصيل)
 - `GET /api/g/:code` — بيانات عامة **من غير قايمة الملفات** (404 لو مش موجود أو منتهي — والمعرض المنتهي بيتمسح في الخلفية)
 - `POST /api/g/:code/unlock` `{password}` — 401 لو غلط، 404 لو منتهي؛ الصح بيرجع `{token, files:[{id, filename, size_bytes, url}]}` (التوكن HMAC على الكود، ٢٤ ساعة)
