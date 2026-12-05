@@ -127,6 +127,24 @@ async function signup(email, password, name) {
   return { status: r.status, body: await r.json().catch(() => ({})) };
 }
 
+// Direct-upload test helper: upload-urls -> PUT each file straight to
+// the issued URL (local driver: back to this server's /api/upload-put)
+// -> upload-confirm. Returns the confirm response {status, body}.
+const pic = (name, n = 3) => ({ name, type: 'image/jpeg', buf: jpeg(n) });
+async function uploadPhotos(gid, token, files) {
+  const r = await json('POST', `/api/galleries/${gid}/upload-urls`,
+    { files: files.map((f) => ({ name: f.name, size: f.buf.length, type: f.type })) }, token);
+  const body = await r.json().catch(() => ({}));
+  if (r.status !== 200) return { status: r.status, body };
+  for (const u of body.urls) {
+    const f = files.find((x) => x.name === u.name);
+    const put = await fetch(u.url, { method: 'PUT', headers: { 'Content-Type': u.contentType }, body: f.buf });
+    if (!put.ok) throw new Error(`PUT ${u.key} failed: ${put.status}`);
+  }
+  const c = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: body.urls.map((u) => u.key) }, token);
+  return { status: c.status, body: await c.json().catch(() => ({})) };
+}
+
 try {
   check('server starts', await waitHealth());
 
@@ -194,23 +212,47 @@ try {
   const detail = await r.json();
   check('owner gallery detail (200, no files yet)', r.status === 200 && detail.files.length === 0);
 
-  // --- photo upload (3 files) ---
-  const upFd = new FormData();
-  upFd.append('photos', new Blob([jpeg(3)], { type: 'image/jpeg' }), 'photo-a.jpg');
-  upFd.append('photos', new Blob([jpeg(4)], { type: 'image/jpeg' }), 'photo-b.jpg');
-  upFd.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'photo-c.jpg');
-  r = await fetch(`${BASE}/api/galleries/${gid}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd });
-  const upBody = await r.json();
-  check('upload 3 photos (201)', r.status === 201 && upBody.files.length === 3, `got ${upBody.files?.length}`);
-  const fileIds = upBody.files.map((f) => f.id);
-  // non-image rejected
-  const badFd = new FormData();
-  badFd.append('photos', new Blob(['hello'], { type: 'text/plain' }), 'notes.txt');
-  r = await fetch(`${BASE}/api/galleries/${gid}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: badFd });
+  // --- photo upload: direct-to-storage (presigned PUT URLs) ---
+  const up = await uploadPhotos(gid, token1, [pic('photo-a.jpg', 3), pic('photo-b.jpg', 4), pic('photo-c.jpg', 2)]);
+  check('upload 3 photos via presigned flow (201, added 3)', up.status === 201 && up.body.added.length === 3, `got ${up.body.added?.length}`);
+  const fileIds = up.body.added.map((f) => f.id);
+  // non-image rejected at URL issuance
+  r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [{ name: 'notes.txt', size: 5, type: 'text/plain' }] }, token1);
   check('non-image upload rejected (415)', r.status === 415);
   // cross-owner upload rejected
-  r = await fetch(`${BASE}/api/galleries/${gid}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token2 }, body: upFd });
-  check('cross-owner upload rejected (403)', r.status === 403);
+  r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [{ name: 'x.jpg', size: 10, type: 'image/jpeg' }] }, token2);
+  check('cross-owner upload-urls rejected (403)', r.status === 403);
+  // old multipart endpoint is gone
+  r = await fetch(`${BASE}/api/galleries/${gid}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: new FormData() });
+  check('old multipart /photos endpoint removed (404)', r.status === 404, `got ${r.status}`);
+
+  // --- upload-urls validation + confirm ---
+  r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [{ name: 'a.jpg', size: 10, type: 'image/jpeg' }] });
+  check('upload-urls without token rejected (401)', r.status === 401);
+  r = await json('POST', '/api/galleries/999999/upload-urls', { files: [{ name: 'a.jpg', size: 10, type: 'image/jpeg' }] }, token1);
+  check('upload-urls for unknown gallery (404)', r.status === 404);
+  r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [] }, token1);
+  check('upload-urls with no files rejected (400)', r.status === 400);
+  r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [{ name: 'big.jpg', size: 26 * 1024 * 1024, type: 'image/jpeg' }] }, token1);
+  check('upload-urls with oversized file rejected (413)', r.status === 413, `got ${r.status}`);
+  r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [{ name: 'a.jpg', size: 10, type: 'image/jpeg' }] }, token1);
+  const urlBody = await r.json();
+  const u0 = urlBody.urls?.[0];
+  check('upload-urls returns a presigned PUT URL (key pattern + sig)', r.status === 200 && typeof u0?.url === 'string'
+    && /^shotak\/galleries\/\d+\/[0-9a-f-]{36}-a\.jpg$/.test(u0.key)
+    && u0.url.includes('/api/upload-put') && u0.url.includes('sig=') && u0.url.includes('exp=')
+    && u0.contentType === 'image/jpeg', JSON.stringify(u0));
+  // confirm: registers only existing objects, skips the rest
+  r = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: [u0.key] }, token1);
+  const confSkip = await r.json();
+  check('confirm skips a key that was never uploaded (201, skipped 1)', r.status === 201 && confSkip.added.length === 0 && confSkip.skipped.length === 1 && confSkip.skipped[0].reason === 'not found in storage', JSON.stringify(confSkip));
+  r = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: ['shotak/galleries/999999/00000000-1111-1111-1111-111111111111-x.jpg'] }, token1);
+  const confForeign = await r.json();
+  check('confirm rejects a key from another gallery (skipped)', r.status === 201 && confForeign.added.length === 0 && confForeign.skipped.length === 1 && /not part of this gallery/.test(confForeign.skipped[0].reason), JSON.stringify(confForeign));
+  r = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: [u0.key] });
+  check('upload-confirm without token rejected (401)', r.status === 401);
+  r = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: [u0.key] }, token2);
+  check('upload-confirm cross-owner rejected (403)', r.status === 403);
   // owner preview + list count
   r = await fetch(`${BASE}/api/galleries/${gid}/file/${fileIds[0]}`, { headers: { 'Authorization': 'Bearer ' + token1 } });
   check('owner photo preview (200)', r.status === 200, `bytes=${(await r.arrayBuffer()).byteLength}`);
@@ -288,32 +330,30 @@ try {
   r = await json('POST', '/api/galleries', { title: 'ينتهي ويتمسح', password: 'abcd', expiresInHours: 0.001 }, token1);
   const g3 = await r.json();
   check('cleanup gallery created (201)', r.status === 201);
-  const upFd3 = new FormData();
-  upFd3.append('photos', new Blob([jpeg(3)], { type: 'image/jpeg' }), 'c1.jpg');
-  upFd3.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'c2.jpg');
-  r = await fetch(`${BASE}/api/galleries/${g3.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd3 });
-  const up3 = await r.json();
-  check('cleanup gallery has 2 photos', r.status === 201 && up3.files.length === 2);
+  const up3 = await uploadPhotos(g3.id, token1, [pic('c1.jpg', 3), pic('c2.jpg', 2)]);
+  check('cleanup gallery has 2 photos', up3.status === 201 && up3.body.added.length === 2);
   r = await json('POST', `/api/g/${g3.code}/unlock`, { password: 'abcd', client_ref: 'cleanupClient' });
   const un3 = await r.json();
   check('cleanup gallery unlocks before expiry (200)', r.status === 200 && !!un3.token);
-  await json('POST', `/api/g/${g3.code}/favorites?token=${encodeURIComponent(un3.token)}`, { file_id: up3.files[0].id, client_ref: 'cleanupClient' });
+  await json('POST', `/api/g/${g3.code}/favorites?token=${encodeURIComponent(un3.token)}`, { file_id: up3.body.added[0].id, client_ref: 'cleanupClient' });
   await json('POST', `/api/g/${g3.code}/testimonials?token=${encodeURIComponent(un3.token)}`, { text: 'شغل جميل', rating: 5, client_ref: 'cleanupClient' });
   await sleep(4500);
 
-  // Upload batch cap: the server still takes at most 20 files per request.
+  // Upload batch cap: at most 200 files per batch (enforced at URL issuance).
   r = await json('POST', '/api/galleries', { title: 'سقف الرفع', password: 'abcd', expiresInDays: 30 }, token1);
   const capG = await r.json();
   check('cap-test gallery created (201)', r.status === 201);
-  const bigFd = new FormData();
-  for (let i = 0; i < 21; i++) bigFd.append('photos', new Blob([jpeg(1)], { type: 'image/jpeg' }), `big-${i}.jpg`);
-  r = await fetch(`${BASE}/api/galleries/${capG.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: bigFd });
-  check('21 photos in one request rejected (400, max 20)', r.status === 400, `got ${r.status}`);
-  const okFd = new FormData();
-  for (let i = 0; i < 20; i++) okFd.append('photos', new Blob([jpeg(1)], { type: 'image/jpeg' }), `ok-${i}.jpg`);
-  r = await fetch(`${BASE}/api/galleries/${capG.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: okFd });
-  const okUp = await r.json();
-  check('20 photos in one request accepted (201, chunk size)', r.status === 201 && okUp.files.length === 20, `got ${r.status}`);
+  // First give the cap gallery 2 real photos (so the later cleanup check
+  // has files to verify the gallery was left untouched).
+  const capUp = await uploadPhotos(capG.id, token1, [pic('cap-1.jpg', 2), pic('cap-2.jpg', 2)]);
+  check('cap-test gallery has 2 photos', capUp.status === 201 && capUp.body.added.length === 2);
+  const tooMany = Array.from({ length: 201 }, (_, i) => ({ name: `big-${i}.jpg`, size: 10, type: 'image/jpeg' }));
+  r = await json('POST', `/api/galleries/${capG.id}/upload-urls`, { files: tooMany }, token1);
+  check('201 photos in one batch rejected (400, max 200)', r.status === 400, `got ${r.status}`);
+  const okFiles = Array.from({ length: 200 }, (_, i) => ({ name: `ok-${i}.jpg`, size: 10, type: 'image/jpeg' }));
+  r = await json('POST', `/api/galleries/${capG.id}/upload-urls`, { files: okFiles }, token1);
+  const okUrls = await r.json();
+  check('200 photos in one batch accepted (200 urls)', r.status === 200 && okUrls.urls.length === 200, `got ${r.status}`);
 
   // The cron deletes the expired gallery (files + rows, incl. the
   // favorites/events/testimonials cascade) and leaves live ones alone.
@@ -332,7 +372,7 @@ try {
     && !readJson('gallery_testimonials.json').some((x) => x.gallery_id === g3.id));
   check('cleaned gallery files gone from storage', !fs.existsSync(path.join(DATA, 'shotak', 'galleries', String(g3.id))));
   r = await json('GET', `/api/galleries/${capG.id}`, undefined, token1);
-  check('non-expired gallery untouched by cleanup (200, 20 files)', r.status === 200 && (await r.json()).files.length === 20);
+  check('non-expired gallery untouched by cleanup (200, 2 files)', r.status === 200 && (await r.json()).files.length === 2);
   r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer test-cron-secret' } });
   const clean2 = await r.json();
   check('second cleanup run deletes nothing', r.status === 200 && clean2.deletedGalleries === 0 && clean2.deletedFiles === 0, JSON.stringify(clean2));
@@ -342,10 +382,8 @@ try {
   r = await json('POST', '/api/galleries', { title: 'ينتهي لوحده', password: 'abcd', expiresInHours: 0.001 }, token1);
   const g4 = await r.json();
   check('lazy-cleanup gallery created (201)', r.status === 201);
-  const upFd4 = new FormData();
-  upFd4.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'l1.jpg');
-  r = await fetch(`${BASE}/api/galleries/${g4.id}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd4 });
-  check('lazy-cleanup gallery has 1 photo', r.status === 201);
+  const up4 = await uploadPhotos(g4.id, token1, [pic('l1.jpg', 2)]);
+  check('lazy-cleanup gallery has 1 photo', up4.status === 201 && up4.body.added.length === 1);
   await sleep(4500);
   r = await json('POST', `/api/g/${g4.code}/unlock`, { password: 'abcd' });
   check('expired gallery unlock returns 404 (and cleans up)', r.status === 404, `got ${r.status}`);
@@ -489,13 +527,9 @@ try {
   const g2 = await r.json();
   check('features gallery created (201)', r.status === 201);
   const gid2 = g2.id; const code2 = g2.code;
-  const upFd2 = new FormData();
-  upFd2.append('photos', new Blob([jpeg(3)], { type: 'image/jpeg' }), 'f1.jpg');
-  upFd2.append('photos', new Blob([jpeg(2)], { type: 'image/jpeg' }), 'f2.jpg');
-  r = await fetch(`${BASE}/api/galleries/${gid2}/photos`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token1 }, body: upFd2 });
-  const up2 = await r.json();
-  check('features gallery has 2 photos', r.status === 201 && up2.files.length === 2);
-  const [fid1, fid2] = up2.files.map((f) => f.id);
+  const up2 = await uploadPhotos(gid2, token1, [pic('f1.jpg', 3), pic('f2.jpg', 2)]);
+  check('features gallery has 2 photos', up2.status === 201 && up2.body.added.length === 2);
+  const [fid1, fid2] = up2.body.added.map((f) => f.id);
   const CLIENT_A = 'clientA';
   const CLIENT_B = 'clientB';
   r = await json('POST', `/api/g/${code2}/unlock`, { password: 'client77', client_ref: CLIENT_A });
@@ -730,7 +764,7 @@ try {
   check('client has story card + canvas PNG download (1080x1920)', clientJs.includes('story-card') && clientJs.includes('تحميل كصورة') && clientJs.includes('1080') && clientJs.includes('1920'));
   check('client has activity section on dashboard', clientJs.includes('آخر النشاطات') && clientJs.includes('اليوم'));
   check('css has story-card 9:16 + fav + stars styles', clientCss.includes('story-card') && clientCss.includes('9/16') && clientCss.includes('fav-btn') && clientCss.includes('stars-pick'));
-  check('client caps selection at 200 and uploads in chunks of 20 (progress bar)', clientJs.includes('MAX_SELECT_FILES = 200') && clientJs.includes('UPLOAD_CHUNK_SIZE = 20') && clientJs.includes('اخترت ') && clientJs.includes('جارٍ رفع ') && clientJs.includes('لحد ٢٠٠ صورة في المرة'));
+  check('client caps selection at 200 and uploads directly to storage (presigned PUT, 4 concurrent, progress)', clientJs.includes('MAX_SELECT_FILES = 200') && clientJs.includes('UPLOAD_CONCURRENCY = 4') && clientJs.includes('/upload-urls') && clientJs.includes('/upload-confirm') && clientJs.includes('XMLHttpRequest') && clientJs.includes('جارٍ رفع ') && clientJs.includes('لحد ٢٠٠ صورة في المرة'));
   check('css has upload progress bar styles', clientCss.includes('up-progress') && clientCss.includes('up-progress-bar'));
 
   // --- Pixells-inspired gallery: client markers ---
@@ -757,6 +791,12 @@ try {
   check('join banner is a mosaic with a centered card', clientJs.includes('join-mosaic') && clientJs.includes('join-card') && clientJs.includes('join-float-icon') && clientCss.includes('.join-mosaic') && clientCss.includes('.join-card') && clientCss.includes('.join-mosaic-veil'));
   check('client has font picker (allowlist + preview buttons)', clientJs.includes('COVER_FONTS') && clientJs.includes('data-font') && clientJs.includes('font-opt') && clientJs.includes('Great Vibes') && clientJs.includes('cover_font'));
   check('client has examples demo galleries (Pixells-style cards + demo view)', clientJs.includes('EX_DEMOS') && clientJs.includes('renderExampleDemo') && clientJs.includes('ex-demo') && clientJs.includes('ex-strip') && clientJs.includes('معرض تجريبي'));
+
+  // --- real session photos + full-width layout + direct uploads ---
+  check('examples + demo + join banner use real Unsplash session photos (lazy + onerror fallback)', clientJs.includes('images.unsplash.com') && clientJs.includes('UNSPLASH_IDS') && clientJs.includes('sessionImg') && clientJs.includes('loading="lazy"') && clientJs.includes('onerror="this.remove()"') && clientJs.includes('photo-1519741497674-611481863552'));
+  check('css makes the site full-width (1520px containers)', clientCss.includes('.wrap { max-width: 1520px') && clientCss.includes('.pub { text-align: center; max-width: 1520px') && clientCss.includes('#view { padding: 36px 0 64px'));
+  check('css gives session photos proper cover sizing in tiles/mosaic', clientCss.includes('.join-tile img') && clientCss.includes('.ex-strip-tile img') && clientCss.includes('.ex-tile img') && clientCss.includes('.ex-cover-ph img') && clientCss.includes('object-fit: cover'));
+  check('css has per-file live upload progress rows', clientCss.includes('.up-active') && clientCss.includes('.up-file') && clientCss.includes('.up-file-pct') && clientJs.includes('up-active') && clientJs.includes('up-file-pct'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

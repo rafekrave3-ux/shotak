@@ -10,11 +10,37 @@
   const TOKEN_KEY = 'shotak_token';
   const LANG_KEY = 'shotak_lang';
 
-  // Upload batch: the picker accepts up to 200 photos per selection;
-  // they go up in sequential chunks of 20 (the server cap per request),
-  // one automatic retry per failed chunk.
+  // Upload batch: the picker accepts up to 200 photos per selection.
+  // Uploads go DIRECTLY to storage via presigned PUT URLs — 4 files at
+  // a time, one automatic retry per failed file — then the server
+  // confirms the keys. The server never sees the bytes, so big batches
+  // stay fast (no more proxying through the serverless function).
   const MAX_SELECT_FILES = 200;
-  const UPLOAD_CHUNK_SIZE = 20;
+  const UPLOAD_CONCURRENCY = 4;
+
+  // Real session photos for the examples + join banner (Unsplash, direct
+  // images.unsplash.com URLs — all verified to return 200). Every <img>
+  // is lazy-loaded and removes itself on error, revealing the gold
+  // gradient tile behind it, so a dead link never shows a broken image.
+  const UNSPLASH_IDS = [
+    'photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc',
+    'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a',
+    'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf',
+    'photo-1522673607200-164d1b6ce486', 'photo-1532712938310-34cb3982ef74',
+    'photo-1465495976277-4387d4b0b4c6', 'photo-1523438885200-e635ba2c371e',
+    'photo-1494774157365-9e04c6720e47', 'photo-1606800052052-a08af7148866',
+    'photo-1595407753234-0882f1e77954', 'photo-1522098543979-ffc7f79a56c4',
+    'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac',
+    'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2',
+  ];
+  function uPhoto(id, w) {
+    return 'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=' + (w || 800) + '&q=80';
+  }
+  // A session photo over a gradient tile: on error the <img> removes
+  // itself and the gradient shows instead of a broken image icon.
+  function sessionImg(id, w, alt) {
+    return '<img loading="lazy" src="' + uPhoto(id, w) + '" alt="' + esc(alt || '') + '" onerror="this.remove()">';
+  }
 
   // Cover title fonts: curated elegant English fonts for the couple names
   // on the gallery cover (same allowlist as the server). The picker shows
@@ -386,22 +412,29 @@
   // ---- examples: Pixells-style sample galleries ----
   // Cards look like the Pixells gallery index: a photo strip on top and
   // the couple names in serif below. Clicking a card opens a demo gallery
-  // built from built-in sample data (gradient placeholders only — no
-  // external images), clearly marked as a demo.
+  // built from built-in sample data — REAL session photos (Unsplash),
+  // clearly marked as a demo.
   const EX_DEMOS = [
     { slug: 'elle-matt', bride: 'Elle', groom: 'Matt', kind: 'Wedding', font: 'Cormorant Garamond', sections: ['Ceremony', 'Photoshoot'],
+      cover: 'photo-1519741497674-611481863552',
+      photos: ['photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf', 'photo-1522673607200-164d1b6ce486', 'photo-1532712938310-34cb3982ef74', 'photo-1465495976277-4387d4b0b4c6', 'photo-1523438885200-e635ba2c371e', 'photo-1494774157365-9e04c6720e47', 'photo-1606800052052-a08af7148866', 'photo-1595407753234-0882f1e77954'],
       reviews: [{ name: 'Emma', rating: 5, text: 'The photos are beyond beautiful — we relive our day every time we open the gallery.' }, { name: 'James', rating: 5, text: 'So easy to download and share with the whole family.' }] },
     { slug: 'sara-omar', bride: 'Sara', groom: 'Omar', kind: 'Wedding', font: 'Great Vibes', sections: ['Ceremony', 'Photoshoot'],
+      cover: 'photo-1520854221256-17451cc331bf',
+      photos: ['photo-1522673607200-164d1b6ce486', 'photo-1532712938310-34cb3982ef74', 'photo-1465495976277-4387d4b0b4c6', 'photo-1523438885200-e635ba2c371e', 'photo-1494774157365-9e04c6720e47', 'photo-1606800052052-a08af7148866', 'photo-1595407753234-0882f1e77954', 'photo-1522098543979-ffc7f79a56c4', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac', 'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2'],
       reviews: [{ name: 'Laila', rating: 5, text: 'أحلى صور فرح شفتها — كل صورة أحلى من اللي قبلها.' }, { name: 'Karim', rating: 4, text: 'التحميل كان سريع والجودة ممتازة.' }] },
     { slug: 'layla-karim', bride: 'Layla', groom: 'Karim', kind: 'Engagement', font: 'Marcellus', sections: ['Engagement', 'Photoshoot'],
+      cover: 'photo-1595407753234-0882f1e77954',
+      photos: ['photo-1522098543979-ffc7f79a56c4', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac', 'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2', 'photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf', 'photo-1522673607200-164d1b6ce486'],
       reviews: [{ name: 'Nour', rating: 5, text: 'The gallery feels so elegant — like a magazine.' }] },
   ];
-  function exStrip(seed) {
-    // A photo strip: 4 gradient placeholder tiles with icons.
-    const icons = ['💍', '📷', '❤️', '✨'];
+  function exStrip(d, seed) {
+    // A photo strip: 4 real session photos over gradient tiles (a failed
+    // image removes itself, revealing the gradient behind it).
     let out = '';
     for (let i = 0; i < 4; i++) {
-      out += '<div class="ex-strip-tile t' + (((seed + i) % 4) + 1) + '"><span>' + icons[(seed + i) % icons.length] + '</span></div>';
+      const id = d.photos[(seed + i) % d.photos.length];
+      out += '<div class="ex-strip-tile t' + (((seed + i) % 4) + 1) + '">' + sessionImg(id, 400, d.bride + ' & ' + d.groom) + '</div>';
     }
     return '<div class="ex-strip">' + out + '</div>';
   }
@@ -410,7 +443,7 @@
       '<div class="page-head"><div><h1>' + esc(t('ex_title')) + '</h1><p>' + esc(t('ex_sub')) + '</p></div></div>' +
       '<div class="ex-grid">' + EX_DEMOS.map((d, i) =>
         '<a class="ex-demo" href="#/examples/' + d.slug + '">' +
-          exStrip(i) +
+          exStrip(d, i) +
           '<div class="ex-demo-body"><div class="ex-demo-kind">' + esc(d.kind) + '</div>' +
           '<div class="ex-demo-title" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</div>' +
           '<div class="ex-demo-sections">' + d.sections.map(esc).join(' · ') + '</div></div></a>'
@@ -421,12 +454,13 @@
     const d = EX_DEMOS.find((x) => x.slug === slug);
     if (!d) { renderExamples(); return; }
     // Demo gallery: the same layout as a real public gallery — cover hero
-    // with the couple names, masonry grid of placeholder tiles, sample
+    // with the couple names, masonry grid of real session photos, sample
     // reviews, join banner — clearly marked as a demo.
     const heights = [190, 260, 220, 300, 240, 200, 280, 230];
     let tiles = '';
     for (let i = 0; i < 12; i++) {
-      tiles += '<div class="file ex-tile t' + ((i % 4) + 1) + '" style="height:' + heights[i % heights.length] + 'px"><span>' + ['💍', '📷', '❤️', '✨'][i % 4] + '</span><div class="ex-tile-label">' + esc(d.sections[i % d.sections.length]) + ' ' + (Math.floor(i / 2) + 1) + '</div></div>';
+      const pid = d.photos[i % d.photos.length];
+      tiles += '<div class="file ex-tile t' + ((i % 4) + 1) + '" style="height:' + heights[i % heights.length] + 'px">' + sessionImg(pid, 800, d.bride + ' & ' + d.groom) + '<div class="ex-tile-label">' + esc(d.sections[i % d.sections.length]) + ' ' + (Math.floor(i / 2) + 1) + '</div></div>';
     }
     const avg = (d.reviews.reduce((a, r) => a + r.rating, 0) / d.reviews.length).toFixed(1);
     const avgStars = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg));
@@ -434,7 +468,7 @@
       '<div class="pub">' +
         '<p><span class="badge">معرض تجريبي — مثال توضيحي</span></p>' +
         '<section class="pub-hero">' +
-          '<div class="pub-hero-photo"><div class="ex-cover-ph"><span>💍</span></div></div>' +
+          '<div class="pub-hero-photo"><div class="ex-cover-ph">' + sessionImg(d.cover, 1200, d.bride + ' & ' + d.groom) + '</div></div>' +
           '<div class="pub-hero-panel"><div class="pub-hero-frame">' +
             '<div class="pub-hero-eyebrow latin">SHOTAK</div>' +
             '<h1 class="pub-hero-title pub-hero-title-latin" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</h1>' +
@@ -590,7 +624,7 @@
       '<p><a class="back-link" href="#/dashboard">← رجوع للمعارض</a></p>' +
       '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + g.files.length + ' صورة · ينتهي ' + fmtDate(g.expires_at) + (expired ? ' · <span class="badge expired">منتهي</span>' : '') + '</p></div>' +
       '<button class="btn sm" id="copy-link">نسخ لينك العميل</button></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط. اختار لحد ٢٠٠ صورة في المرة (كل صورة لحد ٢٥ م.ب — بنرفعهم ٢٠ صورة في كل دفعة عشان مايعلقش).</p>' +
+      '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط، وبتترفع مباشرة للتخزين — ٤ صور في نفس الوقت، فالرفع أسرع بكتير. اختار لحد ٢٠٠ صورة في المرة (كل صورة لحد ٢٥ م.ب).</p>' +
         '<label class="upload-drop' + (expired ? ' disabled' : '') + '" id="up-drop" for="up-files">' +
           '<span class="up-ic">📤</span>' +
           '<span class="up-title">اختار صور من جهازك</span>' +
@@ -638,35 +672,92 @@
       if (picked) picked.textContent = 'اخترت ' + files.length + ' من ' + MAX_SELECT_FILES;
       status.innerHTML =
         '<div class="up-progress"><div class="up-progress-bar" id="up-bar" style="width:0%"></div></div>' +
-        '<div class="up-progress-text" id="up-progress-text">جارٍ رفع 0 / ' + files.length + '</div>';
+        '<div class="up-progress-text" id="up-progress-text">جارٍ تجهيز الرفع…</div>' +
+        '<div class="up-active" id="up-active"></div>';
       const bar = document.getElementById('up-bar');
       const progText = document.getElementById('up-progress-text');
+      const activeEl = document.getElementById('up-active');
+      // 1) Ask the server for a presigned PUT URL per photo — the upload
+      // goes DIRECTLY to storage, the server never sees the bytes.
+      let urls;
+      try {
+        const data = await api('/api/galleries/' + id + '/upload-urls', {
+          method: 'POST',
+          body: JSON.stringify({ files: files.map((f) => ({ name: f.name, size: f.size, type: f.type || '' })) }),
+        });
+        urls = data.urls;
+      } catch (err) {
+        if (progText) progText.textContent = 'تعذّر بدء الرفع: ' + err.message;
+        toast(err.message);
+        input.value = '';
+        return;
+      }
+      const jobs = files.map((file, i) => ({ file, key: urls[i].key, url: urls[i].url, contentType: urls[i].contentType || file.type || 'application/octet-stream', progress: 0, state: 'queued' }));
       let done = 0, failed = 0;
       const failedNames = [];
-      // Sequential chunks of 20 (the server cap per request): a giant
-      // single request is what hangs, so each chunk is its own request
-      // with one automatic retry before its photos count as failed.
-      for (let i = 0; i < files.length; i += UPLOAD_CHUNK_SIZE) {
-        const chunk = files.slice(i, i + UPLOAD_CHUNK_SIZE);
-        const fd = new FormData();
-        chunk.forEach((f) => fd.append('photos', f, f.name));
-        let ok = false;
-        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
-          try { await apiForm('/api/galleries/' + id + '/photos', fd); ok = true; }
-          catch { /* one retry, then the chunk counts as failed */ }
+      const succeededKeys = [];
+      function renderProgress() {
+        const inFlight = jobs.reduce((s, j) => s + (j.state === 'uploading' ? j.progress : 0), 0);
+        if (bar) bar.style.width = Math.round(((done + failed + inFlight) / files.length) * 100) + '%';
+        if (progText) progText.textContent = 'جارٍ رفع ' + (done + failed) + ' / ' + files.length;
+        if (activeEl) {
+          activeEl.innerHTML = jobs.filter((j) => j.state === 'uploading').slice(0, UPLOAD_CONCURRENCY).map((j) =>
+            '<div class="up-file"><span class="up-file-name">' + esc(j.file.name) + '</span><span class="up-file-pct">' + Math.round(j.progress * 100) + '%</span></div>'
+          ).join('');
         }
-        if (ok) done += chunk.length;
-        else { failed += chunk.length; chunk.forEach((f) => failedNames.push(f.name)); }
-        const total = done + failed;
-        if (bar) bar.style.width = Math.round((total / files.length) * 100) + '%';
-        if (progText) progText.textContent = 'جارٍ رفع ' + total + ' / ' + files.length;
       }
-      if (progText) progText.textContent = 'اترفع ' + done + ' من ' + files.length + (failed ? ' — وفشل ' + failed : '');
+      // One PUT with XHR so we get real per-file upload progress.
+      function putFile(job) {
+        return new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('PUT', job.url);
+          xhr.setRequestHeader('Content-Type', job.contentType);
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) { job.progress = e.loaded / e.total; renderProgress(); }
+          };
+          xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('HTTP ' + xhr.status));
+          xhr.onerror = () => reject(new Error('network error'));
+          xhr.send(job.file);
+        });
+      }
+      // 2) Upload directly to storage, UPLOAD_CONCURRENCY at a time, one
+      // automatic retry per failed file.
+      let next = 0;
+      async function worker() {
+        while (next < jobs.length) {
+          const job = jobs[next++];
+          job.state = 'uploading';
+          let ok = false;
+          for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+            try { await putFile(job); ok = true; }
+            catch { job.progress = 0; /* one retry, then the file counts as failed */ }
+          }
+          job.state = ok ? 'done' : 'failed';
+          job.progress = ok ? 1 : 0;
+          if (ok) { done++; succeededKeys.push(job.key); }
+          else { failed++; failedNames.push(job.file.name); }
+          renderProgress();
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, jobs.length) }, () => worker()));
+      // 3) Confirm the uploaded keys so the server registers them.
+      let confirmed = 0, skipped = [];
+      if (succeededKeys.length) {
+        try {
+          const res = await api('/api/galleries/' + id + '/upload-confirm', { method: 'POST', body: JSON.stringify({ keys: succeededKeys }) });
+          confirmed = (res.added || []).length;
+          skipped = res.skipped || [];
+        } catch (err) {
+          toast('اترفعت الصور بس التأكيد فشل: ' + err.message);
+        }
+      }
+      if (progText) progText.textContent = 'اترفع ' + confirmed + ' من ' + files.length + (failed ? ' — وفشل ' + failed : '') + (skipped.length ? ' — وتخطينا ' + skipped.length : '');
+      if (activeEl) activeEl.innerHTML = '';
       if (failedNames.length) {
         status.innerHTML += '<div class="up-failed">' + failedNames.slice(0, 10).map((n) => '<div class="bad">✕ ' + esc(n) + '</div>').join('') +
           (failedNames.length > 10 ? '<div class="bad">…و ' + (failedNames.length - 10) + ' صورة تانية</div>' : '') + '</div>';
       }
-      toast('اترفع ' + done + ' من ' + files.length + (failed ? ' — وفشل ' + failed : ''));
+      toast('اترفع ' + confirmed + ' من ' + files.length + (failed ? ' — وفشل ' + failed : ''));
       input.value = '';
       if (picked) picked.textContent = '';
       try {
@@ -1016,14 +1107,13 @@
   }
 
   function pubBannerHtml() {
-    // Pixells-style join banner: a photo mosaic (gradient placeholder
-    // tiles — no external images) with a centered card on top and small
-    // floating icons scattered over the mosaic.
-    const icons = ['📷', '❤️', '⭐', '🎞️', '💍', '✨', '📸', '🌅'];
+    // Pixells-style join banner: a photo mosaic of REAL session photos
+    // (Unsplash, lazy + onerror fallback to the gradient tile) with a
+    // centered card on top and small floating icons scattered over it.
     let tiles = '';
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 24; i++) {
       const tall = i % 5 === 2 ? ' tall' : '';
-      tiles += '<div class="join-tile t' + ((i % 4) + 1) + tall + '">' + (i % 3 === 1 ? '<span>' + icons[i % icons.length] + '</span>' : '') + '</div>';
+      tiles += '<div class="join-tile t' + ((i % 4) + 1) + tall + '">' + sessionImg(UNSPLASH_IDS[i % UNSPLASH_IDS.length], 400, '') + '</div>';
     }
     return '<div class="join-banner">' +
       '<div class="join-mosaic">' + tiles + '</div>' +

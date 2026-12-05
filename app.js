@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDb } from './lib/db.js';
-import { createStorage, mimeFromName } from './lib/storage.js';
+import { createStorage, mimeFromName, verifyUploadToken } from './lib/storage.js';
 import {
   hashPassword, checkPassword, issueToken, verifyToken,
   issueGalleryToken, verifyGalleryToken, getSecret,
@@ -39,9 +39,19 @@ const SITE_URL = (process.env.SITE_URL || 'https://shotak.codersapp.site').repla
 const SECRET = getSecret();
 const EXPIRY_DAYS = [7, 30, 90];
 const DEFAULT_EXPIRY_DAYS = 30;
-const MAX_PHOTOS_PER_REQUEST = 20;
+const MAX_UPLOAD_BATCH = 200; // photos per upload batch (selection limit)
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024; // 25 MB each
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
+// Image extensions accepted for photo uploads (validated at URL issuance).
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif', 'tif', 'tiff', 'bmp', 'svg', 'raw', 'cr2', 'nef', 'dng']);
+// A direct-upload key: shotak/galleries/<id>/<uuid>-<sanitized name>.
+const UPLOAD_KEY_RE = /^shotak\/galleries\/(\d+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-.+$/;
+// Returns the key when it belongs to this gallery, null otherwise.
+function parseUploadKey(key, galleryId) {
+  const m = UPLOAD_KEY_RE.exec(String(key || ''));
+  if (!m || Number(m[1]) !== Number(galleryId)) return null;
+  return m[0];
+}
 
 const db = createDb();
 const storage = createStorage();
@@ -51,8 +61,12 @@ app.use(express.json({ limit: '1mb' }));
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 
 // ---- tiny in-memory rate limit (200 req / 60 s per IP on /api) ----
+// The direct-upload receiver (/api/upload-put) is exempt: it is
+// authorized by its own short-lived HMAC token, and a 200-photo batch
+// would otherwise trip the per-minute cap with its 200 PUTs.
 const hits = new Map();
 app.use('/api', (req, res, next) => {
+  if (req.path === '/upload-put') return next();
   const now = Date.now();
   const arr = (hits.get(req.ip) || []).filter((t) => now - t < 60_000);
   arr.push(now); hits.set(req.ip, arr);
@@ -557,33 +571,91 @@ app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Upload full-quality originals. Concurrency is enforced client-side
-// (3 at a time, like Mirsal); the server just accepts and records.
-const uploadPhotos = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES } });
-app.post('/api/galleries/:id/photos', requireAuth, (req, res, next) => {
-  uploadPhotos.array('photos', MAX_PHOTOS_PER_REQUEST)(req, res, (err) => {
-    if (err) return next(err);
-    next();
-  });
-}, ah(async (req, res) => {
+// ---- direct-to-storage photo uploads (fast) ----
+// The client uploads each photo STRAIGHT to storage — 4 at a time —
+// instead of proxying every byte through the serverless function:
+//   1. POST /upload-urls  -> one presigned PUT URL per photo
+//   2. client PUTs the files directly to those URLs
+//   3. POST /upload-confirm -> the server checks each key exists in
+//      storage, then registers it in the database.
+// The old multipart /photos endpoint is gone — this is the only upload
+// path now (the logo still uses a small multipart upload, see above).
+
+// Direct-upload receiver (local driver only in practice): the client
+// PUTs a file here with the short-lived HMAC token issued by
+// /upload-urls. R2 uploads go to the presigned R2 URL instead and never
+// touch this route. The token — not a login — is the authorization.
+app.put('/api/upload-put', express.raw({ type: '*/*', limit: '26mb' }), ah(async (req, res) => {
+  const { key, exp, sig } = req.query || {};
+  if (!verifyUploadToken(key, exp, sig, SECRET)) {
+    return res.status(401).json({ error: 'invalid or expired upload token' });
+  }
+  if (!UPLOAD_KEY_RE.test(String(key))) return res.status(400).json({ error: 'invalid upload key' });
+  if (!Buffer.isBuffer(req.body) || !req.body.length) {
+    return res.status(400).json({ error: 'empty upload' });
+  }
+  await storage.putObject(key, req.body, mimeFromName(key));
+  res.json({ ok: true, key });
+}));
+
+// Step 1: issue a presigned PUT URL per photo (owner only). Validates
+// the batch (1-200 files), each file's extension + declared type
+// (images only) and size (<= 25 MB) — the 200-per-batch and 25 MB caps
+// are enforced here, at URL issuance, not at upload time.
+app.post('/api/galleries/:id/upload-urls', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
   if (isExpired(gallery)) return res.status(410).json({ error: 'this gallery has expired' });
-  const files = req.files || [];
-  if (!files.length) return res.status(400).json({ error: 'no photos uploaded' });
+  const files = req.body?.files;
+  if (!Array.isArray(files) || !files.length) return res.status(400).json({ error: 'select at least one photo' });
+  if (files.length > MAX_UPLOAD_BATCH) return res.status(400).json({ error: `too many photos in one batch (max ${MAX_UPLOAD_BATCH})` });
+  const urls = [];
   for (const f of files) {
-    if (!f.mimetype.startsWith('image/')) {
+    const name = typeof f?.name === 'string' ? f.name.trim() : '';
+    if (!name) return res.status(400).json({ error: 'each photo needs a file name' });
+    const ext = name.split('.').pop().toLowerCase();
+    if (!IMAGE_EXTS.has(ext)) return res.status(415).json({ error: 'only images are accepted' });
+    if (f.type && typeof f.type === 'string' && !f.type.startsWith('image/')) {
       return res.status(415).json({ error: 'only images are accepted' });
     }
+    const size = Number(f.size);
+    if (!Number.isFinite(size) || size < 1) return res.status(400).json({ error: 'each photo needs a file size' });
+    if (size > MAX_PHOTO_BYTES) return res.status(413).json({ error: 'file is too large (max 25 MB per photo)' });
+    const contentType = (typeof f.type === 'string' && f.type.startsWith('image/')) ? f.type : mimeFromName(name);
+    const key = `shotak/galleries/${gallery.id}/${crypto.randomUUID()}-${safeName(name)}`;
+    const url = await storage.presignedPutUrl(key, contentType, 900, {
+      baseUrl: `${req.protocol}://${req.get('host')}`, secret: SECRET,
+    }).catch(() => null);
+    if (!url) return res.status(503).json({ error: 'uploads are not configured' });
+    urls.push({ name, key, url, contentType, size });
   }
+  res.json({ urls });
+}));
+
+// Step 3: confirm direct uploads. Every key must belong to this gallery
+// (prefix + uuid pattern) and exist in storage (HeadObject, best-effort
+// — a missing object is reported in `skipped`, never registered).
+app.post('/api/galleries/:id/upload-confirm', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  if (isExpired(gallery)) return res.status(410).json({ error: 'this gallery has expired' });
+  const keys = req.body?.keys;
+  if (!Array.isArray(keys) || !keys.length) return res.status(400).json({ error: 'no uploaded photos to confirm' });
+  if (keys.length > MAX_UPLOAD_BATCH) return res.status(400).json({ error: `too many photos in one batch (max ${MAX_UPLOAD_BATCH})` });
   const rows = [];
-  for (const f of files) {
-    const key = `shotak/galleries/${gallery.id}/${crypto.randomUUID()}-${safeName(f.originalname)}`;
-    await storage.putObject(key, f.buffer, f.mimetype);
-    rows.push({ r2_key: key, filename: f.originalname, size_bytes: f.size });
+  const skipped = [];
+  for (const key of keys) {
+    if (!parseUploadKey(key, gallery.id)) { skipped.push({ key: String(key), reason: 'not part of this gallery' }); continue; }
+    const head = await storage.headObject(key).catch(() => ({ exists: false, size: 0 }));
+    if (!head.exists) { skipped.push({ key, reason: 'not found in storage' }); continue; }
+    const filename = String(key).split('/').pop().replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
+    rows.push({ r2_key: key, filename, size_bytes: head.size });
   }
-  const saved = await db.addGalleryFiles(gallery.id, rows);
-  res.status(201).json({ files: saved.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })) });
+  const saved = rows.length ? await db.addGalleryFiles(gallery.id, rows) : [];
+  res.status(201).json({
+    added: saved.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
+    skipped,
+  });
 }));
 
 app.delete('/api/galleries/:id/photos/:fileId', requireAuth, ah(async (req, res) => {
@@ -818,10 +890,13 @@ app.delete('/api/galleries/:id/testimonials/:testimonialId', requireAuth, ah(asy
 // ---- errors (incl. multer size/type errors) ----
 app.use((err, req, res, next) => {
   if (err?.code === 'LIMIT_FILE_SIZE') {
-    return res.status(413).json({ error: 'file is too large (max 25 MB per photo, 2 MB for the logo)' });
+    return res.status(413).json({ error: 'file is too large (max 2 MB for the logo)' });
   }
   if (err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.code === 'LIMIT_FILE_COUNT') {
-    return res.status(400).json({ error: 'too many files in one request (max 20 photos)' });
+    return res.status(400).json({ error: 'too many files in one request' });
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'file is too large (max 25 MB per photo)' });
   }
   console.error(err);
   if (!res.headersSent) res.status(500).json({ error: 'something went wrong, please try again' });
