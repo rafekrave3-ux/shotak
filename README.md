@@ -130,3 +130,5 @@ Rate limit: ٢٠٠ طلب/دقيقة/IP على `/api` (زي مرسال).
   `shotak/galleries/<galleryId>/<uuid>-<filename>`.
 
 <!-- deploy trigger: first production deploy 2026-12-05 -->
+
+<!-- redeploy: pick up GOOGLE_CLIENT_ID/SECRET -->
