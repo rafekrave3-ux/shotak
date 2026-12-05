@@ -1021,15 +1021,15 @@
 
   function filesHtml(g, favCounts, coverFileId) {
     if (!g.files.length) return '<div class="empty">لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆</div>';
+    // Nothing under the photos: no filename/size caption. The only
+    // actions are two corner circles on the photo itself — download
+    // top-right, delete bottom-left (physical sides, same in RTL/LTR).
     return '<div class="files">' + g.files.map((f) => {
-      const count = (favCounts || {})[f.id] || 0;
       return '<div class="file"><div class="ph">' +
-      '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
-      '<div class="ovl">' +
-        '<a class="ovl-btn icon" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
-        '<button class="ovl-btn icon danger" data-delfile="' + f.id + '" type="button" aria-label="حذف الصورة">' + ICO_TRASH + '</button>' +
-      '</div></div>' +
-      '<div class="fname"><span class="n">' + esc(f.filename) + (count ? ' <span class="fav-count-badge">❤ ' + count + '</span>' : '') + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div></div>';
+      '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
+      '<a class="corner-btn tr" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
+      '<button class="corner-btn bl danger" data-delfile="' + f.id + '" type="button" aria-label="حذف الصورة">' + ICO_TRASH + '</button>' +
+      '</div></div>';
     }).join('') + '</div>';
   }
 
@@ -1365,12 +1365,10 @@
           const on = pub.favs.has(f.id);
           const directUrl = f.url + '&direct=1';
           return '<div class="file"><div class="ph">' +
-            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
-            '<div class="ovl">' +
-              '<a class="ovl-btn icon" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
-              '<button class="ovl-btn icon fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
-            '</div></div>' +
-            '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div></div>';
+            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
+            '<a class="corner-btn tr" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
+            '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
+            '</div></div>';
         }).join('') + '</div>'
       : '<div class="empty">' + esc(t('pub_no_favs')) + '</div>';
     return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a></div>' +

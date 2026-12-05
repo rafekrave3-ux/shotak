@@ -188,43 +188,29 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .file { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .ph { position: relative; overflow: hidden; }
 .ph > img { width: 100%; height: auto; object-fit: cover; display: block; background: var(--surface-warm); }
-.file .fname { padding: 8px 10px; font-size: 13px; }
-.file .fname .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.file .fname .s { color: var(--muted); font-size: 12px; }
-/* overlay toolbar on the photo (Pixells-style): a semi-transparent dark
-   pill at the bottom of the photo. Visible on hover (desktop) and
-   faintly always visible on touch screens. */
-.ovl {
-  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2;
-  display: flex; gap: 6px; justify-content: center; align-items: center;
-  background: rgba(23, 19, 16, .78); border: 1px solid rgba(176, 141, 87, .45);
-  border-radius: 999px; padding: 6px 8px;
+/* corner action circles directly on the photo (no pill, no caption
+   under the photo): download top-right, delete/heart bottom-left.
+   Physical right/left so the placement is identical in RTL and LTR.
+   Visible on hover (desktop) and faintly always visible on touch. */
+.corner-btn {
+  position: absolute; z-index: 2;
+  width: 38px; height: 38px; min-width: 38px; min-height: 38px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid rgba(232, 226, 216, .35);
+  background: rgba(23, 19, 16, .55); color: var(--ink);
+  font: inherit; cursor: pointer; text-decoration: none;
   opacity: 0; transition: opacity .18s ease;
 }
-.file:hover .ovl, .file:focus-within .ovl { opacity: 1; }
+.corner-btn svg { display: block; width: 18px; height: 18px; }
+.corner-btn:hover { background: rgba(176, 141, 87, .25); text-decoration: none; }
+.corner-btn.danger { color: #fca5a5; }
+.corner-btn.danger:hover { background: rgba(248, 113, 113, .22); }
+.corner-btn.tr { top: 10px; right: 10px; }
+.corner-btn.bl { bottom: 10px; left: 10px; }
+.file:hover .corner-btn, .file:focus-within .corner-btn { opacity: 1; }
 @media (max-width: 720px) {
-  .ovl { opacity: .92; }
+  .corner-btn { opacity: .92; }
 }
-.ovl-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-height: 36px; min-width: 36px; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid transparent; background: transparent; color: var(--ink);
-  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none;
-  white-space: nowrap;
-}
-.ovl-btn:hover { background: rgba(176, 141, 87, .18); text-decoration: none; }
-.ovl-btn.danger { color: #fca5a5; }
-.ovl-btn.danger:hover { background: rgba(248, 113, 113, .16); }
-/* icon-only overlay buttons: small circles (download arrow / trash /
-   heart) — no text labels, so the pill stays compact and consistent. */
-.ovl-btn.icon {
-  width: 38px; height: 38px; min-width: 38px; min-height: 38px; padding: 0;
-  border-radius: 50%; border: 1px solid rgba(232, 226, 216, .35);
-  background: rgba(23, 19, 16, .55);
-}
-.ovl-btn.icon svg { display: block; width: 18px; height: 18px; }
-.ovl-btn.icon:hover { background: rgba(176, 141, 87, .25); }
-.ovl-btn.icon.danger:hover { background: rgba(248, 113, 113, .22); }
 /* cover-photo upload (gallery settings) */
 .cover-now { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
 .cover-now img { width: 120px; height: 80px; object-fit: cover; border-radius: 10px; border: 1px solid var(--bronze-line); background: var(--surface); flex: 0 0 auto; }
@@ -458,7 +444,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .logo-preview { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
 .logo-preview img { max-height: 90px; max-width: 200px; object-fit: contain; border: 1px solid var(--bronze-line); border-radius: 10px; padding: 8px; background: var(--surface); }
 
-/* favorites (client picks) — the heart lives in the overlay pill now */
+/* favorites (client picks) — the heart lives in the bottom-left corner circle now */
 .fav-btn {
   border: 1px solid rgba(176, 141, 87, .6); cursor: pointer;
   background: rgba(23, 19, 16, .8); font-size: 17px; line-height: 1;
@@ -468,7 +454,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .fav-hidden { display: none; }
 .favbar { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
 .fav-chip.active { background: var(--bronze-grad); color: #1c130a; border-color: transparent; }
-.fav-count-badge { display: inline-block; background: var(--bronze); color: #1c130a; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-inline-start: 6px; }
 .section-card { margin-top: 20px; }
 .fav-client { padding: 12px 0; border-top: 1px solid var(--line); }
 .fav-client:first-of-type { border-top: 0; }
