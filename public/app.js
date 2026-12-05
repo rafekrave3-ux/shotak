@@ -223,24 +223,41 @@
     try {
       g = await api('/api/galleries/' + id);
     } catch (err) {
-      view.innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a href="#/dashboard">← رجوع للمعارض</a></p>';
+      view.innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a class="back-link" href="#/dashboard">← رجوع للمعارض</a></p>';
       return;
     }
     const expired = Date.now() > new Date(g.expires_at).getTime();
     view.innerHTML =
-      '<p><a href="#/dashboard">← رجوع للمعارض</a></p>' +
+      '<p><a class="back-link" href="#/dashboard">← رجوع للمعارض</a></p>' +
       '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + g.files.length + ' صورة · ينتهي ' + fmtDate(g.expires_at) + (expired ? ' · <span class="badge expired">منتهي</span>' : '') + '</p></div>' +
       '<button class="btn sm" id="copy-link">نسخ لينك العميل</button></div>' +
       '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط. اختار لحد ٢٠ صورة في المرة (كل صورة لحد ٢٥ م.ب).</p>' +
-        '<input type="file" id="up-files" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
+        '<label class="upload-drop' + (expired ? ' disabled' : '') + '" id="up-drop" for="up-files">' +
+          '<span class="up-ic">📤</span>' +
+          '<span class="up-title">اختار صور من جهازك</span>' +
+          '<span class="up-hint">أو اسحب الصور هنا — لحد ٢٠ صورة في المرة</span>' +
+          '<span class="up-picked" id="up-picked"></span>' +
+        '</label>' +
+        '<input type="file" id="up-files" class="up-input" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
         '<div class="upload-status" id="up-status"></div></div>' +
       '<div id="files-wrap">' + filesHtml(g) + '</div>';
 
     document.getElementById('copy-link').onclick = () => copyText(g.link, 'اللينك اتنسخ — ابعته للعميل');
     const input = document.getElementById('up-files');
+    const drop = document.getElementById('up-drop');
+    const picked = document.getElementById('up-picked');
+    if (drop && !input.disabled) {
+      ['dragover', 'dragenter'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('drag'); }));
+      ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('drag'); }));
+      drop.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) { input.files = dt.files; input.dispatchEvent(new Event('change')); }
+      });
+    }
     input.onchange = async () => {
       const files = Array.from(input.files || []);
       if (!files.length) return;
+      if (picked) picked.textContent = files.length + ' صورة مختارة — جارٍ الرفع…';
       const status = document.getElementById('up-status');
       status.innerHTML = '';
       let next = 0, done = 0, failed = 0;
@@ -265,6 +282,7 @@
       await Promise.all([worker(), worker(), worker()]);
       toast('اترفع ' + done + ' من ' + files.length + (failed ? ' — وفشل ' + failed : ''));
       input.value = '';
+      if (picked) picked.textContent = '';
       try {
         const fresh = await api('/api/galleries/' + id);
         document.getElementById('files-wrap').innerHTML = filesHtml(fresh);
