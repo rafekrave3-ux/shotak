@@ -1,6 +1,6 @@
-// Shotak — single-page app (Arabic RTL, v1 Arabic only).
+// Shotak — single-page app (Arabic RTL by default, English toggle).
 // Hash routes: #/ (landing or dashboard), #/dashboard, #/gallery/:id,
-// #/settings, #/g/:code (public client page).
+// #/settings, #/examples, #/contact, #/signup, #/g/:code (public client page).
 (function () {
   'use strict';
 
@@ -8,6 +8,7 @@
   const nav = document.getElementById('topnav');
   const toastEl = document.getElementById('toast');
   const TOKEN_KEY = 'shotak_token';
+  const LANG_KEY = 'shotak_lang';
 
   // Upload batch: the picker accepts up to 200 photos per selection;
   // they go up in sequential chunks of 20 (the server cap per request),
@@ -15,7 +16,118 @@
   const MAX_SELECT_FILES = 200;
   const UPLOAD_CHUNK_SIZE = 20;
 
-  let me = null; // {id, name, email, logo_url}
+  let me = null; // {id, name, email, logo_url, social_links}
+
+  // ---- bilingual UI (landing + public gallery page) ----
+  // Small dictionary for the UI strings on those two pages. User content
+  // (gallery titles, reviews, names) is never translated — it stays
+  // exactly as written. Default Arabic; the choice persists in
+  // localStorage and flips the page direction (RTL/LTR).
+  const I18N = {
+    ar: {
+      nav_home: 'الرئيسية', nav_examples: 'أمثلة', nav_contact: 'تواصل معانا',
+      nav_login: 'دخول / تسجيل', nav_galleries: 'معارضي', nav_settings: 'الإعدادات',
+      nav_logout: 'تسجيل الخروج',
+      hero_title: 'ابعت صورك <em>بطيّارة</em>',
+      hero_sub: 'جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ.',
+      hero_cta: 'يلا نبدأ',
+      feat_quality: 'جودة كاملة', feat_quality_d: 'الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط يقلل جودتها.',
+      feat_lock: 'لينك وباسوورد', feat_lock_d: 'كل معرض ليه لينك خاص وباسوورد — العميل بس اللي يقدر يشوف صوره.',
+      feat_logo: 'شعارك على الصفحة', feat_logo_d: 'صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.',
+      feat_expiry: 'مدة تناسبك', feat_expiry_d: 'اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.',
+      signup_title: 'حساب جديد', signup_sub: 'اعمل حسابك كمصور في أقل من دقيقة.',
+      signin_title: 'تسجيل الدخول', signin_sub: 'عندك حساب؟ ادخل على معارضك.',
+      signup_btn: 'إنشاء الحساب', signin_btn: 'دخول',
+      label_name: 'الاسم', label_email: 'الإيميل', label_password: 'كلمة السر',
+      pub_photos: 'صورة', pub_by: 'تصوير: {name} · {n} صورة · متاح لحد {date}',
+      pub_unlock_title: 'ادخل باسوورد المعرض', pub_unlock_sub: 'الباسوورد اللي المصور بعتهولك مع اللينك.',
+      pub_unlock_btn: 'فتح الصور', pub_unlock_label: 'الباسوورد',
+      pub_zip: 'تحميل الكل ZIP ({n} صورة)',
+      pub_favs: 'المفضلة ❤ ({n})', pub_no_favs: 'مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.',
+      pub_opinion_title: 'رأيك يهمنا',
+      pub_opinion_sub: 'قولنا رأيك في الصور — رأيك هيظهر للكل في صفحة المعرض، وممكن يظهر عند المصور ككارت ستوري.',
+      pub_opinion_name: 'اسمك (اختياري)', pub_opinion_text: 'رأيك', pub_opinion_send: 'إرسال رأيي',
+      pub_opinion_thanks: 'رأيك وصلنا ❤', pub_opinion_edit: 'تعديل رأيي',
+      pub_reviews_title: 'آراء العملاء', pub_reviews_empty: 'لسه مفيش آراء — كون أول واحد يكتب رأيه.',
+      pub_reviews_count: '{n} رأي', pub_reviews_none: 'لسه مفيش تقييم',
+      pub_social_title: 'تابع المصور', pub_follow: 'تابع {name}',
+      pub_join_title: 'انضم إلى أفضل المصورين',
+      pub_join_sub: 'اعمل حسابك على شوتك وسلّم صورك لعملائك بلينك وباسوورد — بسرعة ومن غير وجع دماغ.',
+      pub_join_btn: 'اعمل حسابك مجاناً',
+      ex_title: 'أمثلة', ex_sub: 'شوف شكل معرض شوتك عند العميل — غلاف، شبكة صور، مفضلة، وآراء.',
+      ex_wedding: 'فرح', ex_wedding_d: 'معرض فرح كامل: غلاف بصورة العرسان، شبكة صور متعرجة، والضيوف يعلّموا على صورهم المفضلة بالقلب.',
+      ex_portrait: 'بورتريه', ex_portrait_d: 'جلسة بورتريه: صور بجودتها الكاملة، تحميل فردي أو ZIP، ورأي العميل بيظهر تحت المعرض.',
+      ex_event: 'مناسبة', ex_event_d: 'حفلة أو مناسبة: مئات الصور في معرض واحد، والعميل يلاقي صوره بسرعة من غير ما يدوّر.',
+      ct_title: 'تواصل معانا', ct_sub: 'عندك سؤال أو اقتراح؟ ابعتلنا رسالة وهنرد عليك.',
+      ct_name: 'الاسم', ct_email: 'الإيميل', ct_msg: 'رسالتك', ct_send: 'إرسال الرسالة',
+      ct_sent: 'وصلت رسالتك! شكراً — هنرد عليك قريب.',
+      ft_tag: 'شوتك — تسليم الصور للمصورين',
+      ft_about: 'عن شوتك', ft_privacy: 'الخصوصية', ft_terms: 'الشروط',
+    },
+    en: {
+      nav_home: 'Home', nav_examples: 'Examples', nav_contact: 'Contact',
+      nav_login: 'Sign in / Sign up', nav_galleries: 'My galleries', nav_settings: 'Settings',
+      nav_logout: 'Log out',
+      hero_title: 'Send your photos <em>by paper plane</em>',
+      hero_sub: 'Your photo session reaches your client with a link and a password — fast and hassle-free.',
+      hero_cta: "Let's start",
+      feat_quality: 'Full quality', feat_quality_d: 'Originals are kept exactly as they are, with no compression.',
+      feat_lock: 'Link + password', feat_lock_d: 'Every gallery has its own link and password — only your client can see their photos.',
+      feat_logo: 'Your logo on the page', feat_logo_d: 'The download page shows your logo and name — clients feel it is your work.',
+      feat_expiry: 'A duration that fits', feat_expiry_d: 'Keep the gallery for 7, 30 or 90 days — whatever you agreed with your client.',
+      signup_title: 'New account', signup_sub: 'Create your photographer account in under a minute.',
+      signin_title: 'Sign in', signin_sub: 'Already have an account? Go to your galleries.',
+      signup_btn: 'Create account', signin_btn: 'Sign in',
+      label_name: 'Name', label_email: 'Email', label_password: 'Password',
+      pub_photos: 'photos', pub_by: 'Shot by {name} · {n} photos · available until {date}',
+      pub_unlock_title: 'Enter the gallery password', pub_unlock_sub: 'The password the photographer sent you with the link.',
+      pub_unlock_btn: 'Open photos', pub_unlock_label: 'Password',
+      pub_zip: 'Download all as ZIP ({n} photos)',
+      pub_favs: 'Favorites ❤ ({n})', pub_no_favs: 'No favorites yet — tap the 🤍 on any photo you like.',
+      pub_opinion_title: 'Your opinion matters',
+      pub_opinion_sub: 'Tell us what you think of the photos — your review will appear publicly on the gallery page, and the photographer may share it as a story card.',
+      pub_opinion_name: 'Your name (optional)', pub_opinion_text: 'Your review', pub_opinion_send: 'Send my review',
+      pub_opinion_thanks: 'Thank you! ❤', pub_opinion_edit: 'Edit my review',
+      pub_reviews_title: 'Client reviews', pub_reviews_empty: 'No reviews yet — be the first to write one.',
+      pub_reviews_count: '{n} reviews', pub_reviews_none: 'No rating yet',
+      pub_social_title: 'Follow the photographer', pub_follow: 'Follow {name}',
+      pub_join_title: 'Join the best photographers',
+      pub_join_sub: 'Create your Shotak account and deliver your photos to clients with a link and a password — fast and hassle-free.',
+      pub_join_btn: 'Create your free account',
+      ex_title: 'Examples', ex_sub: 'See what a Shotak gallery looks like for the client — cover, photo grid, favorites and reviews.',
+      ex_wedding: 'Wedding', ex_wedding_d: 'A full wedding gallery: a cover with the couple, a masonry photo grid, and guests hearting their favorite photos.',
+      ex_portrait: 'Portrait', ex_portrait_d: 'A portrait session: full-quality photos, single or ZIP download, and the client review right under the gallery.',
+      ex_event: 'Event', ex_event_d: 'A party or event: hundreds of photos in one gallery, and clients find their photos fast.',
+      ct_title: 'Contact us', ct_sub: 'Have a question or a suggestion? Send us a message and we will get back to you.',
+      ct_name: 'Name', ct_email: 'Email', ct_msg: 'Your message', ct_send: 'Send message',
+      ct_sent: 'Message received! Thank you — we will reply soon.',
+      ft_tag: 'Shotak — photo delivery for photographers',
+      ft_about: 'About Shotak', ft_privacy: 'Privacy', ft_terms: 'Terms',
+    },
+  };
+  let lang = 'ar';
+  try { const saved = localStorage.getItem(LANG_KEY); if (saved === 'en' || saved === 'ar') lang = saved; } catch {}
+  function t(key, vars) {
+    let s = (I18N[lang] && I18N[lang][key]) || I18N.ar[key] || key;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(String(v));
+    return s;
+  }
+  function applyLangAttrs() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    applyFooterLang();
+  }
+  function applyFooterLang() {
+    const set = (id, key) => { const el = document.getElementById(id); if (el) el.textContent = t(key); };
+    set('ft-tag', 'ft_tag'); set('ft-about', 'ft_about'); set('ft-privacy', 'ft_privacy'); set('ft-terms', 'ft_terms');
+  }
+  function setLang(next) {
+    lang = next === 'en' ? 'en' : 'ar';
+    try { localStorage.setItem(LANG_KEY, lang); } catch {}
+    applyLangAttrs();
+    route();
+  }
+  applyLangAttrs();
 
   function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
   function setToken(t) { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }
@@ -54,7 +166,7 @@
 
   function fmtDate(iso) {
     try {
-      return new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+      return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
     } catch { return String(iso || ''); }
   }
 
@@ -112,18 +224,40 @@
     document.body.removeChild(ta);
   }
 
+  // Public gallery session: kept at module level so a language switch
+  // (which re-renders the route) does not kick an unlocked client back
+  // to the password form.
+  let pub = null; // {code, token, files, favs:Set, favOnly, myTesti, testiEdit, testiRating, coverId, meta}
+
+  function langToggleHtml() {
+    return '<button id="lang-toggle" class="lang-toggle" type="button">' + (lang === 'ar' ? 'EN' : 'عربي') + '</button>';
+  }
+  function bindLangToggle() {
+    const b = document.getElementById('lang-toggle');
+    if (b) b.onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
+  }
+
   function renderNav() {
     if (me) {
       nav.innerHTML =
-        '<a href="#/dashboard">معارضي</a>' +
-        '<a href="#/settings">الإعدادات</a>' +
-        '<button id="nav-logout" type="button">تسجيل الخروج</button>';
+        '<a href="#/dashboard">' + esc(t('nav_galleries')) + '</a>' +
+        '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
+        '<a href="#/contact">' + esc(t('nav_contact')) + '</a>' +
+        '<a href="#/settings">' + esc(t('nav_settings')) + '</a>' +
+        '<button id="nav-logout" type="button">' + esc(t('nav_logout')) + '</button>' +
+        langToggleHtml();
       document.getElementById('nav-logout').onclick = () => {
         setToken(''); me = null; location.hash = '#/'; route();
       };
     } else {
-      nav.innerHTML = '<a href="#/" class="nav-cta">دخول / تسجيل</a>';
+      nav.innerHTML =
+        '<a href="#/">' + esc(t('nav_home')) + '</a>' +
+        '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
+        '<a href="#/contact">' + esc(t('nav_contact')) + '</a>' +
+        '<a href="#/" class="nav-cta">' + esc(t('nav_login')) + '</a>' +
+        langToggleHtml();
     }
+    bindLangToggle();
   }
 
   async function loadMe() {
@@ -161,40 +295,40 @@
   }
 
   // ---- landing ----
-  function renderLanding() {
+  function renderLanding(scrollToAuth) {
     view.innerHTML =
       '<section class="hero">' +
-        '<h1>ابعت صورك <em>بطيّارة</em></h1>' +
-        '<p>جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ.</p>' +
+        '<h1>' + t('hero_title') + '</h1>' +
+        '<p>' + esc(t('hero_sub')) + '</p>' +
         '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#fde047"/></svg></div>' +
         '<div class="hero-cards">' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>جلسة فرح</span></div>' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>خطوبة</span></div>' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>بورتريه</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>' + esc(t('ex_wedding')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>' + esc(t('ex_event')) + '</span></div>' +
         '</div>' +
-        '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">يلا نبدأ</button>' +
+        '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">' + esc(t('hero_cta')) + '</button>' +
       '</section>' +
       '<section class="features">' +
-        '<div class="feature"><div class="ic">📸</div><h3>جودة كاملة</h3><p>الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط يقلل جودتها.</p></div>' +
-        '<div class="feature"><div class="ic">🔐</div><h3>لينك وباسوورد</h3><p>كل معرض ليه لينك خاص وباسوورد — العميل بس اللي يقدر يشوف صوره.</p></div>' +
-        '<div class="feature"><div class="ic">🎨</div><h3>شعارك على الصفحة</h3><p>صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.</p></div>' +
-        '<div class="feature"><div class="ic">⏳</div><h3>مدة تناسبك</h3><p>اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.</p></div>' +
+        '<div class="feature"><div class="ic">📸</div><h3>' + esc(t('feat_quality')) + '</h3><p>' + esc(t('feat_quality_d')) + '</p></div>' +
+        '<div class="feature"><div class="ic">🔐</div><h3>' + esc(t('feat_lock')) + '</h3><p>' + esc(t('feat_lock_d')) + '</p></div>' +
+        '<div class="feature"><div class="ic">🎨</div><h3>' + esc(t('feat_logo')) + '</h3><p>' + esc(t('feat_logo_d')) + '</p></div>' +
+        '<div class="feature"><div class="ic">⏳</div><h3>' + esc(t('feat_expiry')) + '</h3><p>' + esc(t('feat_expiry_d')) + '</p></div>' +
       '</section>' +
       '<section class="auth-grid" id="auth">' +
-        '<div class="card"><h2>حساب جديد</h2><p class="sub">اعمل حسابك كمصور في أقل من دقيقة.</p>' +
+        '<div class="card"><h2>' + esc(t('signup_title')) + '</h2><p class="sub">' + esc(t('signup_sub')) + '</p>' +
           '<form id="f-signup">' +
-            '<label>الاسم<input type="text" name="name" required maxlength="100" placeholder="اسمك أو اسم الاستوديو"></label>' +
-            '<label>الإيميل<input type="email" name="email" required placeholder="you@example.com"></label>' +
-            '<label>كلمة السر<input type="password" name="password" required minlength="8" placeholder="٨ أحرف على الأقل"></label>' +
+            '<label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" placeholder="' + esc(t('label_name')) + '"></label>' +
+            '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
+            '<label>' + esc(t('label_password')) + '<input type="password" name="password" required minlength="8" placeholder="٨ أحرف على الأقل"></label>' +
             '<p class="err" id="e-signup"></p>' +
-            '<button class="btn accent" type="submit">إنشاء الحساب</button>' +
+            '<button class="btn accent" type="submit">' + esc(t('signup_btn')) + '</button>' +
           '</form><div class="social-slot" id="social-signup"></div></div>' +
-        '<div class="card"><h2>تسجيل الدخول</h2><p class="sub">عندك حساب؟ ادخل على معارضك.</p>' +
+        '<div class="card"><h2>' + esc(t('signin_title')) + '</h2><p class="sub">' + esc(t('signin_sub')) + '</p>' +
           '<form id="f-signin">' +
-            '<label>الإيميل<input type="email" name="email" required placeholder="you@example.com"></label>' +
-            '<label>كلمة السر<input type="password" name="password" required placeholder="كلمة السر"></label>' +
+            '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
+            '<label>' + esc(t('label_password')) + '<input type="password" name="password" required placeholder="' + esc(t('label_password')) + '"></label>' +
             '<p class="err" id="e-signin"></p>' +
-            '<button class="btn" type="submit">دخول</button>' +
+            '<button class="btn" type="submit">' + esc(t('signin_btn')) + '</button>' +
           '</form><div class="social-slot" id="social-signin"></div></div>' +
       '</section>';
 
@@ -221,6 +355,50 @@
       } catch (err) { errEl.textContent = err.message; }
     };
     loadSocialButtons();
+    if (scrollToAuth) {
+      const auth = document.getElementById('auth');
+      if (auth) auth.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  // ---- examples (showcase of the gallery experience) ----
+  function renderExamples() {
+    const card = (gradId, from, to, titleKey, descKey, icon) =>
+      '<div class="card ex-card"><div class="ex-shot"><svg viewBox="0 0 300 190"><defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + from + '"/><stop offset="1" stop-color="' + to + '"/></linearGradient></defs><rect width="300" height="190" fill="url(#' + gradId + ')"/><circle cx="252" cy="38" r="18" fill="#fde68a"/><polygon points="0,190 80,90 160,190" fill="#3f5a46"/><polygon points="110,190 200,110 300,190" fill="#2c4634"/><text x="150" y="100" text-anchor="middle" font-size="52" fill="#fff">' + icon + '</text></svg></div>' +
+      '<h3>' + esc(t(titleKey)) + '</h3><p>' + esc(t(descKey)) + '</p></div>';
+    view.innerHTML =
+      '<div class="page-head"><div><h1>' + esc(t('ex_title')) + '</h1><p>' + esc(t('ex_sub')) + '</p></div></div>' +
+      '<div class="ex-grid">' +
+        card('exg1', '#7dd3fc', '#3b82f6', 'ex_wedding', 'ex_wedding_d', '💍') +
+        card('exg2', '#99f6e4', '#0d9488', 'ex_portrait', 'ex_portrait_d', '📷') +
+        card('exg3', '#fdba74', '#f97316', 'ex_event', 'ex_event_d', '🎉') +
+      '</div>' +
+      '<div style="text-align:center;margin-top:28px"><a class="btn accent" href="#/signup">' + esc(t('pub_join_btn')) + '</a></div>';
+  }
+
+  // ---- contact ----
+  function renderContact() {
+    view.innerHTML =
+      '<div class="page-head"><div><h1>' + esc(t('ct_title')) + '</h1><p>' + esc(t('ct_sub')) + '</p></div></div>' +
+      '<div class="card" style="max-width:560px;margin:0 auto"><form id="f-contact">' +
+        '<label>' + esc(t('ct_name')) + '<input type="text" name="name" required maxlength="100"></label>' +
+        '<label>' + esc(t('ct_email')) + '<input type="email" name="email" required></label>' +
+        '<label>' + esc(t('ct_msg')) + '<textarea name="message" rows="5" required maxlength="1000"></textarea></label>' +
+        '<p class="err" id="e-contact"></p>' +
+        '<button class="btn accent" type="submit">' + esc(t('ct_send')) + '</button></form>' +
+        '<div id="contact-done" hidden><p class="ok" style="color:var(--ok);font-weight:700">' + esc(t('ct_sent')) + '</p></div></div>';
+    document.getElementById('f-contact').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-contact');
+      errEl.textContent = '';
+      try {
+        await api('/api/contact', { method: 'POST', body: JSON.stringify({ name: fd.get('name'), email: fd.get('email'), message: fd.get('message') }) });
+        e.target.style.display = 'none';
+        document.getElementById('contact-done').hidden = false;
+        toast(t('ct_sent'));
+      } catch (err) { errEl.textContent = err.message; }
+    };
   }
 
   // ---- dashboard ----
@@ -343,7 +521,7 @@
         '</label>' +
         '<input type="file" id="up-files" class="up-input" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
         '<div class="upload-status" id="up-status"></div></div>' +
-      '<div id="files-wrap">' + filesHtml(g, favCounts) + '</div>' +
+      '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id) + '</div>' +
       '<div id="fav-section">' + favoritesSectionHtml(favSum, g) + '</div>' +
       '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>';
 
@@ -406,7 +584,7 @@
       if (picked) picked.textContent = '';
       try {
         const fresh = await api('/api/galleries/' + id);
-        document.getElementById('files-wrap').innerHTML = filesHtml(fresh, favCounts);
+        document.getElementById('files-wrap').innerHTML = filesHtml(fresh, favCounts, fresh.cover_file_id);
         bindFileDeletes(fresh);
       } catch { /* keep current list */ }
     };
@@ -565,13 +743,15 @@
     }, 'image/png');
   }
 
-  function filesHtml(g, favCounts) {
+  function filesHtml(g, favCounts, coverFileId) {
     if (!g.files.length) return '<div class="empty">لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆</div>';
     return '<div class="files">' + g.files.map((f) => {
       const count = (favCounts || {})[f.id] || 0;
+      const isCover = Number(coverFileId) === Number(f.id);
       return '<div class="file"><img loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '">' +
       '<div class="fname"><span class="n">' + esc(f.filename) + (count ? ' <span class="fav-count-badge">❤ ' + count + '</span>' : '') + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
       '<div class="fbtns"><a class="btn ghost sm" href="/api/galleries/' + g.id + '/file/' + f.id + '" download="' + esc(f.filename) + '">تحميل</a>' +
+      '<button class="btn ghost sm" data-setcover="' + f.id + '" type="button">' + (isCover ? 'إزالة الغلاف ✓' : 'تعيين كغلاف') + '</button>' +
       '<button class="btn danger sm" data-delfile="' + f.id + '" type="button">حذف</button></div></div>';
     }).join('') + '</div>';
   }
@@ -583,6 +763,17 @@
         try {
           await api('/api/galleries/' + g.id + '/photos/' + b.getAttribute('data-delfile'), { method: 'DELETE' });
           toast('تم حذف الصورة');
+          renderGalleryDetail(g.id);
+        } catch (err) { toast(err.message); }
+      };
+    });
+    document.querySelectorAll('[data-setcover]').forEach((b) => {
+      b.onclick = async () => {
+        const fid = Number(b.getAttribute('data-setcover'));
+        const isCover = b.textContent.includes('إزالة الغلاف');
+        try {
+          await api('/api/galleries/' + g.id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_file_id: isCover ? null : fid }) });
+          toast(isCover ? 'تم إزالة الغلاف — هيرجع لأول صورة' : 'تم تعيين الصورة كغلاف للمعرض');
           renderGalleryDetail(g.id);
         } catch (err) { toast(err.message); }
       };
@@ -601,7 +792,29 @@
         '<label>اختار صورة الشعار<input type="file" id="logo-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>' +
         '<div class="logo-preview" id="logo-preview" hidden><img id="logo-img" alt="معاينة الشعار"></div>' +
         '<p class="err" id="e-logo"></p>' +
-        '<button class="btn accent" id="logo-save" type="button" disabled>حفظ الشعار</button></div>';
+        '<button class="btn accent" id="logo-save" type="button" disabled>حفظ الشعار</button></div>' +
+      '<div class="card" style="max-width:640px;margin-top:16px"><h2>روابط التواصل</h2><p class="sub">روابطك بتظهر تحت كل معرض من معارضك — العميل يقدر يتابعك منها. اكتب الرابط كامل أو اسم الحساب، وسيب اللي مش عايزه فاضي.</p>' +
+        '<form id="f-social">' +
+        ['instagram', 'facebook', 'tiktok', 'whatsapp', 'website'].map((f) => {
+          const labels = { instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', whatsapp: 'واتساب', website: 'الموقع' };
+          const ph = { instagram: 'instagram.com/اسمك أو @اسمك', facebook: 'facebook.com/اسمك', tiktok: 'tiktok.com/@اسمك', whatsapp: 'رقمك أو wa.me/رقمك', website: 'https://موقعك.com' };
+          return '<label>' + labels[f] + '<input type="text" name="' + f + '" maxlength="200" placeholder="' + ph[f] + '" value="' + esc((me?.social_links || {})[f] || '') + '"></label>';
+        }).join('') +
+        '<p class="err" id="e-social"></p><button class="btn" type="submit">حفظ الروابط</button></form></div>';
+
+    document.getElementById('f-social').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-social');
+      errEl.textContent = '';
+      const body = {};
+      for (const f of ['instagram', 'facebook', 'tiktok', 'whatsapp', 'website']) body[f] = String(fd.get(f) || '').trim();
+      try {
+        const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify(body) });
+        me = d.photographer;
+        toast('تم حفظ الروابط — هتظهر تحت معارضك');
+      } catch (err) { errEl.textContent = err.message; }
+    };
 
     document.getElementById('f-name').onsubmit = async (e) => {
       e.preventDefault();
@@ -648,6 +861,51 @@
   }
 
   // ---- public client page ----
+  // Social link icons (inline SVG, only filled ones are shown).
+  const SOCIAL_ICONS = {
+    instagram: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.4" fill="currentColor"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7h2.4l.4-2.9h-2.8V9.2c0-.8.3-1.4 1.5-1.4h1.4V5.2c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7v2.3H8.3V14h2.4v7h2.8z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16.5 3c.4 2.3 1.9 3.8 4 4v3c-1.5 0-2.9-.5-4-1.3v6.3c0 3.4-2.6 6-6 6s-6-2.6-6-6 2.6-6 6-6c.3 0 .7 0 1 .1v3.1c-.3-.1-.6-.2-1-.2-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3V3h3z"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
+    website: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="2"/><line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" stroke-width="2"/></svg>',
+  };
+  // A stored social value is a full link or a handle — turn it into a
+  // clickable https URL. WhatsApp accepts a phone number (wa.me link).
+  function socialHref(kind, value) {
+    if (!value) return null;
+    if (/^https?:\/\//i.test(value)) return value;
+    const handle = value.replace(/^@/, '');
+    if (kind === 'instagram') return 'https://instagram.com/' + handle;
+    if (kind === 'facebook') return 'https://facebook.com/' + handle;
+    if (kind === 'tiktok') return 'https://tiktok.com/@' + handle;
+    if (kind === 'whatsapp') {
+      const digits = value.replace(/[^\d]/g, '');
+      if (/^\+?\d[\d\s-]*$/.test(value) && digits.length >= 8) return 'https://wa.me/' + digits;
+      return 'https://' + value;
+    }
+    return 'https://' + value; // website
+  }
+  const SOCIAL_LABELS = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', whatsapp: 'WhatsApp', website: 'Website' };
+
+  function pubSocialHtml(meta) {
+    const links = meta.social_links || {};
+    const kinds = ['instagram', 'facebook', 'tiktok', 'whatsapp', 'website'].filter((k) => links[k] && socialHref(k, links[k]));
+    if (!kinds.length) return '';
+    return '<div class="card pub-social"><h2>' + esc(t('pub_social_title')) + '</h2>' +
+      '<div class="social-icons">' + kinds.map((k) =>
+        '<a class="social-icon-btn" href="' + esc(socialHref(k, links[k])) + '" target="_blank" rel="noopener" aria-label="' + SOCIAL_LABELS[k] + '" title="' + SOCIAL_LABELS[k] + '">' + SOCIAL_ICONS[k] + '</a>'
+      ).join('') + '</div>' +
+      '<p class="sub">' + esc(t('pub_follow', { name: meta.photographer_name })) + '</p></div>';
+  }
+
+  function pubBannerHtml() {
+    return '<div class="join-banner">' +
+      '<div class="join-icons"><span>📸</span><span>✈️</span><span>❤️</span><span>⭐</span></div>' +
+      '<h2>' + esc(t('pub_join_title')) + '</h2>' +
+      '<p>' + esc(t('pub_join_sub')) + '</p>' +
+      '<a class="btn hero-cta" href="#/signup">' + esc(t('pub_join_btn')) + '</a></div>';
+  }
+
   async function renderPublicGallery(code) {
     view.innerHTML = '<p class="hint" style="text-align:center">جارٍ التحميل…</p>';
     let meta;
@@ -657,115 +915,31 @@
       view.innerHTML = '<div class="pub"><h1>المعرض غير موجود</h1><p class="by">' + esc(err.message) + '</p><p><a href="#/">شوتك — الرئيسية</a></p></div>';
       return;
     }
+    const byLine = t('pub_by', { name: meta.photographer_name, n: meta.fileCount, date: fmtDate(meta.expires_at) });
     view.innerHTML =
       '<div class="pub">' +
-        (meta.logo_url ? '<img class="logo" src="' + esc(meta.logo_url) + '" alt="شعار ' + esc(meta.photographer_name) + '">' : '') +
-        '<h1>' + esc(meta.title) + '</h1>' +
-        '<p class="by">تصوير: ' + esc(meta.photographer_name) + ' · ' + meta.fileCount + ' صورة · متاح لحد ' + fmtDate(meta.expires_at) + '</p>' +
-        '<div class="card lock"><h2>ادخل باسوورد المعرض</h2><p class="sub">الباسوورد اللي المصور بعتهولك مع اللينك.</p>' +
-          '<form id="f-unlock"><label>الباسوورد<input type="password" name="password" required></label>' +
-          '<p class="err" id="e-unlock"></p><button class="btn accent" type="submit">فتح الصور</button></form></div>' +
+        '<section class="pub-hero">' +
+          '<div class="pub-hero-photo" id="pub-hero-photo">' +
+            (meta.logo_url ? '<img src="' + esc(meta.logo_url) + '" alt="">' : '<span class="pub-hero-plane">✈️</span>') +
+          '</div>' +
+          '<div class="pub-hero-info">' +
+            (meta.logo_url ? '<img class="pub-hero-logo" src="' + esc(meta.logo_url) + '" alt="شعار ' + esc(meta.photographer_name) + '">' : '') +
+            '<h1>' + esc(meta.title) + '</h1>' +
+            '<p class="by">' + esc(byLine) + '</p>' +
+          '</div>' +
+        '</section>' +
+        '<div class="card lock" id="pub-lock"><h2>' + esc(t('pub_unlock_title')) + '</h2><p class="sub">' + esc(t('pub_unlock_sub')) + '</p>' +
+          '<form id="f-unlock"><label>' + esc(t('pub_unlock_label')) + '<input type="password" name="password" required></label>' +
+          '<p class="err" id="e-unlock"></p><button class="btn accent" type="submit">' + esc(t('pub_unlock_btn')) + '</button></form></div>' +
         '<div id="pub-files"></div>' +
+        '<div id="reviews-wrap"></div>' +
         '<div id="testi-wrap"></div>' +
+        '<div id="pub-social">' + pubSocialHtml(meta) + '</div>' +
+        '<div id="pub-banner">' + pubBannerHtml() + '</div>' +
       '</div>';
 
-    // Client-side state for this gallery visit.
-    let gToken = '', gFiles = [], gFavs = new Set(), favOnly = false;
-    let myTesti = null, testiEdit = false, testiRating = 0;
-
-    function pubFilesHtml() {
-      const shown = favOnly ? gFiles.filter((f) => gFavs.has(f.id)) : gFiles;
-      const grid = shown.length
-        ? '<div class="pubgrid">' + shown.map((f) => {
-            const on = gFavs.has(f.id);
-            return '<div class="file"><button class="fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
-              '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '">' +
-              '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
-              '<div class="fbtns"><a class="btn ghost sm" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">تحميل</a></div></div>';
-          }).join('') + '</div>'
-        : '<div class="empty">مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.</div>';
-      return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(code) + '/zip?token=' + encodeURIComponent(gToken) + '">تحميل الكل ZIP (' + gFiles.length + ' صورة)</a></div>' +
-        '<div class="favbar"><button class="btn ghost sm fav-chip' + (favOnly ? ' active' : '') + '" id="fav-filter" type="button">المفضلة ❤ (<span id="fav-count">' + gFavs.size + '</span>)</button></div>' +
-        grid;
-    }
-
-    function renderPubFiles() {
-      const wrap = document.getElementById('pub-files');
-      if (!wrap) return;
-      wrap.innerHTML = pubFilesHtml();
-      document.getElementById('fav-filter').onclick = () => { favOnly = !favOnly; renderPubFiles(); };
-      wrap.querySelectorAll('[data-fav]').forEach((b) => {
-        b.onclick = async () => {
-          const fid = Number(b.getAttribute('data-fav'));
-          const wasOn = gFavs.has(fid);
-          // Optimistic: flip now, confirm with the server, revert on failure.
-          if (wasOn) gFavs.delete(fid); else gFavs.add(fid);
-          b.classList.toggle('on', !wasOn);
-          b.textContent = !wasOn ? '❤️' : '🤍';
-          const cnt = document.getElementById('fav-count');
-          if (cnt) cnt.textContent = String(gFavs.size);
-          try {
-            await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(gToken), { method: 'POST', body: JSON.stringify({ file_id: fid, client_ref: getClientRef() }) });
-          } catch (err) {
-            if (wasOn) gFavs.add(fid); else gFavs.delete(fid);
-            b.classList.toggle('on', wasOn);
-            b.textContent = wasOn ? '❤️' : '🤍';
-            if (cnt) cnt.textContent = String(gFavs.size);
-            toast(err.message);
-            return;
-          }
-          if (favOnly) renderPubFiles();
-        };
-      });
-    }
-
-    async function loadTestimonialBox() {
-      const wrap = document.getElementById('testi-wrap');
-      if (!wrap) return;
-      try {
-        const d = await api('/api/g/' + code + '/testimonials?token=' + encodeURIComponent(gToken) + '&client_ref=' + encodeURIComponent(getClientRef()));
-        myTesti = d.testimonial || null;
-      } catch { myTesti = null; }
-      renderTestiBox();
-    }
-
-    function renderTestiBox() {
-      const wrap = document.getElementById('testi-wrap');
-      if (!wrap) return;
-      if (myTesti && !testiEdit) {
-        wrap.innerHTML = '<div class="card testi-box"><h2>رأيك وصلنا ❤</h2>' +
-          (myTesti.rating ? '<div class="stars-shown">' + '★'.repeat(myTesti.rating) + '☆'.repeat(5 - myTesti.rating) + '</div>' : '') +
-          '<p>“' + esc(myTesti.text) + '”</p>' +
-          '<button class="btn ghost sm" id="testi-edit" type="button">تعديل رأيي</button></div>';
-        document.getElementById('testi-edit').onclick = () => { testiEdit = true; testiRating = myTesti.rating || 0; renderTestiBox(); };
-        return;
-      }
-      wrap.innerHTML = '<div class="card testi-box"><h2>رأيك يهمنا</h2><p class="sub">قولنا رأيك في الصور — رأيك ممكن يظهر عند المصور ككارت ستوري.</p>' +
-        '<label>اسمك (اختياري)<input type="text" id="testi-name" maxlength="100" placeholder="اسمك" value="' + esc(myTesti?.client_name || '') + '"></label>' +
-        '<label>تقييمك (اختياري)</label><div class="stars-pick" id="testi-stars">' +
-          [1, 2, 3, 4, 5].map((n) => '<button type="button" data-star="' + n + '" class="' + (n <= testiRating ? 'on' : '') + '">★</button>').join('') + '</div>' +
-        '<label>رأيك<textarea id="testi-text" rows="3" maxlength="500" placeholder="اكتب رأيك هنا…">' + esc(myTesti?.text || '') + '</textarea></label>' +
-        '<p class="err" id="testi-err"></p>' +
-        '<button class="btn accent" id="testi-send" type="button">إرسال رأيي</button></div>';
-      document.querySelectorAll('#testi-stars [data-star]').forEach((b) => {
-        b.onclick = () => {
-          testiRating = Number(b.getAttribute('data-star'));
-          document.querySelectorAll('#testi-stars [data-star]').forEach((x) => x.classList.toggle('on', Number(x.getAttribute('data-star')) <= testiRating));
-        };
-      });
-      document.getElementById('testi-send').onclick = async () => {
-        const errEl = document.getElementById('testi-err');
-        const text = document.getElementById('testi-text').value.trim();
-        if (!text) { errEl.textContent = 'اكتب رأيك الأول'; return; }
-        errEl.textContent = '';
-        try {
-          const d = await api('/api/g/' + code + '/testimonials?token=' + encodeURIComponent(gToken), { method: 'POST', body: JSON.stringify({ name: document.getElementById('testi-name').value.trim(), rating: testiRating || null, text, client_ref: getClientRef() }) });
-          myTesti = d.testimonial; testiEdit = false;
-          renderTestiBox();
-          toast('شكراً لرأيك! ❤');
-        } catch (err) { errEl.textContent = err.message; }
-      };
-    }
+    // An unlocked session survives a language switch (route re-render).
+    if (pub && pub.code === code) showUnlockedPub();
 
     document.getElementById('f-unlock').onsubmit = async (e) => {
       e.preventDefault();
@@ -774,16 +948,161 @@
       errEl.textContent = '';
       try {
         const d = await api('/api/g/' + code + '/unlock', { method: 'POST', body: JSON.stringify({ password: fd.get('password'), client_ref: getClientRef() }) });
-        gToken = d.token; gFiles = d.files || []; gFavs = new Set(); favOnly = false;
+        pub = {
+          code, token: d.token, files: d.files || [], favs: new Set(), favOnly: false,
+          myTesti: null, testiEdit: false, testiRating: 0, coverId: d.cover_file_id ?? null, meta,
+        };
         try {
-          const mine = await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(gToken) + '&client_ref=' + encodeURIComponent(getClientRef()));
-          gFavs = new Set((mine.favorites || []).map(Number));
+          const mine = await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(pub.token) + '&client_ref=' + encodeURIComponent(getClientRef()));
+          pub.favs = new Set((mine.favorites || []).map(Number));
         } catch {}
-        renderPubFiles();
-        loadTestimonialBox();
-        document.querySelector('.lock').style.display = 'none';
+        showUnlockedPub();
       } catch (err) { errEl.textContent = err.message; }
     };
+  }
+
+  // The unlocked public view: cover hero photo, masonry grid, reviews,
+  // opinion box. Reads the module-level `pub` session.
+  function showUnlockedPub() {
+    if (!pub) return;
+    const lock = document.getElementById('pub-lock');
+    if (lock) lock.style.display = 'none';
+    // Cover hero: the photo the photographer picked, else the first one.
+    const hero = document.getElementById('pub-hero-photo');
+    if (hero) {
+      const cover = pub.files.find((f) => f.id === Number(pub.coverId)) || pub.files[0];
+      if (cover) hero.innerHTML = '<img src="' + esc(cover.url) + '" alt="' + esc(cover.filename) + '">';
+    }
+    renderPubFiles();
+    loadTestimonialBox();
+    loadReviews();
+  }
+
+  function pubFilesHtml() {
+    const shown = pub.favOnly ? pub.files.filter((f) => pub.favs.has(f.id)) : pub.files;
+    const grid = shown.length
+      ? '<div class="pubgrid">' + shown.map((f) => {
+          const on = pub.favs.has(f.id);
+          return '<div class="file"><button class="fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
+            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '">' +
+            '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
+            '<div class="fbtns"><a class="btn ghost sm" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">تحميل</a></div></div>';
+        }).join('') + '</div>'
+      : '<div class="empty">' + esc(t('pub_no_favs')) + '</div>';
+    return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a></div>' +
+      '<div class="favbar"><button class="btn ghost sm fav-chip' + (pub.favOnly ? ' active' : '') + '" id="fav-filter" type="button">' + esc(t('pub_favs', { n: pub.favs.size })) + '</button></div>' +
+      grid;
+  }
+
+  function renderPubFiles() {
+    const wrap = document.getElementById('pub-files');
+    if (!wrap || !pub) return;
+    wrap.innerHTML = pubFilesHtml();
+    document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; renderPubFiles(); };
+    wrap.querySelectorAll('[data-fav]').forEach((b) => {
+      b.onclick = async () => {
+        const fid = Number(b.getAttribute('data-fav'));
+        const wasOn = pub.favs.has(fid);
+        // Optimistic: flip now, confirm with the server, revert on failure.
+        if (wasOn) pub.favs.delete(fid); else pub.favs.add(fid);
+        b.classList.toggle('on', !wasOn);
+        b.textContent = !wasOn ? '❤️' : '🤍';
+        const chip = document.getElementById('fav-filter');
+        if (chip) chip.textContent = t('pub_favs', { n: pub.favs.size });
+        try {
+          await api('/api/g/' + pub.code + '/favorites?token=' + encodeURIComponent(pub.token), { method: 'POST', body: JSON.stringify({ file_id: fid, client_ref: getClientRef() }) });
+        } catch (err) {
+          if (wasOn) pub.favs.add(fid); else pub.favs.delete(fid);
+          b.classList.toggle('on', wasOn);
+          b.textContent = wasOn ? '❤️' : '🤍';
+          const chip2 = document.getElementById('fav-filter');
+          if (chip2) chip2.textContent = t('pub_favs', { n: pub.favs.size });
+          toast(err.message);
+          return;
+        }
+        if (pub.favOnly) renderPubFiles();
+      };
+    });
+  }
+
+  async function loadTestimonialBox() {
+    const wrap = document.getElementById('testi-wrap');
+    if (!wrap || !pub) return;
+    try {
+      const d = await api('/api/g/' + pub.code + '/testimonials?token=' + encodeURIComponent(pub.token) + '&client_ref=' + encodeURIComponent(getClientRef()));
+      pub.myTesti = d.testimonial || null;
+    } catch { pub.myTesti = null; }
+    renderTestiBox();
+  }
+
+  function renderTestiBox() {
+    const wrap = document.getElementById('testi-wrap');
+    if (!wrap || !pub) return;
+    if (pub.myTesti && !pub.testiEdit) {
+      wrap.innerHTML = '<div class="card testi-box"><h2>' + esc(t('pub_opinion_thanks')) + '</h2>' +
+        (pub.myTesti.rating ? '<div class="stars-shown">' + '★'.repeat(pub.myTesti.rating) + '☆'.repeat(5 - pub.myTesti.rating) + '</div>' : '') +
+        '<p>“' + esc(pub.myTesti.text) + '”</p>' +
+        '<button class="btn ghost sm" id="testi-edit" type="button">' + esc(t('pub_opinion_edit')) + '</button></div>';
+      document.getElementById('testi-edit').onclick = () => { pub.testiEdit = true; pub.testiRating = pub.myTesti.rating || 0; renderTestiBox(); };
+      return;
+    }
+    wrap.innerHTML = '<div class="card testi-box"><h2>' + esc(t('pub_opinion_title')) + '</h2><p class="sub">' + esc(t('pub_opinion_sub')) + '</p>' +
+      '<label>' + esc(t('pub_opinion_name')) + '<input type="text" id="testi-name" maxlength="100" placeholder="' + esc(t('pub_opinion_name')) + '" value="' + esc(pub.myTesti?.client_name || '') + '"></label>' +
+      '<label>' + esc(t('pub_opinion_text')) + '</label><div class="stars-pick" id="testi-stars">' +
+        [1, 2, 3, 4, 5].map((n) => '<button type="button" data-star="' + n + '" class="' + (n <= pub.testiRating ? 'on' : '') + '">★</button>').join('') + '</div>' +
+      '<label>' + esc(t('pub_opinion_text')) + '<textarea id="testi-text" rows="3" maxlength="500" placeholder="…">' + esc(pub.myTesti?.text || '') + '</textarea></label>' +
+      '<p class="err" id="testi-err"></p>' +
+      '<button class="btn accent" id="testi-send" type="button">' + esc(t('pub_opinion_send')) + '</button></div>';
+    document.querySelectorAll('#testi-stars [data-star]').forEach((b) => {
+      b.onclick = () => {
+        pub.testiRating = Number(b.getAttribute('data-star'));
+        document.querySelectorAll('#testi-stars [data-star]').forEach((x) => x.classList.toggle('on', Number(x.getAttribute('data-star')) <= pub.testiRating));
+      };
+    });
+    document.getElementById('testi-send').onclick = async () => {
+      const errEl = document.getElementById('testi-err');
+      const text = document.getElementById('testi-text').value.trim();
+      if (!text) { errEl.textContent = 'اكتب رأيك الأول'; return; }
+      errEl.textContent = '';
+      try {
+        const d = await api('/api/g/' + pub.code + '/testimonials?token=' + encodeURIComponent(pub.token), { method: 'POST', body: JSON.stringify({ name: document.getElementById('testi-name').value.trim(), rating: pub.testiRating || null, text, client_ref: getClientRef() }) });
+        pub.myTesti = d.testimonial; pub.testiEdit = false;
+        renderTestiBox();
+        loadReviews();
+        toast('شكراً لرأيك! ❤');
+      } catch (err) { errEl.textContent = err.message; }
+    };
+  }
+
+  // Public reviews under the grid: average stars + count + review cards
+  // (newest first). Reuses the testimonials table — no new table.
+  async function loadReviews() {
+    const wrap = document.getElementById('reviews-wrap');
+    if (!wrap || !pub) return;
+    let data = { testimonials: [], average: null, count: 0 };
+    try {
+      data = await api('/api/g/' + pub.code + '/testimonials?token=' + encodeURIComponent(pub.token));
+    } catch { /* reviews stay hidden on failure */ return; }
+    const list = data.testimonials || [];
+    if (!list.length) {
+      wrap.innerHTML = '<div class="card section-card reviews"><h2>' + esc(t('pub_reviews_title')) + '</h2><p class="sub">' + esc(t('pub_reviews_empty')) + '</p></div>';
+      return;
+    }
+    const avg = data.average != null ? data.average : null;
+    const avgStars = avg != null ? '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg)) : '';
+    const cards = list.map((x) => {
+      const stars = '★'.repeat(x.rating || 0) + '☆'.repeat(5 - (x.rating || 0));
+      return '<div class="review-card">' +
+        '<div class="review-head"><span class="review-name">' + esc(x.client_name || 'عميل') + '</span>' +
+        (x.rating ? '<span class="review-stars">' + stars + '</span>' : '') + '</div>' +
+        '<p class="review-text">“' + esc(x.text) + '”</p>' +
+        '<div class="review-date">' + esc(relTime(x.created_at)) + '</div></div>';
+    }).join('');
+    wrap.innerHTML = '<div class="card section-card reviews"><h2>' + esc(t('pub_reviews_title')) + '</h2>' +
+      '<p class="reviews-avg">' + (avg != null
+        ? '<span class="review-stars big">' + avgStars + '</span> <strong>' + avg + '</strong> · ' + esc(t('pub_reviews_count', { n: data.count }))
+        : esc(t('pub_reviews_none'))) + '</p>' +
+      '<div class="reviews-list">' + cards + '</div></div>';
   }
 
   // ---- router ----
@@ -793,6 +1112,18 @@
     renderNav();
     if (parts[0] === 'g' && parts[1]) {
       await renderPublicGallery(parts[1]);
+      return;
+    }
+    if (parts[0] === 'examples') {
+      renderExamples();
+      return;
+    }
+    if (parts[0] === 'contact') {
+      renderContact();
+      return;
+    }
+    if (parts[0] === 'signup') {
+      renderLanding(true);
       return;
     }
     if (!me) {

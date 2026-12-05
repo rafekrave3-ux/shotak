@@ -95,6 +95,68 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `gallery_favorites` (id, gallery_id FK CASCADE, file_id FK CASCADE, client_ref, created_at, unique (gallery_id, file_id, client_ref))
 - `gallery_events` (id, gallery_id FK CASCADE, type: open/download/zip, file_id nullable FK CASCADE, client_ref nullable, created_at)
 - `gallery_testimonials` (id, gallery_id FK CASCADE, client_name nullable, rating 1-5 nullable, text 1-500, client_ref, created_at, unique (gallery_id, client_ref))
+- `contact_messages` (id, name, email, message, created_at) — رسائل نموذج «تواصل معانا» من الصفحة الرئيسية (بتتخزن في قاعدة البيانات بس — مفيش واجهة إدمن ليها في الجولة دي)
+- `galleries.cover_file_id` — صورة غلاف المعرض (nullable، FK على gallery_files، ON DELETE SET NULL)
+- `photographers.instagram/facebook/tiktok/whatsapp/website` — روابط المصور (nullable text)
+
+### معرض بأسلوب Pixells (غلاف + شبكة متعرجة + روابط + آراء عامة + بانر + لغتين)
+
+التصميم والتخطيط مستوحى من معرض Pixells Galleries، لكن بنفس ستايل
+شوتك (التدرج البنفسجي→الوردي وخط Cairo) — مش ألوان Pixells الكريمي/البرونزي:
+
+1. **غلاف المعرض (cover hero):** أعلى صفحة العميل غلاف مقسوم نصين —
+   صورة الغلاف على الشمال، وعنوان المعرض + اسم المصور + عدد الصور
+   على اليمين. المصور بيختار الغلاف من صفحة تفاصيل المعرض بزرار
+   «تعيين كغلاف» على كل صورة (والزرار على صورة الغلاف الحالية بيبقى
+   «إزالة الغلاف ✓»). من غير غلاف مختار، أول صورة في المعرض هي
+   الغلاف. عمود جديد `galleries.cover_file_id` (FK على
+   `gallery_files`، `ON DELETE SET NULL` — حذف صورة الغلاف بيمسح
+   الغلاف). `PATCH /api/galleries/:id/cover` `{cover_file_id | null}`
+   — مالك المعرض بس؛ الصورة لازم تبقى من نفس المعرض (400 لو مش
+   منها، 403 لو مش معرضك). الميتا (`GET /api/g/:code`) والفتح
+   (`POST /api/g/:code/unlock`) بيرجعوا `cover_file_id`.
+2. **شبكة صور متعرجة (masonry):** شبكة صفحة العميل بقت CSS columns
+   (٢ عمود على الموبايل، ٣ على التابلت، ٤–٥ على الديسكتوب) بارتفاعات
+   متنوعة بدل الشبكة الموحدة — القلب والتفضيل والتحميل شغالين زي ما هما.
+3. **روابط المصور تحت الألبوم:** أعمدة جديدة على `photographers`:
+   `instagram, facebook, tiktok, whatsapp, website` (نص، اختياري).
+   قسم «روابط التواصل» في الإعدادات (PATCH /api/me بيقبل الحقول دي
+   — قيمة فاضية بتمسحها، وقيمة فيها مسافات أو `<>"'` أو أطول من ٢٠٠
+   حرف بتترفض 400). صفحة العميل بتعرض أيقونات SVG للروابط المليانة
+   بس تحت الألبوم (الرابط الكامل بيتستخدم زي ما هو؛ واسم الحساب
+   بيتحول لـ `https://…`، ورقم الواتساب بيتحول لـ `wa.me`).
+4. **الآراء العامة والتقييم:** نفس جدول `gallery_testimonials`
+   (مفيش جدول جديد) — تحت الشبكة قسم «آراء العملاء» بيعرض متوسط
+   النجوم + عدد الآراء + كروت الآراء (الاسم، النجوم، النص، الأحدث
+   أولاً). صندوق «رأيك يهمنا» بقى مكتوب فيه بوضوح إن الرأي هيظهر
+   للكل في صفحة المعرض. `GET /api/g/:code/testimonials?token=…`
+   **من غير `client_ref`** بيرجع القايمة العامة
+   `{testimonials, average, count}`؛ ومع `client_ref` بيرجع رأي
+   العميل نفسه زي قبل كده (مفيش كسر للتوافق). كروت الستوري للمصور
+   (نسخ/تحميل PNG) زي ما هي.
+5. **بانر «انضم إلى أفضل المصورين»:** في آخر صفحة العميل — عنوان +
+   أيقونات صغيرة متحركة (CSS float/pulse، من غير أي ملفات جديدة)
+   + زرار بيروح لـ `#/signup` (الصفحة الرئيسية مع التمرير لنموذج
+   التسجيل).
+6. **عربي / إنجليزي:** زرار تبديل اللغة (EN / عربي) في الشريط
+   العلوي في الصفحة الرئيسية وصفحة العميل. قاموس صغير في
+   `public/app.js` (`I18N`) لسترنجات الواجهة في الصفحتين دول
+   (القايمة، الهيرو، الأزرار، المفضلة، الآراء، الفوتر، البانر)؛
+   التبديل بيقلب الاتجاه RTL/LTR (`dir` على `<html>`) وبيتحفظ في
+   localStorage (`shotak_lang`)، والافتراضي عربي. محتوى المستخدم
+   (عناوين المعارض، الآراء) مش بيترجم. جلسة العميل المفتوحة
+   بتفضل مفتوحة بعد تبديل اللغة (الحالة محفوظة في `pub`).
+7. **الشريط العلوي + أمثلة + تواصل:** الشريط العلوي بقى فيه
+   الرئيسية، أمثلة، تواصل معانا + دخول/تسجيل (أو معارضي/الإعدادات
+   لما تكون داخل). `#/examples` — صفحة عرض فيها ٣ بطاقات لأنماط
+   معارض (فرح، بورتريه، مناسبة) ببطاقات مصممة بتدرجات شوتك وشرح
+   لتجربة المعرض. `#/contact` — نموذج (الاسم، الإيميل، الرسالة)
+   بيتبعت لـ `POST /api/contact` (تحقق: الاسم ١–١٠٠، إيميل صحيح،
+   الرسالة ١–١٠٠٠) وبيتخزن في `contact_messages` وبيظهر حالة نجاح.
+
+نفّذ قبل النشر:
+
+- `supabase/migration-2026-12-05-pixells-gallery.sql` (idempotent — آمن يتكرر)
 
 ### اختيارات العميل (المفضلة ❤)
 
@@ -187,7 +249,10 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `GET /api/auth/providers` → `{google, facebook}` حسب الـ env vars
 - `GET /api/auth/google` · `GET /api/auth/facebook` → 302 لمزود الخدمة (503 لو مش متظبط)
 - `GET /api/auth/google/callback` · `GET /api/auth/facebook/callback` → بيرجع لـ `/#/auth=<token>` (أو `/#auth-error=<slug>` لو فشل)
-- `GET /api/me` · `PATCH /api/me` `{name}` · `POST /api/me/logo` (multipart صورة ≤2MB)
+- `GET /api/me` · `PATCH /api/me` `{name}` أو روابط التواصل `{instagram?, facebook?, tiktok?, whatsapp?, website?}` (قيمة فاضية بتمسح، قيمة غير صالحة 400) · `POST /api/me/logo` (multipart صورة ≤2MB)
+- `POST /api/contact` `{name 1-100, email, message 1-1000}` → 201 (من غير تسجيل دخول)
+- `PATCH /api/galleries/:id/cover` `{cover_file_id | null}` — مالك المعرض بس (الصورة لازم تبقى من نفس المعرض)
+- `GET /api/g/:code/testimonials?token=…` — من غير `client_ref` بيرجع القايمة العامة `{testimonials, average, count}`؛ ومع `client_ref` بيرجع رأي العميل نفسه
 - `GET /api/logo/:photographerId` — عام، كاش سنة (الـ `?v=` بيتغير مع كل شعار جديد)
 - `GET /api/galleries` · `POST /api/galleries` `{title 1-100, password 4-32, expiresInDays: 7|30|90 (default 30)}`
 - `GET /api/galleries/:id` · `DELETE /api/galleries/:id` (مالك المعرض بس — غيره 403)

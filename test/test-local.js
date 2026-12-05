@@ -605,6 +605,87 @@ try {
   r = await json('GET', `/api/galleries/${gid2}/testimonials`, undefined, token1);
   check('testimonials empty after delete', (await r.json()).testimonials.length === 0);
 
+  // --- Pixells-inspired gallery: cover hero ---
+  r = await json('GET', `/api/galleries/${gid2}`, undefined, token1);
+  let det2 = await r.json();
+  check('gallery detail starts with cover_file_id null', r.status === 200 && det2.cover_file_id === null, JSON.stringify({ cover: det2.cover_file_id }));
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: fid1 }, token1);
+  let coverBody = await r.json();
+  check('owner sets cover photo (200)', r.status === 200 && coverBody.cover_file_id === fid1, JSON.stringify(coverBody));
+  r = await json('GET', `/api/galleries/${gid2}`, undefined, token1);
+  det2 = await r.json();
+  check('detail shows the chosen cover', det2.cover_file_id === fid1);
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: 999999 }, token1);
+  check('cover of unknown photo rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('GET', `/api/galleries/${capG.id}`, undefined, token1);
+  const capFirst = (await r.json()).files[0].id;
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: capFirst }, token1);
+  check('cover photo from another gallery rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: fid1 }, token2);
+  check('cross-owner cover set rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await json('POST', `/api/g/${code2}/unlock`, { password: 'client77' });
+  const unCover = await r.json();
+  check('unlock returns cover_file_id', r.status === 200 && unCover.cover_file_id === fid1, JSON.stringify({ cover: unCover.cover_file_id }));
+  r = await fetch(`${BASE}/api/g/${code2}`);
+  const metaCover = await r.json();
+  check('public meta returns cover_file_id', r.status === 200 && metaCover.cover_file_id === fid1 && typeof metaCover.social_links === 'object', JSON.stringify({ cover: metaCover.cover_file_id }));
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: null }, token1);
+  coverBody = await r.json();
+  check('owner clears cover (200, null)', r.status === 200 && coverBody.cover_file_id === null);
+  // Default cover = first photo when none is set (client falls back).
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: fid2 }, token1);
+  check('cover set to second photo (200)', r.status === 200 && (await r.json()).cover_file_id === fid2);
+  r = await json('DELETE', `/api/galleries/${gid2}/photos/${fid2}`, undefined, token1);
+  check('cover photo deleted (200)', r.status === 200);
+  r = await json('GET', `/api/galleries/${gid2}`, undefined, token1);
+  det2 = await r.json();
+  check('deleting the cover photo clears the cover (SET NULL)', det2.cover_file_id === null && det2.files.length === 1, JSON.stringify({ cover: det2.cover_file_id, files: det2.files.length }));
+
+  // --- photographer social links ---
+  r = await json('PATCH', '/api/me', { instagram: '@studio', facebook: 'facebook.com/studio', tiktok: '', whatsapp: '+201001234567', website: 'studio.com' }, token1);
+  let meSocial = await r.json();
+  check('social links saved (200)', r.status === 200 && meSocial.photographer.social_links.instagram === '@studio' && meSocial.photographer.social_links.facebook === 'facebook.com/studio' && meSocial.photographer.social_links.whatsapp === '+201001234567' && meSocial.photographer.social_links.website === 'studio.com' && !('tiktok' in meSocial.photographer.social_links), JSON.stringify(meSocial.photographer.social_links));
+  r = await json('GET', '/api/me', undefined, token1);
+  meSocial = await r.json();
+  check('me returns social_links', meSocial.photographer.social_links.instagram === '@studio');
+  r = await json('PATCH', '/api/me', { instagram: 'has space' }, token1);
+  check('social link with a space rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', '/api/me', { instagram: 'x'.repeat(201) }, token1);
+  check('social link over 200 chars rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', '/api/me', {}, token1);
+  check('empty PATCH rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code2}`);
+  const metaSocial = await r.json();
+  check('public meta exposes social_links', r.status === 200 && metaSocial.social_links.instagram === '@studio', JSON.stringify(metaSocial.social_links));
+
+  // --- public reviews / rating (reuses testimonials) ---
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'رائع', rating: 5, name: 'أحمد', client_ref: CLIENT_A });
+  check('review A submitted (201)', r.status === 201);
+  r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'جميل جدا', rating: 4, name: 'سارة', client_ref: CLIENT_B });
+  check('review B submitted (201)', r.status === 201);
+  r = await fetch(`${BASE}/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`);
+  const pubReviews = await r.json();
+  check('public reviews list (count 2, average 4.5, newest first)', r.status === 200 && pubReviews.count === 2 && pubReviews.average === 4.5 && Array.isArray(pubReviews.testimonials) && pubReviews.testimonials.length === 2 && pubReviews.testimonials[0].client_name === 'سارة', JSON.stringify({ count: pubReviews.count, average: pubReviews.average }));
+  r = await fetch(`${BASE}/api/g/${code2}/testimonials`);
+  check('public reviews without token rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_A}`);
+  const ownA = await r.json();
+  check('own testimonial still works with client_ref', r.status === 200 && ownA.testimonial && ownA.testimonial.text === 'رائع');
+
+  // --- contact form ---
+  r = await json('POST', '/api/contact', { name: '', email: 'a@b.co', message: 'hi' });
+  check('contact without name rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('POST', '/api/contact', { name: 'Ali', email: 'not-an-email', message: 'hi' });
+  check('contact with bad email rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('POST', '/api/contact', { name: 'Ali', email: 'a@b.co', message: '' });
+  check('contact without message rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('POST', '/api/contact', { name: 'x'.repeat(101), email: 'a@b.co', message: 'hi' });
+  check('contact with name over 100 chars rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('POST', '/api/contact', { name: 'Ali', email: 'a@b.co', message: 'عايز أعرف الأسعار' });
+  const contactBody = await r.json();
+  check('contact message saved (201)', r.status === 201 && contactBody.ok === true, `got ${r.status}`);
+  check('contact message stored in the database', readJson('contact_messages.json').some((m) => m.name === 'Ali' && m.email === 'a@b.co' && m.message === 'عايز أعرف الأسعار'));
+
   // client code markers (favorites + activity + story cards)
   const clientJs = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   const clientCss = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
@@ -615,6 +696,20 @@ try {
   check('css has story-card 9:16 + fav + stars styles', clientCss.includes('story-card') && clientCss.includes('9/16') && clientCss.includes('fav-btn') && clientCss.includes('stars-pick'));
   check('client caps selection at 200 and uploads in chunks of 20 (progress bar)', clientJs.includes('MAX_SELECT_FILES = 200') && clientJs.includes('UPLOAD_CHUNK_SIZE = 20') && clientJs.includes('اخترت ') && clientJs.includes('جارٍ رفع ') && clientJs.includes('لحد ٢٠٠ صورة في المرة'));
   check('css has upload progress bar styles', clientCss.includes('up-progress') && clientCss.includes('up-progress-bar'));
+
+  // --- Pixells-inspired gallery: client markers ---
+  check('client has cover hero (pub-hero + set as cover)', clientJs.includes('pub-hero') && clientJs.includes('تعيين كغلاف') && clientJs.includes('cover_file_id') && clientJs.includes('coverId'));
+  check('client falls back to the first photo when no cover is set', clientJs.includes('pub.files.find((f) => f.id === Number(pub.coverId)) || pub.files[0]'));
+  check('css has masonry grid (columns, break-inside, responsive)', clientCss.includes('.pubgrid') && clientCss.includes('columns:') && clientCss.includes('break-inside') && clientCss.includes('column-gap'));
+  check('client has social links (icons + href builder + settings form)', clientJs.includes('SOCIAL_ICONS') && clientJs.includes('socialHref') && clientJs.includes('روابط التواصل') && clientJs.includes('pub-social'));
+  check('client has public reviews (average + cards + public note)', clientJs.includes('reviews-wrap') && clientJs.includes('pub_reviews_title') && clientJs.includes('هيظهر للكل في صفحة المعرض') && clientJs.includes('reviews-avg'));
+  check('client has join banner (heading + signup link)', clientJs.includes('انضم إلى أفضل المصورين') && clientJs.includes('join-banner') && clientJs.includes('#/signup'));
+  check('css has join banner with animated icons', clientCss.includes('join-banner') && clientCss.includes('join-float') && clientCss.includes('@keyframes join-float'));
+  check('client has i18n dictionary (ar + en) + persisted toggle + RTL flip', clientJs.includes('I18N') && clientJs.includes('shotak_lang') && clientJs.includes('lang-toggle') && clientJs.includes('document.documentElement.dir') && clientJs.includes('Send your photos') && clientJs.includes('Join the best photographers'));
+  check('client has top bar links (home, examples, contact) + new routes', clientJs.includes("t('nav_examples')") && clientJs.includes("t('nav_contact')") && clientJs.includes('#/examples') && clientJs.includes('#/contact') && clientJs.includes('renderExamples') && clientJs.includes('renderContact'));
+  check('client has examples showcase (3 styles) + contact form', clientJs.includes('ex_wedding') && clientJs.includes('ex_portrait') && clientJs.includes('ex_event') && clientJs.includes('/api/contact') && clientJs.includes('f-contact'));
+  const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  check('index.html has footer ids for i18n + sticky topbar', indexHtml.includes('id="ft-tag"') && indexHtml.includes('id="ft-about"') && indexHtml.includes('class="topbar"'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

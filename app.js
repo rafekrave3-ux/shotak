@@ -74,7 +74,30 @@ function logoUrl(photographer) {
 
 function publicPhotographer(p) {
   if (!p) return null;
-  return { id: p.id, name: p.name, email: p.email, logo_url: logoUrl(p), created_at: p.created_at };
+  return { id: p.id, name: p.name, email: p.email, logo_url: logoUrl(p), social_links: socialLinks(p), created_at: p.created_at };
+}
+
+// Photographer social links (instagram/facebook/tiktok/whatsapp/website):
+// stored as given, rendered as https links client-side. Only filled
+// ones are exposed — an empty profile shows nothing.
+const SOCIAL_FIELDS = ['instagram', 'facebook', 'tiktok', 'whatsapp', 'website'];
+function socialLinks(p) {
+  const out = {};
+  for (const f of SOCIAL_FIELDS) {
+    const v = typeof p?.[f] === 'string' ? p[f].trim() : '';
+    if (v) out[f] = v;
+  }
+  return out;
+}
+
+// One social field from a PATCH body: null = empty/clear, false =
+// invalid (too long, whitespace, or <>"'), otherwise the trimmed value.
+function cleanSocial(value) {
+  if (value === undefined || value === null) return null;
+  const s = String(value).trim();
+  if (!s) return null;
+  if (s.length > 200 || /\s/.test(s) || /[<>"']/.test(s)) return false;
+  return s;
 }
 
 function isExpired(gallery) {
@@ -299,11 +322,44 @@ app.get('/api/me', requireAuth, ah(async (req, res) => {
 
 app.patch('/api/me', requireAuth, ah(async (req, res) => {
   const { name } = req.body || {};
-  if (!name || String(name).trim().length < 1 || String(name).length > 100) {
+  const patch = {};
+  if (name !== undefined) {
+    if (!name || String(name).trim().length < 1 || String(name).length > 100) {
+      return res.status(400).json({ error: 'name is required (1-100 characters)' });
+    }
+    patch.name = String(name).trim();
+  }
+  // Social links (settings): each field optional; an empty value clears
+  // it, an invalid one (spaces, <>"', over 200 chars) is rejected.
+  for (const f of SOCIAL_FIELDS) {
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, f)) {
+      const v = cleanSocial(req.body[f]);
+      if (v === false) return res.status(400).json({ error: f + ' must be a link or handle (max 200 characters, no spaces)' });
+      patch[f] = v;
+    }
+  }
+  if (!Object.keys(patch).length) {
+    return res.status(400).json({ error: 'nothing to update' });
+  }
+  const updated = await db.updatePhotographer(req.photographer.id, patch);
+  res.json({ photographer: publicPhotographer(updated) });
+}));
+
+// ---- contact form (homepage #/contact) ----
+// Saved to contact_messages in the database (no admin UI in this round).
+app.post('/api/contact', ah(async (req, res) => {
+  const { name, email, message } = req.body || {};
+  if (!name || String(name).trim().length < 1 || String(name).trim().length > 100) {
     return res.status(400).json({ error: 'name is required (1-100 characters)' });
   }
-  const updated = await db.updatePhotographer(req.photographer.id, { name: String(name).trim() });
-  res.json({ photographer: publicPhotographer(updated) });
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'a valid email is required' });
+  if (!message || String(message).trim().length < 1 || String(message).trim().length > 1000) {
+    return res.status(400).json({ error: 'message is required (1-1000 characters)' });
+  }
+  await db.createContactMessage({
+    name: String(name).trim(), email: String(email).trim().toLowerCase(), message: String(message).trim(),
+  });
+  res.status(201).json({ ok: true });
 }));
 
 // The logo is public (it brands the client's download page). Long cache;
@@ -396,9 +452,29 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   res.json({
     id: gallery.id, code: gallery.code, title: gallery.title,
     expires_at: gallery.expires_at, created_at: gallery.created_at,
+    cover_file_id: gallery.cover_file_id ?? null,
     link: `${SITE_URL}/#/g/${gallery.code}`,
     files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
   });
+}));
+
+// Gallery cover hero: pick one photo as the album cover (or clear it
+// with cover_file_id null to fall back to the first photo). Owner only;
+// the photo must belong to this gallery.
+app.patch('/api/galleries/:id/cover', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const { cover_file_id } = req.body || {};
+  if (cover_file_id !== null && cover_file_id !== undefined && cover_file_id !== '') {
+    const file = await db.getGalleryFile(cover_file_id);
+    if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+      return res.status(400).json({ error: 'photo not found in this gallery' });
+    }
+    const updated = await db.setGalleryCover(gallery.id, Number(cover_file_id));
+    return res.json({ cover_file_id: updated.cover_file_id ?? null });
+  }
+  const updated = await db.setGalleryCover(gallery.id, null);
+  res.json({ cover_file_id: updated.cover_file_id ?? null });
 }));
 
 app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
@@ -480,6 +556,8 @@ app.get('/api/g/:code', ah(async (req, res) => {
     code: gallery.code, title: gallery.title,
     photographer_name: photographer?.name || '',
     logo_url: photographer ? logoUrl(photographer) : null,
+    social_links: socialLinks(photographer),
+    cover_file_id: gallery.cover_file_id ?? null,
     expires_at: gallery.expires_at, fileCount: files.length,
   });
 }));
@@ -495,6 +573,7 @@ app.post('/api/g/:code/unlock', ah(async (req, res) => {
   const files = await db.listGalleryFiles(gallery.id);
   res.json({
     token,
+    cover_file_id: gallery.cover_file_id ?? null,
     files: files.map((f) => ({
       id: f.id, filename: f.filename, size_bytes: f.size_bytes,
       url: `/api/g/${gallery.code}/file/${f.id}?token=${encodeURIComponent(token)}`,
@@ -600,10 +679,22 @@ app.get('/api/me/activity', requireAuth, ah(async (req, res) => {
 // A client reads their own opinion with the gallery token + client_ref;
 // the owner reads the whole list. One opinion per client — re-submitting
 // updates the same row.
+//
+// Without client_ref the same endpoint serves the PUBLIC reviews list
+// shown under the gallery: {testimonials, average, count} — the
+// testimonials table is reused, no new table.
 app.get('/api/g/:code/testimonials', ah(async (req, res) => {
   const gallery = await loadTokenGallery(req, res);
   if (!gallery) return;
   const clientRef = String(req.query.client_ref || '');
+  if (!clientRef) {
+    const list = await db.listTestimonials(gallery.id);
+    const rated = list.filter((x) => x.rating != null);
+    const average = rated.length
+      ? Math.round((rated.reduce((s, x) => s + x.rating, 0) / rated.length) * 10) / 10
+      : null;
+    return res.json({ testimonials: list, average, count: list.length });
+  }
   if (!validClientRef(clientRef)) return res.status(400).json({ error: 'client_ref is required' });
   res.json({ testimonial: await db.getTestimonialByClient(gallery.id, clientRef) });
 }));

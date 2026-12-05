@@ -17,6 +17,11 @@ create table if not exists photographers (
   auth_provider text,
   name text not null,
   logo_key text,
+  instagram text,
+  facebook text,
+  tiktok text,
+  whatsapp text,
+  website text,
   created_at timestamptz not null default now()
 );
 
@@ -27,6 +32,7 @@ create table if not exists galleries (
   title text not null,
   password_hash text not null,
   expires_at timestamptz not null,
+  cover_file_id bigint references gallery_files(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -80,3 +86,15 @@ create index if not exists gallery_favorites_gallery_id_idx on gallery_favorites
 create index if not exists gallery_events_gallery_id_idx on gallery_events(gallery_id);
 create index if not exists gallery_events_created_at_idx on gallery_events(created_at desc);
 create index if not exists gallery_testimonials_gallery_id_idx on gallery_testimonials(gallery_id);
+
+-- Contact form messages from the homepage (#/contact). Stored in the
+-- database only — there is no admin UI for them in this round.
+create table if not exists contact_messages (
+  id bigint generated always as identity primary key,
+  name text not null,
+  email text not null,
+  message text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists contact_messages_created_at_idx on contact_messages(created_at desc);
