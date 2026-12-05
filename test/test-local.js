@@ -715,6 +715,21 @@ try {
   det2 = await r.json();
   check('deleting the cover photo clears the cover (SET NULL)', det2.cover_file_id === null && det2.files.length === 1, JSON.stringify({ cover: det2.cover_file_id, files: det2.files.length }));
 
+  // --- cover-photo upload flow (settings): upload a new photo, set it
+  // as the cover, verify detail + unlock show it, then clear it ---
+  const upCover = await uploadPhotos(gid2, token1, [pic('cover-new.jpg', 4)]);
+  check('cover upload flow: upload-urls -> PUT -> confirm registers the photo', upCover.status === 201 && (upCover.body.added || []).length === 1, JSON.stringify(upCover.body));
+  const coverNewId = (upCover.body.added || [])[0]?.id;
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: coverNewId }, token1);
+  check('uploaded photo set as cover (200)', r.status === 200 && (await r.json()).cover_file_id === coverNewId);
+  r = await json('GET', `/api/galleries/${gid2}`, undefined, token1);
+  det2 = await r.json();
+  check('detail shows the uploaded cover (hero picks it)', det2.cover_file_id === coverNewId && det2.files.some((f) => f.id === coverNewId));
+  r = await json('POST', `/api/g/${code2}/unlock`, { password: 'client77' });
+  check('unlock returns the uploaded cover (hero shows it)', r.status === 200 && (await r.json()).cover_file_id === coverNewId);
+  r = await json('PATCH', `/api/galleries/${gid2}/cover`, { cover_file_id: null }, token1);
+  check('cover upload flow: removing the cover clears it (200, null)', r.status === 200 && (await r.json()).cover_file_id === null);
+
   // --- couple names + cover font ---
   r = await json('POST', '/api/galleries', { title: 'فرح تجريبي', password: 'pw1234', expiresInDays: 30, bride_name: 'Elle', groom_name: 'Matt' }, token1);
   const coupleG = await r.json();
@@ -808,7 +823,7 @@ try {
   check('css has upload progress bar styles', clientCss.includes('up-progress') && clientCss.includes('up-progress-bar'));
 
   // --- Pixells-inspired gallery: client markers ---
-  check('client has cover hero (pub-hero + set as cover)', clientJs.includes('pub-hero') && clientJs.includes('تعيين كغلاف') && clientJs.includes('cover_file_id') && clientJs.includes('coverId'));
+  check('client has cover hero (pub-hero + cover upload section in settings)', clientJs.includes('pub-hero') && clientJs.includes('صورة الغلاف') && clientJs.includes('ارفع صورة غلاف') && clientJs.includes('cover_file_id') && clientJs.includes('coverId'));
   check('client falls back to the first photo when no cover is set', clientJs.includes('pub.files.find((f) => f.id === Number(pub.coverId)) || pub.files[0]'));
   check('css has masonry grid (columns, break-inside, responsive)', clientCss.includes('.pubgrid') && clientCss.includes('columns:') && clientCss.includes('break-inside') && clientCss.includes('column-gap'));
   check('client has social links (icons + href builder + settings form)', clientJs.includes('SOCIAL_ICONS') && clientJs.includes('socialHref') && clientJs.includes('روابط التواصل') && clientJs.includes('pub-social'));
@@ -846,7 +861,12 @@ try {
 
   // --- direct thumbnails + onerror fallback + overlay toolbar + masonry ---
   check('client uses direct thumbnails + onerror fallback (__shotakImgErr + data-alt-src)', clientJs.includes('__shotakImgErr') && clientJs.includes('data-alt-src') && clientJs.includes('direct=1') && clientJs.includes('onerror="__shotakImgErr(this)"') && clientJs.includes('ownerFileUrl') && clientJs.includes('cb='));
-  check('client has overlay toolbar on photos (ovl pill) + no buttons below photos', clientJs.includes('class="ovl"') && clientJs.includes('ovl-btn') && clientJs.includes('data-setcover') && clientJs.includes('data-delfile') && !clientJs.includes('fbtns') && clientCss.includes('.ovl') && clientCss.includes('.ovl-btn') && clientCss.includes('.ph {') && clientCss.includes('.file:hover .ovl'));
+  check('client has overlay toolbar on photos (ovl pill) + no buttons below photos + no set-as-cover on cards', clientJs.includes('class="ovl"') && clientJs.includes('ovl-btn') && clientJs.includes('data-delfile') && !clientJs.includes('data-setcover') && !clientJs.includes('تعيين كغلاف') && !clientJs.includes('fbtns') && clientCss.includes('.ovl') && clientCss.includes('.ovl-btn') && clientCss.includes('.ph {') && clientCss.includes('.file:hover .ovl'));
+
+  // --- icon-only overlay buttons + cover-photo upload in settings ---
+  check('overlay buttons are icon-only (circular arrow download + trash, no words in the pill)', clientJs.includes('ovl-btn icon') && clientJs.includes('aria-label="تحميل الصورة"') && clientJs.includes('aria-label="حذف الصورة"') && clientJs.includes('ICO_DOWN') && clientJs.includes('ICO_TRASH') && !clientJs.includes('⬇ تحميل'));
+  check('css styles icon-only overlay buttons as small circles + cover section', clientCss.includes('.ovl-btn.icon') && clientCss.includes('border-radius: 50%') && clientCss.includes('.cover-now') && clientCss.includes('.cover-actions'));
+  check('client has cover-photo upload in gallery settings (upload-urls -> PUT -> confirm -> PATCH cover)', clientJs.includes('صورة الغلاف') && clientJs.includes('ارفع صورة غلاف') && clientJs.includes('إزالة الغلاف') && clientJs.includes('uploadOnePhoto') && clientJs.includes('cover-file') && clientJs.includes('cover-save') && clientJs.includes('cover-remove') && clientJs.includes('coverSectionHtml') && clientJs.includes('bindCoverUpload') && clientJs.includes('MAX_COVER_BYTES'));
   check('dashboard grid is masonry (columns, 2 mobile / 3 tablet / 4 desktop)', clientCss.includes('.files { columns: 2;') && clientCss.includes('@media (min-width: 640px) { .files { columns: 3; } }') && clientCss.includes('@media (min-width: 960px) { .files { columns: 4; } }') && clientCss.includes('.files .file') && clientCss.includes('break-inside: avoid'));
   check('public grid stays masonry with 2-4 columns (no 5-col stretch)', clientCss.includes('.pubgrid { columns: 2;') && clientCss.includes('@media (min-width: 1280px) { .pubgrid { columns: 4; } }') && !clientCss.includes('columns: 5'));
   check('hero stacks at the 720px mobile breakpoint (same as the hamburger)', clientCss.includes('@media (max-width: 720px)') && clientCss.includes('.pub-hero { grid-template-columns: 1fr;'));

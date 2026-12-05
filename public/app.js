@@ -18,6 +18,7 @@
   // stay fast (no more proxying through the serverless function).
   const MAX_SELECT_FILES = 200;
   const UPLOAD_CONCURRENCY = 4;
+  const MAX_COVER_BYTES = 25 * 1024 * 1024; // cover photo: same 25 MB cap as any photo
 
   // Real session photos for the examples + join banner (Unsplash, direct
   // images.unsplash.com URLs — all verified to return 200). Every <img>
@@ -86,6 +87,12 @@
   function ownerFileUrl(gid, fid, direct) {
     return '/api/galleries/' + gid + '/file/' + fid + '?direct=' + (direct ? '1' : '0') + '&token=' + encodeURIComponent(getToken() || '');
   }
+
+  // Icon-only overlay buttons: inline SVG glyphs, no text labels —
+  // download is a small circle with a down-arrow, delete a circle
+  // with a trash icon; the heart stays a glyph.
+  const ICO_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14"/><path d="M6 12l6 6 6-6"/></svg>';
+  const ICO_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 
   // ---- bilingual UI (landing + public gallery page) ----
   // Small dictionary for the UI strings on those two pages. User content
@@ -689,6 +696,7 @@
           '<div><label>اسم العروسة<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="اختياري"></label></div>' +
           '<div style="flex:0 0 auto"><button class="btn" type="submit">حفظ البيانات</button></div>' +
         '</div><p class="err" id="e-edit-gallery"></p></form></div>' +
+      '<div class="card" style="margin-bottom:20px"><h2>صورة الغلاف</h2><p class="sub">ارفع صورة خاصة للغلاف — هتظهر على غلاف المعرض بدل أول صورة في الألبوم. صورة واحدة بس، لحد ٢٥ م.ب.</p>' + coverSectionHtml(g) + '</div>' +
       '<div class="card" style="margin-bottom:20px"><h2>خط اسم العرسان</h2><p class="sub">اختار خط عنوان الغلاف — كل خط معروض باسمه.</p>' +
         '<div class="font-pick">' + COVER_FONTS.map((f) => '<button class="font-opt' + (f === (g.cover_font || DEFAULT_COVER_FONT) ? ' on' : '') + '" data-font="' + esc(f) + '" type="button" style="font-family:\'' + esc(f) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(f) + '</button>').join('') + '</div></div>' +
       '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id) + '</div>' +
@@ -826,6 +834,7 @@
       } catch { /* keep current list */ }
     };
     bindFileDeletes(g);
+    bindCoverUpload(id);
     bindStoryActions(id, testis);
     const editForm = document.getElementById('f-edit-gallery');
     if (editForm) editForm.onsubmit = async (e) => {
@@ -1014,13 +1023,11 @@
     if (!g.files.length) return '<div class="empty">لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆</div>';
     return '<div class="files">' + g.files.map((f) => {
       const count = (favCounts || {})[f.id] || 0;
-      const isCover = Number(coverFileId) === Number(f.id);
       return '<div class="file"><div class="ph">' +
       '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
       '<div class="ovl">' +
-        '<a class="ovl-btn" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '">⬇ تحميل</a>' +
-        '<button class="ovl-btn" data-setcover="' + f.id + '" type="button">' + (isCover ? 'إزالة الغلاف ✓' : 'تعيين كغلاف') + '</button>' +
-        '<button class="ovl-btn danger" data-delfile="' + f.id + '" type="button">حذف</button>' +
+        '<a class="ovl-btn icon" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
+        '<button class="ovl-btn icon danger" data-delfile="' + f.id + '" type="button" aria-label="حذف الصورة">' + ICO_TRASH + '</button>' +
       '</div></div>' +
       '<div class="fname"><span class="n">' + esc(f.filename) + (count ? ' <span class="fav-count-badge">❤ ' + count + '</span>' : '') + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div></div>';
     }).join('') + '</div>';
@@ -1037,17 +1044,94 @@
         } catch (err) { toast(err.message); }
       };
     });
-    document.querySelectorAll('[data-setcover]').forEach((b) => {
-      b.onclick = async () => {
-        const fid = Number(b.getAttribute('data-setcover'));
-        const isCover = b.textContent.includes('إزالة الغلاف');
-        try {
-          await api('/api/galleries/' + g.id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_file_id: isCover ? null : fid }) });
-          toast(isCover ? 'تم إزالة الغلاف — هيرجع لأول صورة' : 'تم تعيين الصورة كغلاف للمعرض');
-          renderGalleryDetail(g.id);
-        } catch (err) { toast(err.message); }
-      };
+  }
+
+  // Cover-photo section (gallery settings): current cover thumbnail
+  // (or a placeholder when none is set) + upload + remove. The cover
+  // is uploaded as a normal gallery photo and then set as the cover —
+  // there is no more set-as-cover button on the photo cards.
+  function coverSectionHtml(g) {
+    const cover = g.files.find((f) => f.id === Number(g.cover_file_id));
+    const now = cover
+      ? '<div class="cover-now"><img src="' + esc(ownerFileUrl(g.id, cover.id, true)) + '" alt="' + esc(cover.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, cover.id, false)) + '"><span class="cover-name">الغلاف الحالي: ' + esc(cover.filename) + '</span></div>'
+      : '<p class="hint">لسه مفيش صورة غلاف مخصصة — الغلاف الحالي أول صورة في المعرض.</p>';
+    return now +
+      '<label class="cover-pick">اختار صورة الغلاف<input type="file" id="cover-file" accept="image/*"></label>' +
+      '<div class="cover-actions">' +
+        '<button class="btn accent" id="cover-save" type="button">ارفع صورة غلاف</button>' +
+        (cover ? '<button class="btn ghost" id="cover-remove" type="button">إزالة الغلاف</button>' : '') +
+      '</div>' +
+      '<div class="up-progress" id="cover-progress" hidden><div class="up-progress-bar" id="cover-bar" style="width:0%"></div></div>' +
+      '<p class="hint" id="cover-status"></p><p class="err" id="e-cover"></p>';
+  }
+
+  // Upload ONE photo through the existing direct-upload flow
+  // (upload-urls -> presigned PUT -> upload-confirm) and return the
+  // registered file row. Single-file version of the gallery uploader,
+  // used for the cover-photo upload. Direct PUT first, same-origin
+  // fallback on any failure; the Content-Type is exactly the one the
+  // server returned (R2 signs it).
+  async function uploadOnePhoto(gid, file, onProgress) {
+    const data = await api('/api/galleries/' + gid + '/upload-urls', { method: 'POST', body: JSON.stringify({ files: [{ name: file.name, size: file.size, type: file.type || '' }] }) });
+    const u = data.urls[0];
+    const put = (url) => new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', url);
+      xhr.setRequestHeader('Content-Type', u.contentType);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('HTTP ' + xhr.status));
+      xhr.onerror = () => reject(new Error('network error'));
+      xhr.send(file);
     });
+    let ok = false;
+    try { await put(u.url); ok = true; } catch { /* direct PUT failed — try the same-origin fallback */ }
+    if (!ok && u.fallbackUrl) { try { await put(u.fallbackUrl); ok = true; } catch { /* fallback failed too */ } }
+    if (!ok) throw new Error('تعذّر رفع الصورة');
+    const res = await api('/api/galleries/' + gid + '/upload-confirm', { method: 'POST', body: JSON.stringify({ keys: [u.key] }) });
+    const added = (res.added || [])[0];
+    if (!added) throw new Error('تعذّر تأكيد رفع الصورة');
+    return added;
+  }
+
+  function bindCoverUpload(id) {
+    const input = document.getElementById('cover-file');
+    const saveBtn = document.getElementById('cover-save');
+    const removeBtn = document.getElementById('cover-remove');
+    const errEl = document.getElementById('e-cover');
+    const statusEl = document.getElementById('cover-status');
+    const barWrap = document.getElementById('cover-progress');
+    const bar = document.getElementById('cover-bar');
+    if (saveBtn) saveBtn.onclick = async () => {
+      const file = (input.files || [])[0];
+      if (errEl) errEl.textContent = '';
+      if (!file) { if (errEl) errEl.textContent = 'اختار صورة الأول'; return; }
+      if (!file.type || !file.type.startsWith('image/')) { if (errEl) errEl.textContent = 'اختار صورة (JPG أو PNG أو WebP)'; return; }
+      if (file.size > MAX_COVER_BYTES) { if (errEl) errEl.textContent = 'الصورة أكبر من ٢٥ م.ب'; return; }
+      saveBtn.disabled = true;
+      if (barWrap) barWrap.hidden = false;
+      if (bar) bar.style.width = '0%';
+      if (statusEl) statusEl.textContent = 'جارٍ رفع صورة الغلاف…';
+      try {
+        const added = await uploadOnePhoto(id, file, (p) => {
+          if (bar) bar.style.width = Math.round(p * 100) + '%';
+          if (statusEl) statusEl.textContent = 'جارٍ رفع صورة الغلاف… ' + Math.round(p * 100) + '٪';
+        });
+        await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_file_id: added.id }) });
+        toast('تم تعيين صورة الغلاف');
+        renderGalleryDetail(id);
+      } catch (err) {
+        if (errEl) errEl.textContent = err.message;
+        toast(err.message);
+      } finally { saveBtn.disabled = false; }
+    };
+    if (removeBtn) removeBtn.onclick = async () => {
+      if (!confirm('تشيل صورة الغلاف؟ هيرجع الغلاف لأول صورة في المعرض.')) return;
+      try {
+        await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_file_id: null }) });
+        toast('تم إزالة صورة الغلاف');
+        renderGalleryDetail(id);
+      } catch (err) { toast(err.message); }
+    };
   }
 
   // ---- settings ----
@@ -1283,8 +1367,8 @@
           return '<div class="file"><div class="ph">' +
             '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
             '<div class="ovl">' +
-              '<a class="ovl-btn" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">⬇ تحميل</a>' +
-              '<button class="ovl-btn fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
+              '<a class="ovl-btn icon" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
+              '<button class="ovl-btn icon fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
             '</div></div>' +
             '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div></div>';
         }).join('') + '</div>'
