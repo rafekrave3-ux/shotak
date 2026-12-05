@@ -150,6 +150,34 @@ async function requireAuth(req, res, next) {
   next();
 }
 
+// Same as requireAuth, but a browser <img> cannot send an Authorization
+// header — so for the owner file endpoint ONLY, the session token may
+// ride in ?token= instead (the public gallery already does this with
+// its own gallery token). Never used by any other route.
+async function requireAuthOrQueryToken(req, res, next) {
+  if ((req.get('Authorization') || '').trim()) return requireAuth(req, res, next);
+  const photographerId = verifyToken(String(req.query.token || ''), SECRET);
+  if (!photographerId) return res.status(401).json({ error: 'sign in required' });
+  const photographer = await db.getPhotographerById(photographerId);
+  if (!photographer) return res.status(401).json({ error: 'sign in required' });
+  req.photographer = photographer;
+  next();
+}
+
+// Stream a stored photo straight through the server (no presigned
+// redirect): correct Content-Type, inline display, cacheable for a day.
+// Used when ?direct=1 — the thumbnail path browsers can rely on.
+async function streamStoredFile(req, res, file, disposition) {
+  const head = await storage.headObject(file.r2_key);
+  if (!head.exists) return res.status(404).json({ error: 'photo not found' });
+  const obj = await storage.getObject(file.r2_key);
+  res.setHeader('Content-Type', obj.contentType || mimeFromName(file.filename));
+  res.setHeader('Content-Length', obj.size);
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Content-Disposition', disposition);
+  obj.stream.pipe(res);
+}
+
 // Public gallery lookup: 404 unknown or expired. Never leaks the
 // file list or the password hash. An expired gallery is deleted
 // best-effort in the background (files + rows) so its photos never
@@ -679,23 +707,23 @@ app.delete('/api/galleries/:id/photos/:fileId', requireAuth, ah(async (req, res)
 }));
 
 // Owner preview of one of their own photos (drives the file grid in the
-// gallery detail page). Not a public route: owner auth required.
-app.get('/api/galleries/:id/file/:fileId', requireAuth, ah(async (req, res) => {
+// gallery detail page). Not a public route: owner auth required — via the
+// Authorization header (fetch) or ?token= (browser <img> tags).
+// ?direct=1 skips the presigned redirect and streams the file straight
+// through the server: thumbnails use this (no redirect, no presigned URL
+// in the thumbnail path).
+app.get('/api/galleries/:id/file/:fileId', requireAuthOrQueryToken, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
   const file = await db.getGalleryFile(req.params.fileId);
   if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
     return res.status(404).json({ error: 'photo not found' });
   }
+  const inline = `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+  if (req.query.direct === '1') return streamStoredFile(req, res, file, inline);
   const url = await storage.presignedUrl(file.r2_key, 900).catch(() => null);
   if (url) return res.redirect(url);
-  const head = await storage.headObject(file.r2_key);
-  if (!head.exists) return res.status(404).json({ error: 'photo not found' });
-  const obj = await storage.getObject(file.r2_key);
-  res.setHeader('Content-Type', obj.contentType || mimeFromName(file.filename));
-  res.setHeader('Content-Length', obj.size);
-  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
-  obj.stream.pipe(res);
+  return streamStoredFile(req, res, file, inline);
 }));
 
 // ---- public client flow ----
@@ -747,17 +775,16 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
     return res.status(404).json({ error: 'photo not found' });
   }
-  fireEvent(gallery.id, 'download', file.id, null);
   const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+  // ?direct=1 is the thumbnail/preview path: stream inline through the
+  // server (no redirect, no download event — a preview is not a download).
+  if (req.query.direct === '1') {
+    return streamStoredFile(req, res, file, `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
+  }
+  fireEvent(gallery.id, 'download', file.id, null);
   const url = await storage.presignedUrl(file.r2_key, 900, { ResponseContentDisposition: disposition }).catch(() => null);
   if (url) return res.redirect(url);
-  const head = await storage.headObject(file.r2_key);
-  if (!head.exists) return res.status(404).json({ error: 'photo not found' });
-  const obj = await storage.getObject(file.r2_key);
-  res.setHeader('Content-Type', obj.contentType || mimeFromName(file.filename));
-  res.setHeader('Content-Length', obj.size);
-  res.setHeader('Content-Disposition', disposition);
-  obj.stream.pipe(res);
+  return streamStoredFile(req, res, file, disposition);
 }));
 
 // Download all as ONE zip. Before streaming, every file is checked; if

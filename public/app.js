@@ -6,6 +6,7 @@
 
   const view = document.getElementById('view');
   const nav = document.getElementById('topnav');
+  const navToggle = document.getElementById('nav-toggle');
   const toastEl = document.getElementById('toast');
   const TOKEN_KEY = 'shotak_token';
   const LANG_KEY = 'shotak_lang';
@@ -20,7 +21,7 @@
 
   // Real session photos for the examples + join banner (Unsplash, direct
   // images.unsplash.com URLs — all verified to return 200). Every <img>
-  // is lazy-loaded and removes itself on error, revealing the gold
+  // is lazy-loaded and removes itself on error, revealing the bronze
   // gradient tile behind it, so a dead link never shows a broken image.
   const UNSPLASH_IDS = [
     'photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc',
@@ -63,6 +64,28 @@
   function isLatinTitle(s) { return /^[\x00-\x7F\s&'’.,-]+$/.test(String(s || '')); }
 
   let me = null; // {id, name, email, logo_url, social_links}
+
+  // Image fallback (global because inline onerror handlers cannot see
+  // the IIFE scope): on error, retry once with a cache-buster; on a
+  // second error, swap to the alternate URL form in data-alt-src
+  // (presigned redirect <-> direct server stream).
+  window.__shotakImgErr = function (img) {
+    const stage = Number(img.getAttribute('data-err') || '0');
+    if (stage === 0) {
+      img.setAttribute('data-err', '1');
+      const base = img.src.split('&cb=')[0].split('?cb=')[0];
+      img.src = base + (base.includes('?') ? '&' : '?') + 'cb=' + Date.now();
+    } else if (stage === 1 && img.getAttribute('data-alt-src')) {
+      img.setAttribute('data-err', '2');
+      img.src = img.getAttribute('data-alt-src');
+    }
+  };
+  // Owner photo URL for <img> tags: browsers cannot send an Authorization
+  // header, so the session token rides in ?token= (accepted by the owner
+  // file endpoint only). direct=1 streams straight through the server.
+  function ownerFileUrl(gid, fid, direct) {
+    return '/api/galleries/' + gid + '/file/' + fid + '?direct=' + (direct ? '1' : '0') + '&token=' + encodeURIComponent(getToken() || '');
+  }
 
   // ---- bilingual UI (landing + public gallery page) ----
   // Small dictionary for the UI strings on those two pages. User content
@@ -285,7 +308,33 @@
     if (b) b.onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
   }
 
+  // ---- mobile hamburger menu (below 720px) ----
+  // The nav links collapse behind a ☰ button; the dropdown panel closes
+  // when a link is tapped, when tapping outside the header, on Escape,
+  // or on any route change. Works in RTL and LTR (the panel spans the
+  // full header width, so direction does not matter).
+  function closeNav() {
+    nav.classList.remove('open');
+    if (navToggle) navToggle.setAttribute('aria-expanded', 'false');
+  }
+  function bindNavToggle() {
+    if (!navToggle || navToggle._bound) return;
+    navToggle._bound = true;
+    navToggle.onclick = (e) => {
+      e.stopPropagation();
+      const open = nav.classList.toggle('open');
+      navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    nav.addEventListener('click', (e) => { if (e.target.closest('a, button')) closeNav(); });
+    document.addEventListener('click', (e) => {
+      if (nav.classList.contains('open') && !e.target.closest('.topbar')) closeNav();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNav(); });
+    window.addEventListener('hashchange', closeNav);
+  }
+
   function renderNav() {
+    closeNav();
     if (me) {
       nav.innerHTML =
         '<a href="#/dashboard">' + esc(t('nav_galleries')) + '</a>' +
@@ -348,11 +397,11 @@
       '<section class="hero">' +
         '<h1>' + t('hero_title') + '</h1>' +
         '<p>' + esc(t('hero_sub')) + '</p>' +
-        '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#f5d67b"/></svg></div>' +
+        '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#c9a86f"/></svg></div>' +
         '<div class="hero-cards">' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2413"/><stop offset="1" stop-color="#9a7b1e"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#f5d67b"/><polygon points="0,120 45,55 90,120" fill="#0b0b0d"/><polygon points="60,120 105,70 150,120" fill="#1d1d22"/></svg><span>' + esc(t('ex_wedding')) + '</span></div>' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1d22"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#f5d67b"/><polygon points="0,120 45,55 90,120" fill="#0b0b0d"/><polygon points="60,120 105,70 150,120" fill="#1d1d22"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141417"/><stop offset="1" stop-color="#f5d67b"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#f5d67b"/><polygon points="0,120 45,55 90,120" fill="#0b0b0d"/><polygon points="60,120 105,70 150,120" fill="#1d1d22"/></svg><span>' + esc(t('ex_event')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2418"/><stop offset="1" stop-color="#8a6a3e"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_wedding')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2823"/><stop offset="1" stop-color="#b08d57"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262019"/><stop offset="1" stop-color="#c9a86f"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_event')) + '</span></div>' +
         '</div>' +
         '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">' + esc(t('hero_cta')) + '</button>' +
       '</section>' +
@@ -863,8 +912,8 @@
   }
 
   // Story card → 1080×1920 PNG, drawn on a plain canvas (no deps):
-  // black background + thin double gold frame, photographer logo + name
-  // in gold serif, gold stars, the client's words big in gold serif,
+  // brown background + thin double bronze frame, photographer logo + name
+  // in bronze serif, bronze stars, the client's words big in bronze serif,
   // and a "شوتك" footer.
   function loadImageAnon(src) {
     return new Promise((resolve, reject) => {
@@ -892,21 +941,21 @@
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
-    // Black background + thin double gold frame.
-    ctx.fillStyle = '#0b0b0d'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 6;
+    // Brown background + thin double bronze frame.
+    ctx.fillStyle = '#171310'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#b08d57'; ctx.lineWidth = 6;
     ctx.strokeRect(28, 28, W - 56, H - 56);
-    ctx.strokeStyle = 'rgba(212,175,55,0.55)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(176,141,87,0.55)'; ctx.lineWidth = 2;
     ctx.strokeRect(52, 52, W - 104, H - 104);
-    // Soft gold glow corners.
-    ctx.fillStyle = 'rgba(212,175,55,0.08)';
+    // Soft bronze glow corners.
+    ctx.fillStyle = 'rgba(176,141,87,0.08)';
     ctx.beginPath(); ctx.arc(920, 280, 240, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(140, 1680, 280, 0, Math.PI * 2); ctx.fill();
-    const goldGrad = ctx.createLinearGradient(0, 0, W, 0);
-    goldGrad.addColorStop(0, '#9a7b1e'); goldGrad.addColorStop(0.45, '#d4af37'); goldGrad.addColorStop(0.55, '#f5d67b'); goldGrad.addColorStop(1, '#9a7b1e');
+    const bronzeGrad = ctx.createLinearGradient(0, 0, W, 0);
+    bronzeGrad.addColorStop(0, '#8a6a3e'); bronzeGrad.addColorStop(0.45, '#b08d57'); bronzeGrad.addColorStop(0.55, '#c9a86f'); bronzeGrad.addColorStop(1, '#8a6a3e');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Photographer logo in a dark circle with a gold ring — skipped if it
+    // Photographer logo in a dark circle with a bronze ring — skipped if it
     // cannot load cross-origin, because a tainted canvas cannot be downloaded.
     let nameY = 300;
     if (me?.logo_url) {
@@ -914,20 +963,20 @@
         const img = await loadImageAnon(me.logo_url);
         ctx.save();
         ctx.beginPath(); ctx.arc(W / 2, 260, 110, 0, Math.PI * 2); ctx.clip();
-        ctx.fillStyle = '#141417'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
+        ctx.fillStyle = '#262019'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
         const s = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, W / 2 - 110, 150, 220, 220);
         ctx.restore();
-        ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 4;
+        ctx.strokeStyle = '#b08d57'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(W / 2, 260, 110, 0, Math.PI * 2); ctx.stroke();
         nameY = 430;
       } catch { nameY = 300; }
     }
-    ctx.fillStyle = goldGrad;
+    ctx.fillStyle = bronzeGrad;
     ctx.font = '900 54px "Playfair Display", "Amiri", serif';
     ctx.fillText(me?.name || 'شوتك', W / 2, nameY);
     if (t.rating) {
-      ctx.fillStyle = '#f5d67b';
+      ctx.fillStyle = '#c9a86f';
       ctx.font = '64px Cairo, "Segoe UI", sans-serif';
       ctx.fillText('★'.repeat(t.rating) + '☆'.repeat(5 - t.rating), W / 2, nameY + 100);
     }
@@ -940,15 +989,15 @@
       if (lines.length * fontSize * 1.5 <= 780) break;
       fontSize -= 6;
     }
-    ctx.fillStyle = '#f5d67b';
+    ctx.fillStyle = '#c9a86f';
     const lineH = fontSize * 1.5;
     let y = 1080 - ((lines.length - 1) * lineH) / 2;
     for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lineH; }
     ctx.font = '700 48px "Playfair Display", "Amiri", serif';
-    ctx.fillStyle = 'rgba(245,241,230,0.9)';
+    ctx.fillStyle = 'rgba(232,226,216,0.9)';
     ctx.fillText('— ' + (t.client_name || 'عميل'), W / 2, H - 300);
     ctx.font = '900 60px "Playfair Display", "Amiri", serif';
-    ctx.fillStyle = goldGrad;
+    ctx.fillStyle = bronzeGrad;
     ctx.fillText('شوتك ✈', W / 2, H - 160);
     cv.toBlob((blob) => {
       if (!blob) { toast('تعذر إنشاء الصورة'); return; }
@@ -966,11 +1015,14 @@
     return '<div class="files">' + g.files.map((f) => {
       const count = (favCounts || {})[f.id] || 0;
       const isCover = Number(coverFileId) === Number(f.id);
-      return '<div class="file"><img loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '">' +
-      '<div class="fname"><span class="n">' + esc(f.filename) + (count ? ' <span class="fav-count-badge">❤ ' + count + '</span>' : '') + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
-      '<div class="fbtns"><a class="btn ghost sm" href="/api/galleries/' + g.id + '/file/' + f.id + '" download="' + esc(f.filename) + '">تحميل</a>' +
-      '<button class="btn ghost sm" data-setcover="' + f.id + '" type="button">' + (isCover ? 'إزالة الغلاف ✓' : 'تعيين كغلاف') + '</button>' +
-      '<button class="btn danger sm" data-delfile="' + f.id + '" type="button">حذف</button></div></div>';
+      return '<div class="file"><div class="ph">' +
+      '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
+      '<div class="ovl">' +
+        '<a class="ovl-btn" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '">⬇ تحميل</a>' +
+        '<button class="ovl-btn" data-setcover="' + f.id + '" type="button">' + (isCover ? 'إزالة الغلاف ✓' : 'تعيين كغلاف') + '</button>' +
+        '<button class="ovl-btn danger" data-delfile="' + f.id + '" type="button">حذف</button>' +
+      '</div></div>' +
+      '<div class="fname"><span class="n">' + esc(f.filename) + (count ? ' <span class="fav-count-badge">❤ ' + count + '</span>' : '') + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div></div>';
     }).join('') + '</div>';
   }
 
@@ -1215,7 +1267,7 @@
     const hero = document.getElementById('pub-hero-photo');
     if (hero) {
       const cover = pub.files.find((f) => f.id === Number(pub.coverId)) || pub.files[0];
-      if (cover) hero.innerHTML = '<img src="' + esc(cover.url) + '" alt="' + esc(cover.filename) + '">';
+      if (cover) hero.innerHTML = '<img src="' + esc(cover.url) + '" alt="' + esc(cover.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(cover.url + '&direct=1') + '">';
     }
     renderPubFiles();
     loadTestimonialBox();
@@ -1227,10 +1279,14 @@
     const grid = shown.length
       ? '<div class="pubgrid">' + shown.map((f) => {
           const on = pub.favs.has(f.id);
-          return '<div class="file"><button class="fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
-            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '">' +
-            '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div>' +
-            '<div class="fbtns"><a class="btn ghost sm" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">تحميل</a></div></div>';
+          const directUrl = f.url + '&direct=1';
+          return '<div class="file"><div class="ph">' +
+            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
+            '<div class="ovl">' +
+              '<a class="ovl-btn" href="' + esc(f.url) + '" download="' + esc(f.filename) + '">⬇ تحميل</a>' +
+              '<button class="ovl-btn fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
+            '</div></div>' +
+            '<div class="fname"><span class="n">' + esc(f.filename) + '</span><span class="s">' + fmtSize(f.size_bytes) + '</span></div></div>';
         }).join('') + '</div>'
       : '<div class="empty">' + esc(t('pub_no_favs')) + '</div>';
     return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a></div>' +
@@ -1413,5 +1469,6 @@
   })();
 
   window.addEventListener('hashchange', route);
+  bindNavToggle();
   loadMe().then(route);
 })();

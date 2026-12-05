@@ -299,6 +299,24 @@ try {
   r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?token=${encodeURIComponent('bad.token.here')}`);
   check('file with bad token rejected (401)', r.status === 401);
 
+  // --- direct=1 thumbnails (stream through the server, no redirect) ---
+  // A browser <img> cannot send an Authorization header, so the owner
+  // endpoint also accepts the session token in ?token= (file endpoints
+  // only). This is the path dashboard thumbnails actually use.
+  r = await fetch(`${BASE}/api/galleries/${gid}/file/${fileIds[0]}?direct=1&token=${encodeURIComponent(token1)}`);
+  const directBuf = Buffer.from(await r.arrayBuffer());
+  check('owner file direct=1 with ?token= streams (200, image/jpeg, inline, cached, exact bytes)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && (r.headers.get('content-disposition') || '').startsWith('inline') && (r.headers.get('cache-control') || '').includes('max-age=86400') && directBuf.length === jpeg(3).length, `status=${r.status} bytes=${directBuf.length}`);
+  r = await fetch(`${BASE}/api/galleries/${gid}/file/${fileIds[0]}?direct=1`);
+  check('owner file direct=1 without any auth rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/galleries/${gid}/file/${fileIds[0]}?token=${encodeURIComponent(token1)}`, { redirect: 'manual' });
+  const redirLoc = r.headers.get('location') || '';
+  check('owner file without direct=1 redirects to a well-formed R2 URL (or streams locally)', r.status === 302 ? /^https:\/\/[A-Za-z0-9-]+\.r2\.cloudflarestorage\.com\//.test(redirLoc) : r.status === 200, `status=${r.status} loc=${redirLoc}`);
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?token=${encodeURIComponent(gToken)}&direct=1`);
+  const pubDirectBuf = Buffer.from(await r.arrayBuffer());
+  check('public file direct=1 streams inline + cached (200, image/jpeg)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && (r.headers.get('content-disposition') || '').startsWith('inline') && (r.headers.get('cache-control') || '').includes('max-age=86400') && pubDirectBuf.length === jpeg(3).length, `status=${r.status} bytes=${pubDirectBuf.length}`);
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?direct=1`);
+  check('public file direct=1 without gallery token rejected (401)', r.status === 401, `got ${r.status}`);
+
   // --- ZIP ---
   r = await fetch(`${BASE}/api/g/${code}/zip?token=${encodeURIComponent(gToken)}`);
   const zipBuf = Buffer.from(await r.arrayBuffer());
@@ -803,12 +821,18 @@ try {
   const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   check('index.html has footer ids for i18n + sticky topbar', indexHtml.includes('id="ft-tag"') && indexHtml.includes('id="ft-about"') && indexHtml.includes('class="topbar"'));
 
-  // --- black + shiny gold theme + Pixells-exact cover hero ---
-  check('css uses black + gold theme variables', clientCss.includes('--bg: #0b0b0d') && clientCss.includes('--surface: #141417') && clientCss.includes('#d4af37') && clientCss.includes('#f5d67b') && clientCss.includes('#9a7b1e'));
-  check('no violet/pink left in css or client js', !clientCss.includes('#7c3aed') && !clientCss.includes('#a855f7') && !clientCss.includes('#ec4899') && !clientJs.includes('#7c3aed') && !clientJs.includes('#a855f7') && !clientJs.includes('#ec4899') && !/violet|pink/i.test(clientCss) && !/violet|pink/i.test(clientJs));
-  check('gold gradient text utility exists', clientCss.includes('gold-text') && clientCss.includes('background-clip: text'));
-  check('cover hero matches the Pixells screenshot (single thin gold frame + eyebrow + latin spacing + full height)', clientCss.includes('.pub-hero-frame') && clientCss.includes('.pub-hero-eyebrow') && clientCss.includes('.pub-hero-title-latin') && clientCss.includes('calc(100vh - 60px)') && clientJs.includes('pub-hero-eyebrow') && clientJs.includes('pub-hero-title-latin') && clientJs.includes('coupleNames'));
-  check('story cards are black + gold (css + canvas)', clientCss.includes('.story-card') && clientJs.includes('#0b0b0d') && clientJs.includes('goldGrad') && clientJs.includes('#f5d67b'));
+  // --- brown + grey theme (bronze accent) + Pixells-exact cover hero ---
+  check('css uses brown + grey theme variables', clientCss.includes('--bg: #171310') && clientCss.includes('--surface: #262019') && clientCss.includes('--surface-warm: #2e2823') && clientCss.includes('--bronze: #b08d57') && clientCss.includes('--bronze-bright: #c9a86f') && clientCss.includes('--bronze-deep: #8a6a3e') && clientCss.includes('--ink: #e8e2d8') && clientCss.includes('--muted: #a89f94'));
+  check('no gold/violet/pink left in css, client js or index', !/#d4af37|#f5d67b|#9a7b1e|#6b5712|#2b2413/i.test(clientCss) && !/#d4af37|#f5d67b|#9a7b1e|#6b5712|#2b2413/i.test(clientJs) && !/#d4af37|#f5d67b|#9a7b1e/i.test(indexHtml) && !/gold/i.test(clientCss) && !/gold/i.test(clientJs) && !/violet|pink/i.test(clientCss) && !/violet|pink/i.test(clientJs));
+  check('bronze gradient text utility exists', clientCss.includes('bronze-text') && clientCss.includes('background-clip: text'));
+  check('cover hero matches the Pixells screenshot (single thin bronze frame + eyebrow + latin spacing + full height)', clientCss.includes('.pub-hero-frame') && clientCss.includes('.pub-hero-eyebrow') && clientCss.includes('.pub-hero-title-latin') && clientCss.includes('calc(100vh - 60px)') && clientJs.includes('pub-hero-eyebrow') && clientJs.includes('pub-hero-title-latin') && clientJs.includes('coupleNames'));
+  check('story cards are brown + bronze (css + canvas)', clientCss.includes('.story-card') && clientJs.includes('#171310') && clientJs.includes('bronzeGrad') && clientJs.includes('#c9a86f') && clientJs.includes('#b08d57'));
+
+  // --- mobile hamburger menu (top nav collapses below 720px) ---
+  check('header has a hamburger toggle (index.html)', indexHtml.includes('id="nav-toggle"') && indexHtml.includes('nav-toggle') && indexHtml.includes('☰') && indexHtml.includes('aria-expanded') && indexHtml.includes('aria-controls="topnav"'));
+  check('css collapses the nav into a hamburger menu below 720px', clientCss.includes('.nav-toggle') && clientCss.includes('@media (max-width: 720px)') && clientCss.includes('.topnav.open') && clientCss.includes('flex-direction: column') && clientCss.includes('top: 100%'));
+  check('client wires the hamburger (toggle + close on link / outside / Escape / route)', clientJs.includes('bindNavToggle') && clientJs.includes("nav.classList.toggle('open')") && clientJs.includes("e.target.closest('.topbar')") && clientJs.includes("e.target.closest('a, button')") && clientJs.includes("'Escape'") && clientJs.includes('closeNav'));
+  check('desktop keeps the full horizontal nav (toggle hidden by default)', clientCss.includes('.nav-toggle {\n  display: none;') && clientCss.includes('.topnav { display: flex;'));
   check('index.html loads Playfair Display + Amiri + cover fonts', indexHtml.includes('Playfair+Display') && indexHtml.includes('Amiri') && indexHtml.includes('Cormorant+Garamond') && indexHtml.includes('Great+Vibes') && indexHtml.includes('Marcellus') && indexHtml.includes('Cinzel') && indexHtml.includes('EB+Garamond') && indexHtml.includes('Libre+Baskerville') && indexHtml.includes('Montserrat'));
   check('join banner is a mosaic with a centered card', clientJs.includes('join-mosaic') && clientJs.includes('join-card') && clientJs.includes('join-float-icon') && clientCss.includes('.join-mosaic') && clientCss.includes('.join-card') && clientCss.includes('.join-mosaic-veil'));
   check('client has font picker (allowlist + preview buttons)', clientJs.includes('COVER_FONTS') && clientJs.includes('data-font') && clientJs.includes('font-opt') && clientJs.includes('Great Vibes') && clientJs.includes('cover_font'));
@@ -820,12 +844,20 @@ try {
   check('css gives session photos proper cover sizing in tiles/mosaic', clientCss.includes('.join-tile img') && clientCss.includes('.ex-strip-tile img') && clientCss.includes('.ex-tile img') && clientCss.includes('.ex-cover-ph img') && clientCss.includes('object-fit: cover'));
   check('css has per-file live upload progress rows', clientCss.includes('.up-active') && clientCss.includes('.up-file') && clientCss.includes('.up-file-pct') && clientJs.includes('up-active') && clientJs.includes('up-file-pct'));
 
+  // --- direct thumbnails + onerror fallback + overlay toolbar + masonry ---
+  check('client uses direct thumbnails + onerror fallback (__shotakImgErr + data-alt-src)', clientJs.includes('__shotakImgErr') && clientJs.includes('data-alt-src') && clientJs.includes('direct=1') && clientJs.includes('onerror="__shotakImgErr(this)"') && clientJs.includes('ownerFileUrl') && clientJs.includes('cb='));
+  check('client has overlay toolbar on photos (ovl pill) + no buttons below photos', clientJs.includes('class="ovl"') && clientJs.includes('ovl-btn') && clientJs.includes('data-setcover') && clientJs.includes('data-delfile') && !clientJs.includes('fbtns') && clientCss.includes('.ovl') && clientCss.includes('.ovl-btn') && clientCss.includes('.ph {') && clientCss.includes('.file:hover .ovl'));
+  check('dashboard grid is masonry (columns, 2 mobile / 3 tablet / 4 desktop)', clientCss.includes('.files { columns: 2;') && clientCss.includes('@media (min-width: 640px) { .files { columns: 3; } }') && clientCss.includes('@media (min-width: 960px) { .files { columns: 4; } }') && clientCss.includes('.files .file') && clientCss.includes('break-inside: avoid'));
+  check('public grid stays masonry with 2-4 columns (no 5-col stretch)', clientCss.includes('.pubgrid { columns: 2;') && clientCss.includes('@media (min-width: 1280px) { .pubgrid { columns: 4; } }') && !clientCss.includes('columns: 5'));
+  check('hero stacks at the 720px mobile breakpoint (same as the hamburger)', clientCss.includes('@media (max-width: 720px)') && clientCss.includes('.pub-hero { grid-template-columns: 1fr;'));
+
   // --- upload fallback (R2 without CORS) + Content-Type hardening ---
   check('client tries direct PUT then same-origin fallback (fallbackUrl)', clientJs.includes('fallbackUrl: urls[i].fallbackUrl') && clientJs.includes('putFile(job, job.url)') && clientJs.includes('putFile(job, job.fallbackUrl)') && clientJs.includes('same-origin fallback'));
   check('client sends exactly the server-returned Content-Type', clientJs.includes('contentType: urls[i].contentType') && clientJs.includes('signed with it'));
   const serverJs = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const storageJs = fs.readFileSync(new URL('../lib/storage.js', import.meta.url), 'utf8');
-  check('server issues fallbackUrl per file + fix-r2-cors endpoint fully removed', serverJs.includes('fallbackUrl') && !serverJs.includes('/api/admin/fix-r2-cors') && !serverJs.includes('ADMIN_SETUP_KEY') && !serverJs.includes('R2_CORS_RULES') && !storageJs.includes('PutBucketCorsCommand') && !storageJs.includes('setBucketCors'));
+  check('server issues fallbackUrl per file + fix-r2-cors endpoint fully removed + no gold on the server', serverJs.includes('fallbackUrl') && !serverJs.includes('/api/admin/fix-r2-cors') && !serverJs.includes('ADMIN_SETUP_KEY') && !serverJs.includes('R2_CORS_RULES') && !storageJs.includes('PutBucketCorsCommand') && !storageJs.includes('setBucketCors') && !/#d4af37|#f5d67b|#9a7b1e/i.test(serverJs) && !/#d4af37|#f5d67b|#9a7b1e/i.test(storageJs) && !/gold/i.test(serverJs) && !/gold/i.test(storageJs));
+  check('server supports ?direct=1 streaming (helper + query-token auth for file endpoints)', serverJs.includes("req.query.direct === '1'") && serverJs.includes('streamStoredFile') && serverJs.includes('requireAuthOrQueryToken') && serverJs.includes('Cache-Control') && serverJs.includes('max-age=86400') && serverJs.includes('Content-Disposition'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;
