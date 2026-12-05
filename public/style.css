@@ -1,25 +1,27 @@
-/* Shotak — elegant light Shotak design: white, warm neutrals, refined type.
+/* Shotak — teal "fresh mint" theme (chosen by Rafiq 2026-12-05):
+   deep teal ink, mint background, teal accent.
    NOT Coders' X-style, NOT Mirsal's blue. Arabic RTL, v1 Arabic only. */
 :root {
-  --bg: #faf9f6;
+  --bg: #ecfdf5;
   --surface: #ffffff;
-  --surface-warm: #f5f3ef;
-  --ink: #1c1917;
-  --ink-soft: #44403c;
-  --muted: #78716c;
-  --line: #e7e5e4;
-  --accent: #b45309;
-  --accent-soft: #fdf3e3;
+  --surface-warm: #f0fdfa;
+  --ink: #134e4a;
+  --ink-soft: #115e59;
+  --muted: #5f7a75;
+  --line: #c9e8e0;
+  --accent: #0d9488;
+  --accent-soft: #ccfbf1;
   --danger: #b91c1c;
   --ok: #15803d;
   --radius: 14px;
-  --shadow: 0 1px 2px rgba(28, 25, 23, .05), 0 8px 24px rgba(28, 25, 23, .06);
+  --shadow: 0 1px 2px rgba(19, 78, 74, .05), 0 8px 24px rgba(19, 78, 74, .06);
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  background: var(--bg);
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 55%, #ccfbf1 100%);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
   line-height: 1.7;
@@ -55,7 +57,7 @@ img { max-width: 100%; }
 }
 .topnav a:hover, .topnav button:hover { background: var(--surface-warm); text-decoration: none; }
 .topnav .nav-cta { background: var(--ink); color: #fff; font-weight: 700; }
-.topnav .nav-cta:hover { background: #000; }
+.topnav .nav-cta:hover { background: #0a2e2a; }
 
 /* layout */
 #view { padding: 36px 20px 64px; min-height: 60vh; }
@@ -90,12 +92,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   display: inline-block; border: 0; cursor: pointer; font: inherit; font-weight: 700;
   background: var(--ink); color: #fff; border-radius: 999px; padding: 11px 22px; font-size: 15px;
 }
-.btn:hover { background: #000; }
+.btn:hover { background: #0a2e2a; }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .btn.ghost:hover { background: var(--surface-warm); }
 .btn.accent { background: var(--accent); }
-.btn.accent:hover { background: #92400e; }
+.btn.accent:hover { background: #0f766e; }
 .btn.danger { background: #fff; color: var(--danger); border: 1px solid #fecaca; }
 .btn.danger:hover { background: #fef2f2; }
 .btn.sm { padding: 7px 14px; font-size: 14px; }
