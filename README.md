@@ -88,3 +88,5 @@ Rate limit: ٢٠٠ طلب/دقيقة/IP على `/api` (زي مرسال).
   ستايل كودرز وعن أزرق مرسال.
 - R2 keys: `shotak/logos/<photographerId>-<rand>.<ext>`،
   `shotak/galleries/<galleryId>/<uuid>-<filename>`.
+
+<!-- deploy trigger: first production deploy 2026-12-05 -->
