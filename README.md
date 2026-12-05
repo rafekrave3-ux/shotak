@@ -65,7 +65,6 @@ npm start       # http://127.0.0.1:3000
 | `R2_BUCKET` | `mirsal` (نفس الباكت — مفاتيح شوتك تحت prefix `shotak/`) |
 | `SITE_URL` | `https://shotak.codersapp.site` (اختياري — دي القيمة الافتراضية) |
 | `CRON_SECRET` | سر عشوائي طويل لحماية endpoint التنظيف اليومي (`GET /api/cron/cleanup`) — لازم يتظبط في Production عشان الكرون يشتغل |
-| `ADMIN_SETUP_KEY` | سر مؤقت لمرة واحدة لـ `POST /api/admin/fix-r2-cors` (إصلاح CORS بتاع R2) — امسحه هو والـ endpoint بعد الاستخدام |
 
 مفيش أي قيمة سرية مكتوبة في الملفات — كل الأسرار في env vars بس.
 
@@ -330,18 +329,17 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
   أصلاً)، فالرفع مبيقفش. ده اللي حصل فعلاً في ديسمبر ٢٠٢٦: كل الرفع
   فشل لحد ما اتضاف الـ fallback.
 
-### إصلاح CORS بتاع R2 (مرة واحدة — مؤقت)
+### إصلاح CORS بتاع R2 (الـ endpoint المؤقت اتشال)
 
-`POST /api/admin/fix-r2-cors` — هيدر `x-admin-key: <ADMIN_SETUP_KEY>`
-(503 لو السر مش متظبط، 401 لو غلط، 501 في وضع التخزين المحلي) →
-`{ok, bucket}`. بيحط على الباكت: Origins
-`https://shotak.codersapp.site`، Methods `PUT, GET, HEAD`، Headers
-`*`، Expose `ETag`، MaxAge 3600 ثانية — وبعدها الرفع المباشر
-بيشتغل والـ fallback بيبقى احتياطي بس. **مؤقت: بعد ما يتنده مرة
-واحدة ويتأكد الرفع المباشر، امسح الـ endpoint ده والـ env var
-`ADMIN_SETUP_KEY` واعمل push تاني.** المفتاح متولّد ومتخزن في
-`~/workspace/shotak-migration-2026-12-05/admin-setup-key.txt`
-(ومش بيتكتب في أي تقرير أو شات).
+كان فيه endpoint مؤقت `POST /api/admin/fix-r2-cors` بيحط CORS على
+الباكت من جوه التطبيق — **اتشال في ديسمبر ٢٠٢٦** لأن لما اتنده live
+رجّع 500 «Access Denied»: توكن الـ R2 بتاع التطبيق معندوش صلاحية
+`PutBucketCors`، فالـ endpoint عمره ما كان هيشتغل. الرفع شغال
+بالـ fallback التلقائي (نفس السيرفر) من غير مشاكل. عشان الرفع
+المباشر يشتغل، لازم قاعدة CORS تتظبط على باكت `mirsal` من
+Cloudflare dashboard (R2 → الباكت → Settings → CORS) أو من الـ API
+بتوكن أدمن: Origins `https://shotak.codersapp.site`، Methods
+`PUT, GET, HEAD`، Headers `*`، Expose `ETag`، MaxAge 3600 ثانية.
 
 ## الـ API
 
@@ -360,7 +358,6 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `GET /api/galleries` · `POST /api/galleries` `{title 1-100, password 4-32, expiresInDays: 7|30|90 (default 30)}`
 - `GET /api/galleries/:id` · `DELETE /api/galleries/:id` (مالك المعرض بس — غيره 403)
 - `POST /api/galleries/:id/upload-urls` `{files: [{name, size, type}]}` (مالك المعرض بس — ١–٢٠٠ ملف، كل ملف ≤25MB وصورة بس؛ 401/403/404/413/415) → `{urls: [{name, key, url, fallbackUrl, contentType, size}]}` — presigned PUT URLs للرفع المباشر + رابط fallback على نفس السيرفر لكل ملف
-- `POST /api/admin/fix-r2-cors` — مؤقت، مرة واحدة (هيدر `x-admin-key: <ADMIN_SETUP_KEY>`؛ 503/401/501) → `{ok, bucket}` — بيحط CORS على باكت R2؛ امسحه بعد الاستخدام
 - `PUT /api/upload-put?key=...&exp=...&sig=...` — مستقبل الرفع المباشر في وضع التخزين المحلي (توكن HMAC، مستثنى من الـ rate limit) — وكمان الـ fallback بتاع الرفع المباشر على R2
 - `POST /api/galleries/:id/upload-confirm` `{keys}` (مالك المعرض بس) → `{added, skipped}` — بيسجّل المفاتيح الموجودة فعلاً في التخزين
 - `DELETE /api/galleries/:id/photos/:fileId`

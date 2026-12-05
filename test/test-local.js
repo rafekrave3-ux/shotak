@@ -44,7 +44,6 @@ const server = spawn('node', ['server.js'], {
   env: {
     ...process.env, PORT: String(PORT), DB_DRIVER: 'local', STORAGE_DRIVER: 'local',
     DATA_DIR: DATA, SESSION_SECRET: 'test-secret', CRON_SECRET: 'test-cron-secret',
-    ADMIN_SETUP_KEY: 'test-admin-setup-key',
     // OAuth stub endpoints (local fake Google / Facebook).
     GOOGLE_CLIENT_ID: 'test-google-client-id',
     GOOGLE_CLIENT_SECRET: 'test-google-secret',
@@ -343,16 +342,11 @@ try {
   check('cleanup without secret rejected (401)', r.status === 401, `got ${r.status}`);
   r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer wrong-secret' } });
   check('cleanup with wrong secret rejected (401)', r.status === 401, `got ${r.status}`);
-  // One-time R2 CORS fix endpoint: no ADMIN_SETUP_KEY on server2 -> 503;
-  // local driver has no bucket CORS -> 501 even with the right key.
-  r = await fetch(`${BASE2}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-  check('fix-r2-cors without ADMIN_SETUP_KEY configured (503)', r.status === 503, `got ${r.status}`);
+  // The one-time R2 CORS fix endpoint was REMOVED (Dec 2026): the
+  // app's R2 token has no PutBucketCors permission, so it could never
+  // succeed live — uploads rely on the same-origin fallback instead.
   r = await fetch(`${BASE}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-  check('fix-r2-cors without key rejected (401)', r.status === 401, `got ${r.status}`);
-  r = await fetch(`${BASE}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': 'wrong-key' }, body: '{}' });
-  check('fix-r2-cors with wrong key rejected (401)', r.status === 401, `got ${r.status}`);
-  r = await fetch(`${BASE}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': 'test-admin-setup-key' }, body: '{}' });
-  check('fix-r2-cors on local driver is not applicable (501)', r.status === 501, `got ${r.status}`);
+  check('fix-r2-cors endpoint is gone (404)', r.status === 404, `got ${r.status}`);
 
   // Expired gallery with files + an open event + a favorite + a testimonial.
   r = await json('POST', '/api/galleries', { title: 'ينتهي ويتمسح', password: 'abcd', expiresInHours: 0.001 }, token1);
@@ -831,7 +825,7 @@ try {
   check('client sends exactly the server-returned Content-Type', clientJs.includes('contentType: urls[i].contentType') && clientJs.includes('signed with it'));
   const serverJs = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const storageJs = fs.readFileSync(new URL('../lib/storage.js', import.meta.url), 'utf8');
-  check('server issues fallbackUrl per file + TEMPORARY fix-r2-cors endpoint (R2 CORS rules)', serverJs.includes('fallbackUrl') && serverJs.includes('/api/admin/fix-r2-cors') && serverJs.includes('ADMIN_SETUP_KEY') && serverJs.includes('TEMPORARY') && serverJs.includes('https://shotak.codersapp.site') && serverJs.includes('MaxAgeSeconds') && storageJs.includes('PutBucketCorsCommand') && storageJs.includes('setBucketCors'));
+  check('server issues fallbackUrl per file + fix-r2-cors endpoint fully removed', serverJs.includes('fallbackUrl') && !serverJs.includes('/api/admin/fix-r2-cors') && !serverJs.includes('ADMIN_SETUP_KEY') && !serverJs.includes('R2_CORS_RULES') && !storageJs.includes('PutBucketCorsCommand') && !storageJs.includes('setBucketCors'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

@@ -232,36 +232,6 @@ app.get('/api/cron/cleanup', ah(async (req, res) => {
   res.json(await deleteExpiredGalleries());
 }));
 
-// TEMPORARY — one-time R2 CORS fix (Dec 2026). REMOVE AFTER USE.
-// The R2 bucket ships with NO CORS configuration, so a browser's
-// preflight OPTIONS to the bucket 403s ("CORS not configured for this
-// bucket") and every direct presigned PUT is blocked — uploads only
-// survive through the same-origin fallback. Call this once with the
-// ADMIN_SETUP_KEY, verify a direct upload works, then delete this
-// endpoint AND the env var. It must not stay live.
-const R2_CORS_RULES = [{
-  AllowedOrigins: ['https://shotak.codersapp.site'],
-  AllowedMethods: ['PUT', 'GET', 'HEAD'],
-  AllowedHeaders: ['*'],
-  ExposeHeaders: ['ETag'],
-  MaxAgeSeconds: 3600,
-}];
-app.post('/api/admin/fix-r2-cors', ah(async (req, res) => {
-  const key = process.env.ADMIN_SETUP_KEY;
-  if (!key) return res.status(503).json({ error: 'admin setup is not configured' });
-  const provided = req.get('x-admin-key') || '';
-  if (!provided || provided !== key) return res.status(401).json({ error: 'invalid admin key' });
-  if (storage.kind !== 'r2') return res.status(501).json({ error: 'not applicable (local storage)' });
-  try {
-    res.json({ ok: true, ...(await storage.setBucketCors(R2_CORS_RULES)) });
-  } catch (e) {
-    // Do not hide the real error — e.g. an R2 token without CORS
-    // permission surfaces here, and the same-origin fallback is what
-    // keeps uploads working until it is fixed.
-    res.status(500).json({ error: e?.message || String(e) });
-  }
-}));
-
 // Site logo + favicon (paper-plane character). Served from base64 text;
 // the ?v= hash changes only when the logo file changes.
 app.get('/api/site-logo.png', (req, res) => {
