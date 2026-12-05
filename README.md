@@ -49,9 +49,46 @@ npm start       # http://127.0.0.1:3000
 السكيمة الكاملة في `supabase/schema.sql`. الـ RLS **مقفول عمداً** زي
 كودرز: الـ API بيفرض المصادقة والقواعد بنفسه بمفتاح anon.
 
+### الدخول بالسوشيال (Google + Facebook)
+
+المصور يقدر يسجّل دخول بجوجل أو فيسبوك من غير كلمة سر — زرارين تحت
+نموذجي التسجيل والدخول في الصفحة الرئيسية. الزرار بيظهر بس لو المزود
+متظبط (env vars موجودة)؛ الـ API بيقول كده في `GET /api/auth/providers`.
+
+التدفق (OAuth 2.0 authorization code، من غير SDK):
+`GET /api/auth/<provider>` → 302 لمزود الخدمة → المزود بيرجع كود لـ
+`GET /api/auth/<provider>/callback` → السيرفر بيبدّل الكود وبيتحقق من
+الهوية → بيلاقي المصور بالإيميل أو بيعمل حساب جديد
+(`password_hash` null و`auth_provider` = google/facebook) → بيرجع
+بتوكن جلسة عادي في `/#/auth=<token>`. الحساب اللي اتعمل بالسوشيال
+ماينفعش يدخل بالإيميل وكلمة السر (401) لأنه مالوش كلمة سر أصلاً؛
+والحساب اللي موجود أصلاً بالإيميل بيدخل زي ما هو من غير ما كلمة
+سره تتغير. الـ state محمي بـ HMAC (`exp.hexSig`، ١٠ دقايق، واسم
+المزود جزء من التوقيع) والـ redirect URI لازم يبقى من الليست
+المسموحة. فيسبوك **لازم** يرجّع إيميل موثّق — الحساب اللي مفيهوش
+إيميل مابيقدرش يسجّل دخول.
+
+| المتغير | المصدر |
+|---|---|
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client ID (Web application) |
+| `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` | Facebook Developers → My Apps → التطبيق → Settings → Basic |
+| `SESSION_SECRET` | نفس سر توكنات الجلسة (مطلوب أصلاً) |
+
+الـ redirect URIs اللي لازم تتسجل عند المزودين (Authorized redirect URIs):
+
+- `https://shotak.codersapp.site/api/auth/google/callback`
+- `https://shotak.codersapp.site/api/auth/facebook/callback`
+
+وعند فيسبوك كمان لازم يتفعل الـ product «Facebook Login» ويتضاف
+الـ permission `email` (الـ scope المطلوب). بعد أي تغيير في الـ env
+vars لازم redeploy — والـ migration اللي بتخلي `password_hash`
+nullable وتضيف `auth_provider` لازم تتنفذ الأول:
+
+- `supabase/migration-2026-12-05-social-login.sql` (idempotent — آمن يتكرر)
+
 ### الجداول
 
-- `photographers` (id, email unique, password_hash scrypt, name, logo_key, created_at)
+- `photographers` (id, email unique, password_hash scrypt (nullable — حسابات السوشيال مالهاش كلمة سر), auth_provider: google/facebook/null, name, logo_key, created_at)
 - `galleries` (id, photographer_id FK CASCADE, code unique ٨ حروف، title، password_hash scrypt، expires_at، created_at)
 - `gallery_files` (id, gallery_id FK CASCADE, r2_key, filename, size_bytes, created_at)
 
@@ -60,6 +97,9 @@ npm start       # http://127.0.0.1:3000
 - `GET /api/health` → `{ok, db, storage}`
 - `POST /api/auth/signup` `{email, password ≥8, name 1-100}` → 409 لو الإيميل متسجل
 - `POST /api/auth/signin` → 401 لو غلط
+- `GET /api/auth/providers` → `{google, facebook}` حسب الـ env vars
+- `GET /api/auth/google` · `GET /api/auth/facebook` → 302 لمزود الخدمة (503 لو مش متظبط)
+- `GET /api/auth/google/callback` · `GET /api/auth/facebook/callback` → بيرجع لـ `/#/auth=<token>` (أو `/#auth-error=<slug>` لو فشل)
 - `GET /api/me` · `PATCH /api/me` `{name}` · `POST /api/me/logo` (multipart صورة ≤2MB)
 - `GET /api/logo/:photographerId` — عام، كاش سنة (الـ `?v=` بيتغير مع كل شعار جديد)
 - `GET /api/galleries` · `POST /api/galleries` `{title 1-100, password 4-32, expiresInDays: 7|30|90 (default 30)}`

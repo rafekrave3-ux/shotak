@@ -164,6 +164,15 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .up-hint { font-size: 14px; color: var(--muted); }
 .up-picked { font-size: 14px; font-weight: 700; color: var(--accent2); min-height: 20px; }
 
+/* social sign-in buttons (landing auth cards) */
+.social-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; margin: 18px 0 12px; }
+.social-divider::before, .social-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.social-btns { display: flex; flex-direction: column; gap: 10px; }
+.btn-social { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 16px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; border: 1px solid transparent; }
+.btn-social:hover { text-decoration: none; filter: brightness(.97); }
+.btn-social.google { background: #fff; color: #1f1f1f; border-color: #dadce0; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.btn-social.facebook { background: #1877f2; color: #fff; }
+
 /* public gallery */
 .pub { text-align: center; max-width: 720px; margin: 0 auto; }
 .pub .logo { max-height: 150px; max-width: 260px; object-fit: contain; margin: 8px auto 4px; display: block; }

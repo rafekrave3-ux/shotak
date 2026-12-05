@@ -94,6 +94,32 @@
     } catch { setToken(''); me = null; }
   }
 
+  // ---- social sign-in buttons (Google / Facebook) ----
+  // Rendered only for providers the server reports as configured
+  // (GET /api/auth/providers). The email forms always work, even if
+  // that fetch fails — the buttons simply stay hidden.
+  const GOOGLE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.2-2.1 3.7-5.1 3.7-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z"/></svg>';
+  const FACEBOOK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#fff" d="M13.5 21v-7h2.4l.4-2.9h-2.8V9.2c0-.8.3-1.4 1.5-1.4h1.4V5.2c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7v2.3H8.3V14h2.4v7h2.8z"/></svg>';
+
+  function socialButtonsHtml(p) {
+    const btns = [];
+    if (p.google) btns.push('<a class="btn-social google" href="/api/auth/google">' + GOOGLE_SVG + '<span>دخول بجوجل</span></a>');
+    if (p.facebook) btns.push('<a class="btn-social facebook" href="/api/auth/facebook">' + FACEBOOK_SVG + '<span>دخول بفيسبوك</span></a>');
+    if (!btns.length) return '';
+    return '<div class="social-divider"><span>أو</span></div><div class="social-btns">' + btns.join('') + '</div>';
+  }
+
+  async function loadSocialButtons() {
+    let providers = null;
+    try { providers = await api('/api/auth/providers'); } catch { return; }
+    const html = socialButtonsHtml(providers || {});
+    if (!html) return;
+    for (const id of ['social-signup', 'social-signin']) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+  }
+
   // ---- landing ----
   function renderLanding() {
     view.innerHTML =
@@ -122,14 +148,14 @@
             '<label>كلمة السر<input type="password" name="password" required minlength="8" placeholder="٨ أحرف على الأقل"></label>' +
             '<p class="err" id="e-signup"></p>' +
             '<button class="btn accent" type="submit">إنشاء الحساب</button>' +
-          '</form></div>' +
+          '</form><div class="social-slot" id="social-signup"></div></div>' +
         '<div class="card"><h2>تسجيل الدخول</h2><p class="sub">عندك حساب؟ ادخل على معارضك.</p>' +
           '<form id="f-signin">' +
             '<label>الإيميل<input type="email" name="email" required placeholder="you@example.com"></label>' +
             '<label>كلمة السر<input type="password" name="password" required placeholder="كلمة السر"></label>' +
             '<p class="err" id="e-signin"></p>' +
             '<button class="btn" type="submit">دخول</button>' +
-          '</form></div>' +
+          '</form><div class="social-slot" id="social-signin"></div></div>' +
       '</section>';
 
     document.getElementById('f-signup').onsubmit = async (e) => {
@@ -154,6 +180,7 @@
         location.hash = '#/dashboard'; route();
       } catch (err) { errEl.textContent = err.message; }
     };
+    loadSocialButtons();
   }
 
   // ---- dashboard ----
@@ -437,6 +464,33 @@
       await renderDashboard();
     }
   }
+
+  // OAuth return: the callback redirects to /#/auth=<token> — the token
+  // rides in the fragment, so it never hits the server or its logs.
+  // Pick it up, store it like a normal sign-in, strip it from the URL,
+  // then continue with the usual /api/me check. Errors come back as
+  // /#auth-error=<slug> — show a friendly message instead.
+  (function handleOAuthReturn() {
+    const h = location.hash || '';
+    const m = h.match(/auth=([^&]+)/);
+    if (m) {
+      try { setToken(decodeURIComponent(m[1])); } catch (e) {}
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    }
+    const em = h.match(/auth-error=([^&]+)/);
+    if (em) {
+      const msgs = {
+        'not-configured': 'الدخول بالسوشيال مش متفعل لسه — استخدم الإيميل وكلمة السر',
+        'no-email': 'حساب فيسبوك ده مفيهوش إيميل — ضيف إيميل لحسابك وحاول تاني',
+        'bad-state': 'انتهت صلاحية محاولة الدخول — حاول تاني',
+        'bad-origin': 'الدخول بالسوشيال مش مسموح من العنوان ده',
+        'failed': 'الدخول بالسوشيال فشل — حاول تاني أو استخدم الإيميل',
+      };
+      const slug = decodeURIComponent(em[1]);
+      setTimeout(() => toast(msgs[slug] || msgs.failed), 0);
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    }
+  })();
 
   window.addEventListener('hashchange', route);
   loadMe().then(route);

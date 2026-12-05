@@ -20,6 +20,15 @@ import {
   hashPassword, checkPassword, issueToken, verifyToken,
   issueGalleryToken, verifyGalleryToken, getSecret,
 } from './lib/auth.js';
+import { createState, verifyState, getRedirectUri } from './lib/oauth.js';
+import {
+  getGoogleConfig, buildAuthUrl as buildGoogleAuthUrl,
+  resolveIdentity as resolveGoogleIdentity,
+} from './lib/google.js';
+import {
+  getFacebookConfig, buildAuthUrl as buildFacebookAuthUrl,
+  resolveIdentity as resolveFacebookIdentity,
+} from './lib/facebook.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -128,6 +137,79 @@ app.post('/api/auth/signin', ah(async (req, res) => {
   }
   res.json({ token: issueToken(photographer.id, SECRET), photographer: publicPhotographer(photographer) });
 }));
+
+// ---- social sign-in (Google + Facebook, OAuth 2.0) ----
+// Which providers are configured (client id + secret in env). The
+// landing page only renders buttons for configured providers.
+const OAUTH = {
+  google: { getConfig: getGoogleConfig, buildAuthUrl: buildGoogleAuthUrl, resolveIdentity: resolveGoogleIdentity },
+  facebook: { getConfig: getFacebookConfig, buildAuthUrl: buildFacebookAuthUrl, resolveIdentity: resolveFacebookIdentity },
+};
+
+app.get('/api/auth/providers', (req, res) => {
+  const out = {};
+  for (const [name, p] of Object.entries(OAUTH)) out[name] = p.getConfig().configured;
+  res.json(out);
+});
+
+// Step 1: redirect to the provider. 503 when that provider is not
+// configured, 404 for an unknown provider name.
+app.get('/api/auth/:provider', ah(async (req, res) => {
+  const p = OAUTH[req.params.provider];
+  if (!p) return res.status(404).json({ error: 'unknown provider' });
+  const cfg = p.getConfig();
+  if (!cfg.configured) return res.status(503).json({ error: 'social sign-in is not configured for ' + req.params.provider });
+  const redirectUri = getRedirectUri(req, req.params.provider);
+  if (!redirectUri) return res.status(400).json({ error: 'this origin is not allowed for social sign-in' });
+  const state = createState(SECRET, req.params.provider);
+  res.redirect(p.buildAuthUrl({ ...cfg, redirectUri, state }));
+}));
+
+// Step 2 (shared by Google + Facebook): verify the state, exchange the
+// code, resolve the identity, then find-or-create the photographer by
+// email. An existing account signs in as-is — its password is never
+// touched. A new account is created with password_hash null and
+// auth_provider set. The session token rides back in the URL fragment
+// (/#auth=<token>) so it never hits the server logs.
+async function handleOAuthCallback(provider, req, res) {
+  const p = OAUTH[provider];
+  const cfg = p.getConfig();
+  if (!cfg.configured) return res.redirect('/#auth-error=not-configured');
+  const { code, state } = req.query || {};
+  if (!code || !verifyState(state, SECRET, provider)) return res.redirect('/#auth-error=bad-state');
+  const redirectUri = getRedirectUri(req, provider);
+  if (!redirectUri) return res.redirect('/#auth-error=bad-origin');
+  let identity;
+  try {
+    identity = await p.resolveIdentity({ code, config: cfg, redirectUri });
+  } catch (e) {
+    console.error('oauth callback', provider, e.message);
+    if (/no email/.test(e.message)) return res.redirect('/#auth-error=no-email');
+    return res.redirect('/#auth-error=failed');
+  }
+  const email = String(identity.email).toLowerCase();
+  let photographer = await db.getPhotographerByEmail(email);
+  if (!photographer) {
+    try {
+      photographer = await db.createPhotographer({
+        email,
+        password_hash: null,
+        auth_provider: provider,
+        name: identity.name || email.split('@')[0],
+      });
+    } catch (e) {
+      // Race with a parallel sign-in for the same email (unique constraint).
+      if (String(e.message).includes('duplicate') || e.code === '23505') {
+        photographer = await db.getPhotographerByEmail(email);
+      } else throw e;
+    }
+  }
+  if (!photographer) return res.redirect('/#auth-error=failed');
+  res.redirect('/#/auth=' + issueToken(photographer.id, SECRET));
+}
+
+app.get('/api/auth/google/callback', ah(async (req, res) => handleOAuthCallback('google', req, res)));
+app.get('/api/auth/facebook/callback', ah(async (req, res) => handleOAuthCallback('facebook', req, res)));
 
 // ---- me / logo ----
 app.get('/api/me', requireAuth, ah(async (req, res) => {
