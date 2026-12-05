@@ -140,6 +140,8 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `galleries` (id, photographer_id FK CASCADE, code unique ٨ حروف، title، password_hash scrypt، expires_at، created_at)
 - `gallery_files` (id, gallery_id FK CASCADE, r2_key, filename, size_bytes, created_at)
 - `gallery_favorites` (id, gallery_id FK CASCADE, file_id FK CASCADE, client_ref, created_at, unique (gallery_id, file_id, client_ref))
+- `gallery_album_picks` (id, gallery_id FK CASCADE, file_id FK CASCADE, client_ref, created_at, unique (gallery_id, file_id, client_ref)) — اختيارات الألبوم (✓)، منفصلة عن المفضلة
+- `galleries.album_pick_limit` — حد صور الألبوم لكل عميل (nullable: فاضي = من غير حد، أو ١–٥٠٠)
 - `gallery_events` (id, gallery_id FK CASCADE, type: open/download/zip, file_id nullable FK CASCADE, client_ref nullable, created_at)
 - `gallery_testimonials` (id, gallery_id FK CASCADE, client_name nullable, rating 1-5 nullable, text 1-500, client_ref, created_at, unique (gallery_id, client_ref))
 - `contact_messages` (id, name, email, message, created_at) — رسائل نموذج «تواصل معانا» من الصفحة الرئيسية (بتتخزن في قاعدة البيانات بس — مفيش واجهة إدمن ليها في الجولة دي)
@@ -262,6 +264,36 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
   + شريحة «المفضلة ❤ (N)» لعرض المفضلة بس؛ وفي صفحة تفاصيل المعرض
   شارة ❤ بعدد الاختيارات على كل صورة + قسم «اختيارات العملاء» بيعرض
   كل عميل مجهول اختار إيه (مصغرات).
+
+### اختيارات الألبوم ✓ (غير المفضلة)
+
+العميل بيعلّم على الصور اللي عايزها في ألبوم الفرح (علامة ✓) — قايمة
+منفصلة تماماً عن المفضلة (القلب): نفس `client_ref` المجهول، لكن جدول
+مستقل `gallery_album_picks` وحد خاص بكل عميل.
+
+- `POST /api/g/:code/album-picks?token=<redacted> `{file_id, client_ref}` — بيبدّل
+  الاختيار (نفس النداء مرتين بيلغيه)؛ بيرجع `{picked, file_id, count, limit}`
+- `GET /api/g/:code/album-picks?token=<redacted>&client_ref=…` — اختيارات العميل
+  نفسه `{picks: [file_ids], count, limit}`
+- `GET /api/galleries/:id/album-picks` — مالك المعرض بس؛ `{limit, byClient: [{client_ref, count, file_ids, created_at}]}`
+- `PATCH /api/galleries/:id` بيقبل `album_pick_limit` — الحد لكل عميل:
+  **null (أو فاضي) = من غير حد، ١–٥٠٠ = الحد**؛ أي قيمة تانية (٠، ٥٠١،
+  كسر، نص) بتترفض 400. تقليل الحد **مبيشيلش** اختيارات موجودة — بيمنع
+  بس اختيارات جديدة فوق الحد. لو العميل وصل للحد وحاول يضيف صورة
+  بيرجع 400 `album limit reached (N photos)`.
+- الواجهة (صفحة العميل): دايرة ✓ صغيرة في **أعلى الشمال** على كل صورة
+  (التحميل أعلى اليمين، القلب أسفل الشمال) — المختارة بتبقى برونزي
+  مملوءة؛ عدّاد حي «صور الألبوم: X / Y» (Y = الحد أو ∞) + شريحة
+  «صور الألبوم ✓ (N)» لعرض المختارة بس (والشريحتين mutually exclusive
+  مع شريحة المفضلة)؛ عند الحد بيظهر توست «وصلت للحد الأقصى (N صورة)».
+- الواجهة (صفحة تفاصيل المعرض): قسم «اختيارات الألبوم ✓» جنب قسم
+  المفضلة — كل عميل مجهول باختياراته (مصغرات) + الحد الحالي؛ وحقل
+  «حد صور الألبوم» في كارت «بيانات المعرض» (فاضي = من غير حد) بيحفظ
+  بالـ PATCH.
+
+نفّذ قبل النشر:
+
+- `supabase/migration-2026-12-06-album-picks.sql` (idempotent — آمن يتكرر)
 
 ### إشعارات النشاط (داخل الموقع بس)
 

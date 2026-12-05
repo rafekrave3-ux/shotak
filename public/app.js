@@ -120,6 +120,18 @@
       pub_unlock_btn: 'فتح الصور', pub_unlock_label: 'الباسوورد',
       pub_zip: 'تحميل الكل ZIP ({n} صورة)',
       pub_favs: 'المفضلة ❤ ({n})', pub_no_favs: 'مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.',
+      pub_album_counter: 'صور الألبوم: {n} / {limit}',
+      pub_album_filter: 'صور الألبوم ✓ ({n})',
+      pub_no_picks: 'مفيش صور مختارة للألبوم لسه — دوس على علامة ✓ على أي صورة عايزها في الألبوم.',
+      pub_album_limit: 'وصلت للحد الأقصى ({n} صورة)',
+      pub_album_limit_bad: 'حد صور الألبوم لازم يكون من ١ لـ ٥٠٠ (أو فاضي من غير حد)',
+      pub_album_title: 'اختيارات الألبوم',
+      pub_album_empty: 'لسه مفيش عميل اختار صور للألبوم — أول ما عميل يعلّم على صورة بعلامة ✓ هتشوفها هنا.',
+      pub_album_client: 'عميل {i} — اختار {n} صورة للألبوم',
+      pub_album_limit_label: 'حد صور الألبوم',
+      pub_album_limit_hint: 'العدد الأقصى من الصور اللي كل عميل يقدر يختارها للألبوم — سيبه فاضي من غير حد. لو قللت الحد بعد ما عملاء اختاروا، اختياراتهم القديمة بتفضل زي ما هي.',
+      pub_album_limit_each: '{n} صورة لكل عميل',
+      pub_album_no_limit: 'من غير حد',
       pub_opinion_title: 'رأيك يهمنا',
       pub_opinion_sub: 'قولنا رأيك في الصور — رأيك هيظهر للكل في صفحة المعرض، وممكن يظهر عند المصور ككارت ستوري.',
       pub_opinion_name: 'اسمك (اختياري)', pub_opinion_text: 'رأيك', pub_opinion_send: 'إرسال رأيي',
@@ -161,6 +173,18 @@
       pub_unlock_btn: 'Open photos', pub_unlock_label: 'Password',
       pub_zip: 'Download all as ZIP ({n} photos)',
       pub_favs: 'Favorites ❤ ({n})', pub_no_favs: 'No favorites yet — tap the 🤍 on any photo you like.',
+      pub_album_counter: 'Album photos: {n} / {limit}',
+      pub_album_filter: 'Album photos ✓ ({n})',
+      pub_no_picks: 'No album photos picked yet — tap the ✓ on any photo you want in the album.',
+      pub_album_limit: 'You reached the album limit ({n} photos)',
+      pub_album_limit_bad: 'Album limit must be 1-500 (or empty for unlimited)',
+      pub_album_title: 'Album picks',
+      pub_album_empty: 'No client has picked album photos yet — when a client marks a photo with ✓ you will see it here.',
+      pub_album_client: 'Client {i} — picked {n} album photos',
+      pub_album_limit_label: 'Album photo limit',
+      pub_album_limit_hint: 'Max photos each client can pick for the album — leave empty for no limit. Lowering the limit never removes existing picks.',
+      pub_album_limit_each: '{n} photos per client',
+      pub_album_no_limit: 'No limit',
       pub_opinion_title: 'Your opinion matters',
       pub_opinion_sub: 'Tell us what you think of the photos — your review will appear publicly on the gallery page, and the photographer may share it as a story card.',
       pub_opinion_name: 'Your name (optional)', pub_opinion_text: 'Your review', pub_opinion_send: 'Send my review',
@@ -670,10 +694,12 @@
       return;
     }
     const expired = Date.now() > new Date(g.expires_at).getTime();
-    // Favorites + testimonials (best-effort — the page works without them).
+    // Favorites + album picks + testimonials (best-effort — the page works without them).
     let favSum = { byFile: [], byClient: [] };
+    let albumSum = { limit: null, byClient: [] };
     let testis = { testimonials: [] };
     try { favSum = await api('/api/galleries/' + id + '/favorites'); } catch {}
+    try { albumSum = await api('/api/galleries/' + id + '/album-picks'); } catch {}
     try { testis = await api('/api/galleries/' + id + '/testimonials'); } catch {}
     const favCounts = {};
     (favSum.byFile || []).forEach((x) => { favCounts[x.file_id] = x.count; });
@@ -695,13 +721,15 @@
           '<div><label>عنوان المعرض<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label></div>' +
           '<div><label>اسم العريس<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="اختياري"></label></div>' +
           '<div><label>اسم العروسة<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="اختياري"></label></div>' +
+          '<div><label>' + esc(t('pub_album_limit_label')) + '<input type="number" name="album_pick_limit" min="1" max="500" value="' + (g.album_pick_limit == null ? '' : esc(g.album_pick_limit)) + '" placeholder="من غير حد"></label></div>' +
           '<div style="flex:0 0 auto"><button class="btn" type="submit">حفظ البيانات</button></div>' +
-        '</div><p class="err" id="e-edit-gallery"></p></form></div>' +
+        '</div><p class="hint">' + esc(t('pub_album_limit_hint')) + '</p><p class="err" id="e-edit-gallery"></p></form></div>' +
       '<div class="card" style="margin-bottom:20px"><h2>صورة الغلاف</h2><p class="sub">ارفع صورة خاصة للغلاف — هتظهر على غلاف المعرض بدل أول صورة في الألبوم. صورة واحدة بس، لحد ٢٥ م.ب.</p>' + coverSectionHtml(g) + '</div>' +
       '<div class="card" style="margin-bottom:20px"><h2>خط اسم العرسان</h2><p class="sub">اختار خط عنوان الغلاف — كل خط معروض باسمه.</p>' +
         '<div class="font-pick">' + COVER_FONTS.map((f) => '<button class="font-opt' + (f === (g.cover_font || DEFAULT_COVER_FONT) ? ' on' : '') + '" data-font="' + esc(f) + '" type="button" style="font-family:\'' + esc(f) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(f) + '</button>').join('') + '</div></div>' +
       '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id) + '</div>' +
       '<div id="fav-section">' + favoritesSectionHtml(favSum, g) + '</div>' +
+      '<div id="album-section">' + albumPicksSectionHtml(albumSum, g) + '</div>' +
       '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>';
 
     document.getElementById('copy-link').onclick = () => copyText(g.link, 'اللينك اتنسخ — ابعته للعميل');
@@ -843,8 +871,15 @@
       const fd = new FormData(e.target);
       const errEl = document.getElementById('e-edit-gallery');
       errEl.textContent = '';
+      // Album limit: empty = unlimited (null); otherwise an integer 1-500.
+      const limitRaw = String(fd.get('album_pick_limit') ?? '').trim();
+      const limitVal = limitRaw === '' ? null : Number(limitRaw);
+      if (limitRaw !== '' && (!Number.isInteger(limitVal) || limitVal < 1 || limitVal > 500)) {
+        errEl.textContent = t('pub_album_limit_bad');
+        return;
+      }
       try {
-        await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name') }) });
+        await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), album_pick_limit: limitVal }) });
         toast('تم حفظ بيانات المعرض');
         renderGalleryDetail(id);
       } catch (err) { errEl.textContent = err.message; }
@@ -872,6 +907,25 @@
       return '<div class="fav-client"><div class="fav-client-name">عميل ' + (i + 1) + ' — اختار ' + c.file_ids.length + ' صورة</div><div class="fav-thumbs">' + thumbs + '</div></div>';
     }).join('');
     return '<div class="card section-card"><h2>اختيارات العملاء ❤</h2><p class="sub">الصور اللي العملاء علّموا عليها كمفضلة في المعرض ده.</p>' + rows + '</div>';
+  }
+
+  // ---- album picks (owner view) ----
+  // Same per-client groups as favorites, but for the album selection
+  // (✓) — the photos each client wants in their wedding album.
+  function albumPicksSectionHtml(albumSum, g) {
+    const byClient = albumSum.byClient || [];
+    const limitText = albumSum.limit == null
+      ? t('pub_album_no_limit')
+      : t('pub_album_limit_each', { n: albumSum.limit });
+    if (!byClient.length) return '<div class="card section-card"><h2>' + esc(t('pub_album_title')) + ' ✓</h2><p class="sub">' + esc(t('pub_album_empty')) + ' (' + esc(t('pub_album_limit_label')) + ': ' + esc(limitText) + ')</p></div>';
+    const rows = byClient.map((c, i) => {
+      const thumbs = c.file_ids.map((fid) => {
+        const f = g.files.find((x) => x.id === fid);
+        return f ? '<img class="fav-thumb" loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
+      }).join('');
+      return '<div class="fav-client"><div class="fav-client-name">' + esc(t('pub_album_client', { i: i + 1, n: c.file_ids.length })) + '</div><div class="fav-thumbs">' + thumbs + '</div></div>';
+    }).join('');
+    return '<div class="card section-card"><h2>' + esc(t('pub_album_title')) + ' ✓</h2><p class="sub">' + esc(t('pub_album_limit_label')) + ': ' + esc(limitText) + '</p>' + rows + '</div>';
   }
 
   function testimonialsSectionHtml(testis) {
@@ -1332,11 +1386,17 @@
         const d = await api('/api/g/' + code + '/unlock', { method: 'POST', body: JSON.stringify({ password: fd.get('password'), client_ref: getClientRef() }) });
         pub = {
           code, token: d.token, files: d.files || [], favs: new Set(), favOnly: false,
+          picks: new Set(), pickOnly: false, albumLimit: d.album_pick_limit ?? null,
           myTesti: null, testiEdit: false, testiRating: 0, coverId: d.cover_file_id ?? null, meta,
         };
         try {
           const mine = await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(pub.token) + '&client_ref=' + encodeURIComponent(getClientRef()));
           pub.favs = new Set((mine.favorites || []).map(Number));
+        } catch {}
+        try {
+          const minePicks = await api('/api/g/' + code + '/album-picks?token=' + encodeURIComponent(pub.token) + '&client_ref=' + encodeURIComponent(getClientRef()));
+          pub.picks = new Set((minePicks.picks || []).map(Number));
+          if (minePicks.limit !== undefined) pub.albumLimit = minePicks.limit;
         } catch {}
         showUnlockedPub();
       } catch (err) { errEl.textContent = err.message; }
@@ -1361,20 +1421,27 @@
   }
 
   function pubFilesHtml() {
-    const shown = pub.favOnly ? pub.files.filter((f) => pub.favs.has(f.id)) : pub.files;
+    // Album-pick filter takes precedence over the favorites filter; the
+    // two chips are mutually exclusive (toggling one turns the other off).
+    const shown = pub.pickOnly ? pub.files.filter((f) => pub.picks.has(f.id))
+      : pub.favOnly ? pub.files.filter((f) => pub.favs.has(f.id)) : pub.files;
     const grid = shown.length
       ? '<div class="pubgrid">' + shown.map((f) => {
           const on = pub.favs.has(f.id);
+          const picked = pub.picks.has(f.id);
           const directUrl = f.url + '&direct=1';
           return '<div class="file"><div class="ph">' +
             '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
             '<a class="corner-btn tr" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
+            '<button class="corner-btn tl pick-btn' + (picked ? ' on' : '') + '" data-pick="' + f.id + '" type="button" aria-label="اختيار للألبوم">✓</button>' +
             '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
             '</div></div>';
         }).join('') + '</div>'
-      : '<div class="empty">' + esc(t('pub_no_favs')) + '</div>';
+      : '<div class="empty">' + esc(pub.pickOnly ? t('pub_no_picks') : t('pub_no_favs')) + '</div>';
     return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a></div>' +
-      '<div class="favbar"><button class="btn ghost sm fav-chip' + (pub.favOnly ? ' active' : '') + '" id="fav-filter" type="button">' + esc(t('pub_favs', { n: pub.favs.size })) + '</button></div>' +
+      '<div class="favbar"><button class="btn ghost sm fav-chip' + (pub.favOnly ? ' active' : '') + '" id="fav-filter" type="button">' + esc(t('pub_favs', { n: pub.favs.size })) + '</button>' +
+      '<button class="btn ghost sm fav-chip' + (pub.pickOnly ? ' active' : '') + '" id="pick-filter" type="button">' + esc(t('pub_album_filter', { n: pub.picks.size })) + '</button>' +
+      '<span class="album-counter">' + esc(t('pub_album_counter', { n: pub.picks.size, limit: pub.albumLimit == null ? '∞' : pub.albumLimit })) + '</span></div>' +
       grid;
   }
 
@@ -1382,7 +1449,40 @@
     const wrap = document.getElementById('pub-files');
     if (!wrap || !pub) return;
     wrap.innerHTML = pubFilesHtml();
-    document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; renderPubFiles(); };
+    document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; pub.pickOnly = false; renderPubFiles(); };
+    document.getElementById('pick-filter').onclick = () => { pub.pickOnly = !pub.pickOnly; pub.favOnly = false; renderPubFiles(); };
+    // Live counter + album chip text (updated on every pick toggle
+    // without a full re-render).
+    function updateAlbumUi() {
+      const chip = document.getElementById('pick-filter');
+      if (chip) chip.textContent = t('pub_album_filter', { n: pub.picks.size });
+      const counter = document.querySelector('.album-counter');
+      if (counter) counter.textContent = t('pub_album_counter', { n: pub.picks.size, limit: pub.albumLimit == null ? '∞' : pub.albumLimit });
+    }
+    wrap.querySelectorAll('[data-pick]').forEach((b) => {
+      b.onclick = async () => {
+        const fid = Number(b.getAttribute('data-pick'));
+        const wasOn = pub.picks.has(fid);
+        // Optimistic: flip now, confirm with the server, revert on failure.
+        if (wasOn) pub.picks.delete(fid); else pub.picks.add(fid);
+        b.classList.toggle('on', !wasOn);
+        updateAlbumUi();
+        try {
+          const d = await api('/api/g/' + pub.code + '/album-picks?token=' + encodeURIComponent(pub.token), { method: 'POST', body: JSON.stringify({ file_id: fid, client_ref: getClientRef() }) });
+          if (d.limit !== undefined) pub.albumLimit = d.limit;
+          updateAlbumUi();
+        } catch (err) {
+          if (wasOn) pub.picks.add(fid); else pub.picks.delete(fid);
+          b.classList.toggle('on', wasOn);
+          updateAlbumUi();
+          toast(String(err.message || '').includes('album limit') && pub.albumLimit != null
+            ? t('pub_album_limit', { n: pub.albumLimit })
+            : err.message);
+          return;
+        }
+        if (pub.pickOnly) renderPubFiles();
+      };
+    });
     wrap.querySelectorAll('[data-fav]').forEach((b) => {
       b.onclick = async () => {
         const fid = Number(b.getAttribute('data-fav'));

@@ -55,6 +55,7 @@ const server = spawn('node', ['server.js'], {
   env: {
     ...process.env, PORT: String(PORT), DB_DRIVER: 'local', STORAGE_DRIVER: 'local',
     DATA_DIR: DATA, SESSION_SECRET: 'test-secret', CRON_SECRET: 'test-cron-secret',
+    RATE_LIMIT_MAX: '1000',
     // OAuth stub endpoints (local fake Google / Facebook).
     GOOGLE_CLIENT_ID: 'test-google-client-id',
     GOOGLE_CLIENT_SECRET: 'test-google-secret',
@@ -74,7 +75,7 @@ server.stderr.on('data', (d) => process.stdout.write('[server:err] ' + d));
 // Second server with NO OAuth env vars — providers must report false.
 const server2 = spawn('node', ['server.js'], {
   cwd: new URL('..', import.meta.url).pathname,
-  env: { ...process.env, PORT: String(PORT2), DB_DRIVER: 'local', STORAGE_DRIVER: 'local', DATA_DIR: DATA2, SESSION_SECRET: 'test-secret' },
+  env: { ...process.env, PORT: String(PORT2), DB_DRIVER: 'local', STORAGE_DRIVER: 'local', DATA_DIR: DATA2, SESSION_SECRET: 'test-secret', RATE_LIMIT_MAX: '1000' },
   stdio: 'pipe',
 });
 server2.stdout.on('data', (d) => process.stdout.write('[server2] ' + d));
@@ -667,6 +668,95 @@ try {
   r = await fetch(`${BASE}/api/g/${code2}/favorites?token=${encodeURIComponent(tok2)}&client_ref=${CLIENT_A}`);
   mine = await r.json();
   check('my favorites empty after toggle off', mine.favorites.length === 0);
+
+  // --- album picks (client's wedding-album selection, ✓) ---
+  // Separate from favorites: its own list, its own per-client limit.
+  // Own gallery, so its photos never disturb other blocks' file counts.
+  const gACreate = await json('POST', '/api/galleries', { title: 'فرح الألبوم', password: 'album77', expires_in_days: 30 }, token1);
+  const gABody = await gACreate.json();
+  check('album-picks gallery created (201)', gACreate.status === 201 && gABody.id && gABody.code);
+  const gidA = gABody.id;
+  const codeA = gABody.code;
+  const upA = await uploadPhotos(gidA, token1, [pic('a1.jpg', 2), pic('a2.jpg', 2), pic('a3.jpg', 2)]);
+  check('album-picks gallery has 3 photos', upA.status === 201 && upA.body.added.length === 3);
+  const [fidA1, fidA2, fidA3] = upA.body.added.map((f) => f.id);
+  const unA = await json('POST', `/api/g/${codeA}/unlock`, { password: 'album77', client_ref: CLIENT_A });
+  const unABody = await unA.json();
+  check('album-picks gallery unlocks (200, token)', unA.status === 200 && unABody.token);
+  const tokA = unABody.token;
+  // auth + validation (mirror the favorites checks)
+  r = await json('POST', `/api/g/${codeA}/album-picks`, { file_id: fidA1, client_ref: CLIENT_A });
+  check('album pick without token rejected (401)', r.status === 401);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA1, client_ref: '' });
+  check('album pick with empty client_ref rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: 999999, client_ref: CLIENT_A });
+  check('album pick of unknown photo rejected (400)', r.status === 400);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA1, client_ref: 'bad ref!' });
+  check('album pick with invalid client_ref rejected (400)', r.status === 400);
+  // toggle on/off with no limit (null = unlimited)
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA1, client_ref: CLIENT_A });
+  let pickBody = await r.json();
+  check('album pick toggle on (200, picked true, count 1, limit null)', r.status === 200 && pickBody.picked === true && pickBody.count === 1 && pickBody.limit === null);
+  r = await fetch(`${BASE}/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}&client_ref=${CLIENT_A}`);
+  let myPicks = await r.json();
+  check('my album picks list the photo (count 1, limit null)', r.status === 200 && myPicks.count === 1 && myPicks.limit === null && myPicks.picks.length === 1 && myPicks.picks[0] === fidA1);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA1, client_ref: CLIENT_A });
+  pickBody = await r.json();
+  check('album pick toggle off (200, picked false, count 0)', r.status === 200 && pickBody.picked === false && pickBody.count === 0);
+  // limit PATCH validation (owner only)
+  r = await json('PATCH', `/api/galleries/${gidA}`, { album_pick_limit: 0 }, token1);
+  check('album limit 0 rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gidA}`, { album_pick_limit: 501 }, token1);
+  check('album limit 501 rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gidA}`, { album_pick_limit: 1.5 }, token1);
+  check('album limit 1.5 rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gidA}`, { album_pick_limit: 'abc' }, token1);
+  check('album limit "abc" rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gidA}`, { album_pick_limit: 2 }, token1);
+  let limBody = await r.json();
+  check('album limit 2 set (200)', r.status === 200 && limBody.album_pick_limit === 2);
+  r = await json('GET', `/api/galleries/${gidA}`, undefined, token1);
+  check('gallery detail carries album_pick_limit 2', (await r.json()).album_pick_limit === 2);
+  r = await json('POST', `/api/g/${codeA}/unlock`, { password: 'album77', client_ref: CLIENT_A });
+  check('unlock carries album_pick_limit 2', (await r.json()).album_pick_limit === 2);
+  // limit enforcement: A picks 2, the 3rd is refused; B is unaffected
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA1, client_ref: CLIENT_A });
+  check('album pick 1 of 2 (200, count 1, limit 2)', r.status === 200 && (await r.json()).count === 1);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA2, client_ref: CLIENT_A });
+  pickBody = await r.json();
+  check('album pick 2 of 2 (200, count 2, limit 2)', r.status === 200 && pickBody.count === 2 && pickBody.limit === 2);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA3, client_ref: CLIENT_A });
+  pickBody = await r.json();
+  check('album pick past the limit refused (400, album limit error)', r.status === 400 && String(pickBody.error || '').includes('album limit'), JSON.stringify(pickBody));
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA3, client_ref: CLIENT_B });
+  pickBody = await r.json();
+  check('other client picks under their own limit (200, count 1)', r.status === 200 && pickBody.picked === true && pickBody.count === 1);
+  // removing a pick frees a slot for the same client
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA1, client_ref: CLIENT_A });
+  pickBody = await r.json();
+  check('album pick removed frees a slot (count 1)', r.status === 200 && pickBody.picked === false && pickBody.count === 1);
+  r = await json('POST', `/api/g/${codeA}/album-picks?token=${encodeURIComponent(tokA)}`, { file_id: fidA3, client_ref: CLIENT_A });
+  pickBody = await r.json();
+  check('album pick after freeing a slot (200, count 2)', r.status === 200 && pickBody.picked === true && pickBody.count === 2);
+  // owner list grouped by client
+  r = await json('GET', `/api/galleries/${gidA}/album-picks`, undefined, token1);
+  const pickSum = await r.json();
+  check('owner album-picks list (limit 2, A has 2, B has 1)', r.status === 200 && pickSum.limit === 2 && pickSum.byClient.length === 2
+    && pickSum.byClient.find((c) => c.client_ref === CLIENT_A)?.file_ids.length === 2
+    && pickSum.byClient.find((c) => c.client_ref === CLIENT_B)?.file_ids.length === 1, JSON.stringify(pickSum.byClient));
+  r = await json('GET', `/api/galleries/${gidA}/album-picks`, undefined, token2);
+  check('cross-owner album-picks list rejected (403)', r.status === 403);
+  // clearing the limit restores unlimited
+  r = await json('PATCH', `/api/galleries/${gidA}`, { album_pick_limit: null }, token1);
+  check('album limit cleared to null (200, unlimited)', r.status === 200 && (await r.json()).album_pick_limit === null);
+  // client markers: check-circle top-left, counter + filter chip, dashboard section
+  const clientJsAlbum = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  check('client has album-pick check button (data-pick, top-left)', clientJsAlbum.includes('data-pick=') && clientJsAlbum.includes('corner-btn tl pick-btn'));
+  check('client has album counter + filter chip', clientJsAlbum.includes('pick-filter') && clientJsAlbum.includes('album-counter') && clientJsAlbum.includes('pub_album_filter'));
+  check('client album-picks i18n (ar + en)', clientJsAlbum.includes('صور الألبوم') && clientJsAlbum.includes('Album photos') && clientJsAlbum.includes('pub_album_limit') && clientJsAlbum.includes('pub_no_picks'));
+  check('dashboard has album-picks section + limit input', clientJsAlbum.includes('albumPicksSectionHtml') && clientJsAlbum.includes('album_pick_limit') && clientJsAlbum.includes('album-section'));
+  const clientCssAlbum = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  check('css has top-left corner + picked check styles', clientCssAlbum.includes('.corner-btn.tl') && clientCssAlbum.includes('.pick-btn.on') && clientCssAlbum.includes('.album-counter'));
 
   // activity: unlock + download + zip are logged
   r = await fetch(`${BASE}/api/g/${code2}/file/${fid1}?token=${encodeURIComponent(tok2)}`);

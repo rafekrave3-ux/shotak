@@ -65,12 +65,15 @@ app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff')
 // authorized by its own short-lived HMAC token, and a 200-photo batch
 // would otherwise trip the per-minute cap with its 200 PUTs.
 const hits = new Map();
+// Per-minute API cap per IP (200 in production; tests raise it via
+// RATE_LIMIT_MAX so the growing suite doesn't trip the limiter).
+const RATE_LIMIT_MAX = Number(process.env.RATE_LIMIT_MAX || 200) || 200;
 app.use('/api', (req, res, next) => {
   if (req.path === '/upload-put') return next();
   const now = Date.now();
   const arr = (hits.get(req.ip) || []).filter((t) => now - t < 60_000);
   arr.push(now); hits.set(req.ip, arr);
-  if (arr.length > 200) return res.status(429).json({ error: 'too many requests, try again in a minute' });
+  if (arr.length > RATE_LIMIT_MAX) return res.status(429).json({ error: 'too many requests, try again in a minute' });
   next();
 });
 
@@ -107,6 +110,18 @@ function cleanCoupleName(value) {
   if (!s) return null;
   if (s.length > 100) return false;
   return s;
+}
+
+// Album pick limit: null = unlimited, otherwise an integer 1-500.
+// Returns undefined (not present — leave alone), null (clear/unlimited),
+// the integer, or false (invalid).
+function cleanAlbumPickLimit(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value === 'boolean') return false;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 500) return false;
+  return n;
 }
 
 // Photographer social links (instagram/facebook/tiktok/whatsapp/website):
@@ -564,17 +579,20 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     expires_at: gallery.expires_at, created_at: gallery.created_at,
     cover_file_id: gallery.cover_file_id ?? null,
+    album_pick_limit: gallery.album_pick_limit ?? null,
     link: `${SITE_URL}/#/g/${gallery.code}`,
     files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
   });
 }));
 
-// Edit a gallery's title / bride & groom names (owner only). At least one
-// field must be present; names are optional and clearable (empty = null).
+// Edit a gallery's title / bride & groom names / album pick limit
+// (owner only). At least one field must be present; names are optional
+// and clearable (empty = null); the limit is null (unlimited) or an
+// integer 1-500 — anything else is rejected.
 app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  const { title, bride_name, groom_name } = req.body || {};
+  const { title, bride_name, groom_name, album_pick_limit } = req.body || {};
   const patch = {};
   if (title !== undefined) {
     if (!title || String(title).trim().length < 1 || String(title).length > 100) {
@@ -592,6 +610,11 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     if (v === false) return res.status(400).json({ error: 'groom name must be 1-100 characters' });
     patch.groom_name = v;
   }
+  if (album_pick_limit !== undefined) {
+    const v = cleanAlbumPickLimit(album_pick_limit);
+    if (v === false) return res.status(400).json({ error: 'album limit must be 1-500 (or empty for unlimited)' });
+    patch.album_pick_limit = v;
+  }
   if (!Object.keys(patch).length) {
     return res.status(400).json({ error: 'nothing to update' });
   }
@@ -600,6 +623,7 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     id: updated.id, code: updated.code, title: updated.title,
     bride_name: updated.bride_name ?? null, groom_name: updated.groom_name ?? null,
     cover_font: updated.cover_font || DEFAULT_COVER_FONT,
+    album_pick_limit: updated.album_pick_limit ?? null,
   });
 }));
 
@@ -801,6 +825,7 @@ app.post('/api/g/:code/unlock', ah(async (req, res) => {
     token,
     cover_file_id: gallery.cover_file_id ?? null,
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
+    album_pick_limit: gallery.album_pick_limit ?? null,
     bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
     files: files.map((f) => ({
       id: f.id, filename: f.filename, size_bytes: f.size_bytes,
@@ -895,6 +920,48 @@ app.get('/api/galleries/:id/favorites', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
   res.json(await db.getFavoriteSummary(gallery.id));
+}));
+
+// ---- album picks (client's wedding-album selection) ----
+// Separate from favorites (heart): the client marks the photos they
+// want in their album (✓). Per-client limit on the gallery
+// (album_pick_limit: null = unlimited, 1-500 = max picks per client).
+// Lowering the limit never removes existing picks — it only blocks new
+// ones past the limit.
+app.post('/api/g/:code/album-picks', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  const { file_id, client_ref } = req.body || {};
+  if (!validClientRef(client_ref)) return res.status(400).json({ error: 'client_ref is required (1-64 letters, digits, - or _)' });
+  const file = await db.getGalleryFile(file_id);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(400).json({ error: 'photo not found in this gallery' });
+  }
+  const limit = gallery.album_pick_limit ?? null;
+  const mine = await db.getAlbumPickFileIds(gallery.id, client_ref);
+  const already = mine.map(Number).includes(Number(file.id));
+  if (!already && limit != null && mine.length >= limit) {
+    return res.status(400).json({ error: `album limit reached (${limit} photos)` });
+  }
+  const { picked } = await db.toggleAlbumPick(gallery.id, file.id, client_ref);
+  const count = (await db.getAlbumPickFileIds(gallery.id, client_ref)).length;
+  res.json({ picked, file_id: Number(file.id), count, limit });
+}));
+
+app.get('/api/g/:code/album-picks', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  const clientRef = String(req.query.client_ref || '');
+  if (!validClientRef(clientRef)) return res.status(400).json({ error: 'client_ref is required' });
+  const picks = await db.getAlbumPickFileIds(gallery.id, clientRef);
+  res.json({ picks, count: picks.length, limit: gallery.album_pick_limit ?? null });
+}));
+
+app.get('/api/galleries/:id/album-picks', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const summary = await db.getAlbumPickSummary(gallery.id);
+  res.json({ limit: gallery.album_pick_limit ?? null, byClient: summary.byClient });
 }));
 
 // ---- activity (photographer notifications, in-app only) ----

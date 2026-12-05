@@ -207,6 +207,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .corner-btn.danger:hover { background: rgba(248, 113, 113, .22); }
 .corner-btn.tr { top: 10px; right: 10px; }
 .corner-btn.bl { bottom: 10px; left: 10px; }
+.corner-btn.tl { top: 10px; left: 10px; }
+/* album pick check (top-left corner circle): plain ✓ when unpicked,
+   filled bronze when picked — same circle language as the other corners. */
+.pick-btn { font-size: 20px; line-height: 1; font-weight: 700; }
+.pick-btn.on { background: var(--bronze-grad); color: #1c130a; border-color: transparent; }
 .file:hover .corner-btn, .file:focus-within .corner-btn { opacity: 1; }
 @media (max-width: 720px) {
   .corner-btn { opacity: .92; }
@@ -452,7 +457,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 }
 .fav-btn.on { background: rgba(23, 19, 16, .9); border-color: var(--bronze); }
 .fav-hidden { display: none; }
-.favbar { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
+.favbar { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 20px; }
+.album-counter { font-weight: 700; color: var(--ink-soft); }
 .fav-chip.active { background: var(--bronze-grad); color: #1c130a; border-color: transparent; }
 .section-card { margin-top: 20px; }
 .fav-client { padding: 12px 0; border-top: 1px solid var(--line); }

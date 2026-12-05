@@ -36,6 +36,7 @@ create table if not exists galleries (
   bride_name text,
   groom_name text,
   cover_font text default 'Playfair Display',
+  album_pick_limit integer check (album_pick_limit is null or (album_pick_limit between 1 and 500)),
   created_at timestamptz not null default now()
 );
 
@@ -51,6 +52,19 @@ create table if not exists gallery_files (
 -- Client favorites: an anonymous client (client_ref, random per browser)
 -- hearts photos in a gallery. One row per (gallery, photo, client).
 create table if not exists gallery_favorites (
+  id bigint generated always as identity primary key,
+  gallery_id bigint not null references galleries(id) on delete cascade,
+  file_id bigint not null references gallery_files(id) on delete cascade,
+  client_ref text not null,
+  created_at timestamptz not null default now(),
+  unique (gallery_id, file_id, client_ref)
+);
+
+-- Album picks: the client marks the photos they want in their wedding
+-- album — DIFFERENT from favorites (heart). One row per (gallery, photo,
+-- client). The per-client limit lives on galleries.album_pick_limit
+-- (NULL = unlimited, 1-500 = max picks per client).
+create table if not exists gallery_album_picks (
   id bigint generated always as identity primary key,
   gallery_id bigint not null references galleries(id) on delete cascade,
   file_id bigint not null references gallery_files(id) on delete cascade,
@@ -86,6 +100,7 @@ create table if not exists gallery_testimonials (
 create index if not exists galleries_photographer_id_idx on galleries(photographer_id);
 create index if not exists gallery_files_gallery_id_idx on gallery_files(gallery_id);
 create index if not exists gallery_favorites_gallery_id_idx on gallery_favorites(gallery_id);
+create index if not exists gallery_album_picks_gallery_id_idx on gallery_album_picks(gallery_id);
 create index if not exists gallery_events_gallery_id_idx on gallery_events(gallery_id);
 create index if not exists gallery_events_created_at_idx on gallery_events(created_at desc);
 create index if not exists gallery_testimonials_gallery_id_idx on gallery_testimonials(gallery_id);
