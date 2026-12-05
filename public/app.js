@@ -16,6 +16,26 @@
   const MAX_SELECT_FILES = 200;
   const UPLOAD_CHUNK_SIZE = 20;
 
+  // Cover title fonts: curated elegant English fonts for the couple names
+  // on the gallery cover (same allowlist as the server). The picker shows
+  // each name rendered in its own font.
+  const COVER_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Great Vibes', 'Marcellus', 'Cinzel', 'EB Garamond', 'Libre Baskerville', 'Montserrat'];
+  const DEFAULT_COVER_FONT = 'Playfair Display';
+  function coverFontFamily(font) {
+    const f = COVER_FONTS.includes(font) ? font : DEFAULT_COVER_FONT;
+    return "'" + f + "', 'Playfair Display', 'Amiri', serif";
+  }
+  // The big cover title: "BRIDE & GROOM" when both names are set, the one
+  // name when only one is set, otherwise the gallery title.
+  function coupleNames(meta) {
+    const b = (meta.bride_name || '').trim(), g = (meta.groom_name || '').trim();
+    if (b && g) return b + ' & ' + g;
+    return b || g || meta.title;
+  }
+  // Wide letter-spacing suits Latin serif names (like the Pixells cover);
+  // Arabic script must never be letter-spaced (it breaks the joining).
+  function isLatinTitle(s) { return /^[\x00-\x7F\s&'’.,-]+$/.test(String(s || '')); }
+
   let me = null; // {id, name, email, logo_url, social_links}
 
   // ---- bilingual UI (landing + public gallery page) ----
@@ -51,9 +71,10 @@
       pub_reviews_title: 'آراء العملاء', pub_reviews_empty: 'لسه مفيش آراء — كون أول واحد يكتب رأيه.',
       pub_reviews_count: '{n} رأي', pub_reviews_none: 'لسه مفيش تقييم',
       pub_social_title: 'تابع المصور', pub_follow: 'تابع {name}',
-      pub_join_title: 'انضم إلى أفضل المصورين',
-      pub_join_sub: 'اعمل حسابك على شوتك وسلّم صورك لعملائك بلينك وباسوورد — بسرعة ومن غير وجع دماغ.',
-      pub_join_btn: 'اعمل حسابك مجاناً',
+      pub_join_title: 'انضم إلى أفضل المصورين الذين يبنون معارض مذهلة',
+      pub_join_sub: 'ابدأ مجانًا وإلى الأبد — رقّ فقط عندما تحتاج المزيد',
+      pub_join_btn: 'ابدأ الآن',
+      pub_hero_sub: '{n} صورة · متاح لحد {date}',
       ex_title: 'أمثلة', ex_sub: 'شوف شكل معرض شوتك عند العميل — غلاف، شبكة صور، مفضلة، وآراء.',
       ex_wedding: 'فرح', ex_wedding_d: 'معرض فرح كامل: غلاف بصورة العرسان، شبكة صور متعرجة، والضيوف يعلّموا على صورهم المفضلة بالقلب.',
       ex_portrait: 'بورتريه', ex_portrait_d: 'جلسة بورتريه: صور بجودتها الكاملة، تحميل فردي أو ZIP، ورأي العميل بيظهر تحت المعرض.',
@@ -91,9 +112,10 @@
       pub_reviews_title: 'Client reviews', pub_reviews_empty: 'No reviews yet — be the first to write one.',
       pub_reviews_count: '{n} reviews', pub_reviews_none: 'No rating yet',
       pub_social_title: 'Follow the photographer', pub_follow: 'Follow {name}',
-      pub_join_title: 'Join the best photographers',
-      pub_join_sub: 'Create your Shotak account and deliver your photos to clients with a link and a password — fast and hassle-free.',
-      pub_join_btn: 'Create your free account',
+      pub_join_title: 'Join the best photographers building stunning galleries',
+      pub_join_sub: 'Start free, forever — upgrade only when you need more.',
+      pub_join_btn: 'Start now',
+      pub_hero_sub: '{n} photos · available until {date}',
       ex_title: 'Examples', ex_sub: 'See what a Shotak gallery looks like for the client — cover, photo grid, favorites and reviews.',
       ex_wedding: 'Wedding', ex_wedding_d: 'A full wedding gallery: a cover with the couple, a masonry photo grid, and guests hearting their favorite photos.',
       ex_portrait: 'Portrait', ex_portrait_d: 'A portrait session: full-quality photos, single or ZIP download, and the client review right under the gallery.',
@@ -300,11 +322,11 @@
       '<section class="hero">' +
         '<h1>' + t('hero_title') + '</h1>' +
         '<p>' + esc(t('hero_sub')) + '</p>' +
-        '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#fde047"/></svg></div>' +
+        '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#f5d67b"/></svg></div>' +
         '<div class="hero-cards">' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>' + esc(t('ex_wedding')) + '</span></div>' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
-          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>' + esc(t('ex_event')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2413"/><stop offset="1" stop-color="#9a7b1e"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#f5d67b"/><polygon points="0,120 45,55 90,120" fill="#0b0b0d"/><polygon points="60,120 105,70 150,120" fill="#1d1d22"/></svg><span>' + esc(t('ex_wedding')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1d22"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#f5d67b"/><polygon points="0,120 45,55 90,120" fill="#0b0b0d"/><polygon points="60,120 105,70 150,120" fill="#1d1d22"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141417"/><stop offset="1" stop-color="#f5d67b"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#f5d67b"/><polygon points="0,120 45,55 90,120" fill="#0b0b0d"/><polygon points="60,120 105,70 150,120" fill="#1d1d22"/></svg><span>' + esc(t('ex_event')) + '</span></div>' +
         '</div>' +
         '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">' + esc(t('hero_cta')) + '</button>' +
       '</section>' +
@@ -361,19 +383,73 @@
     }
   }
 
-  // ---- examples (showcase of the gallery experience) ----
+  // ---- examples: Pixells-style sample galleries ----
+  // Cards look like the Pixells gallery index: a photo strip on top and
+  // the couple names in serif below. Clicking a card opens a demo gallery
+  // built from built-in sample data (gradient placeholders only — no
+  // external images), clearly marked as a demo.
+  const EX_DEMOS = [
+    { slug: 'elle-matt', bride: 'Elle', groom: 'Matt', kind: 'Wedding', font: 'Cormorant Garamond', sections: ['Ceremony', 'Photoshoot'],
+      reviews: [{ name: 'Emma', rating: 5, text: 'The photos are beyond beautiful — we relive our day every time we open the gallery.' }, { name: 'James', rating: 5, text: 'So easy to download and share with the whole family.' }] },
+    { slug: 'sara-omar', bride: 'Sara', groom: 'Omar', kind: 'Wedding', font: 'Great Vibes', sections: ['Ceremony', 'Photoshoot'],
+      reviews: [{ name: 'Laila', rating: 5, text: 'أحلى صور فرح شفتها — كل صورة أحلى من اللي قبلها.' }, { name: 'Karim', rating: 4, text: 'التحميل كان سريع والجودة ممتازة.' }] },
+    { slug: 'layla-karim', bride: 'Layla', groom: 'Karim', kind: 'Engagement', font: 'Marcellus', sections: ['Engagement', 'Photoshoot'],
+      reviews: [{ name: 'Nour', rating: 5, text: 'The gallery feels so elegant — like a magazine.' }] },
+  ];
+  function exStrip(seed) {
+    // A photo strip: 4 gradient placeholder tiles with icons.
+    const icons = ['💍', '📷', '❤️', '✨'];
+    let out = '';
+    for (let i = 0; i < 4; i++) {
+      out += '<div class="ex-strip-tile t' + (((seed + i) % 4) + 1) + '"><span>' + icons[(seed + i) % icons.length] + '</span></div>';
+    }
+    return '<div class="ex-strip">' + out + '</div>';
+  }
   function renderExamples() {
-    const card = (gradId, from, to, titleKey, descKey, icon) =>
-      '<div class="card ex-card"><div class="ex-shot"><svg viewBox="0 0 300 190"><defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + from + '"/><stop offset="1" stop-color="' + to + '"/></linearGradient></defs><rect width="300" height="190" fill="url(#' + gradId + ')"/><circle cx="252" cy="38" r="18" fill="#fde68a"/><polygon points="0,190 80,90 160,190" fill="#3f5a46"/><polygon points="110,190 200,110 300,190" fill="#2c4634"/><text x="150" y="100" text-anchor="middle" font-size="52" fill="#fff">' + icon + '</text></svg></div>' +
-      '<h3>' + esc(t(titleKey)) + '</h3><p>' + esc(t(descKey)) + '</p></div>';
     view.innerHTML =
       '<div class="page-head"><div><h1>' + esc(t('ex_title')) + '</h1><p>' + esc(t('ex_sub')) + '</p></div></div>' +
-      '<div class="ex-grid">' +
-        card('exg1', '#7dd3fc', '#3b82f6', 'ex_wedding', 'ex_wedding_d', '💍') +
-        card('exg2', '#99f6e4', '#0d9488', 'ex_portrait', 'ex_portrait_d', '📷') +
-        card('exg3', '#fdba74', '#f97316', 'ex_event', 'ex_event_d', '🎉') +
-      '</div>' +
+      '<div class="ex-grid">' + EX_DEMOS.map((d, i) =>
+        '<a class="ex-demo" href="#/examples/' + d.slug + '">' +
+          exStrip(i) +
+          '<div class="ex-demo-body"><div class="ex-demo-kind">' + esc(d.kind) + '</div>' +
+          '<div class="ex-demo-title" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</div>' +
+          '<div class="ex-demo-sections">' + d.sections.map(esc).join(' · ') + '</div></div></a>'
+      ).join('') + '</div>' +
       '<div style="text-align:center;margin-top:28px"><a class="btn accent" href="#/signup">' + esc(t('pub_join_btn')) + '</a></div>';
+  }
+  function renderExampleDemo(slug) {
+    const d = EX_DEMOS.find((x) => x.slug === slug);
+    if (!d) { renderExamples(); return; }
+    // Demo gallery: the same layout as a real public gallery — cover hero
+    // with the couple names, masonry grid of placeholder tiles, sample
+    // reviews, join banner — clearly marked as a demo.
+    const heights = [190, 260, 220, 300, 240, 200, 280, 230];
+    let tiles = '';
+    for (let i = 0; i < 12; i++) {
+      tiles += '<div class="file ex-tile t' + ((i % 4) + 1) + '" style="height:' + heights[i % heights.length] + 'px"><span>' + ['💍', '📷', '❤️', '✨'][i % 4] + '</span><div class="ex-tile-label">' + esc(d.sections[i % d.sections.length]) + ' ' + (Math.floor(i / 2) + 1) + '</div></div>';
+    }
+    const avg = (d.reviews.reduce((a, r) => a + r.rating, 0) / d.reviews.length).toFixed(1);
+    const avgStars = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg));
+    view.innerHTML =
+      '<div class="pub">' +
+        '<p><span class="badge">معرض تجريبي — مثال توضيحي</span></p>' +
+        '<section class="pub-hero">' +
+          '<div class="pub-hero-photo"><div class="ex-cover-ph"><span>💍</span></div></div>' +
+          '<div class="pub-hero-panel"><div class="pub-hero-frame">' +
+            '<div class="pub-hero-eyebrow latin">SHOTAK</div>' +
+            '<h1 class="pub-hero-title pub-hero-title-latin" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</h1>' +
+            '<p class="pub-hero-sub">' + esc(d.kind) + ' · 12 ' + esc(t('pub_photos')) + '</p>' +
+          '</div></div>' +
+          '<button class="pub-hero-scroll" type="button" aria-label="انزل للصور">⌄</button>' +
+        '</section>' +
+        '<div class="pubgrid">' + tiles + '</div>' +
+        '<div class="reviews section-card"><h2>' + esc(t('pub_reviews_title')) + '</h2>' +
+          '<div class="reviews-avg"><span class="review-stars big">' + avgStars + '</span><span>' + avg + ' · ' + esc(t('pub_reviews_count', { n: d.reviews.length })) + '</span></div>' +
+          '<div class="reviews-list">' + d.reviews.map((r) => '<div class="review-card"><div class="review-head"><span class="review-name">' + esc(r.name) + '</span><span class="review-stars">' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>').join('') + '</div></div>' +
+        '<div id="pub-banner">' + pubBannerHtml() + '</div>' +
+      '</div>';
+    const scrollBtn = document.querySelector('.pub-hero-scroll');
+    if (scrollBtn) scrollBtn.onclick = () => { const el = document.querySelector('.pubgrid'); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
   }
 
   // ---- contact ----
@@ -428,6 +504,8 @@
       '<div class="card" style="margin-bottom:20px"><h2>معرض جديد</h2><p class="sub">اعمل معرض لجلسة تصوير جديدة وشارك لينكه مع العميل.</p>' +
         '<form id="f-new"><div class="form-row">' +
           '<div><label>عنوان المعرض<input type="text" name="title" required maxlength="100" placeholder="مثال: فرح أحمد وسارة"></label></div>' +
+          '<div><label>اسم العريس<input type="text" name="groom_name" maxlength="100" placeholder="اختياري — مثال: أحمد"></label></div>' +
+          '<div><label>اسم العروسة<input type="text" name="bride_name" maxlength="100" placeholder="اختياري — مثال: سارة"></label></div>' +
           '<div><label>باسوورد العميل<input type="text" name="password" required minlength="4" maxlength="32" placeholder="٤ أحرف على الأقل"></label></div>' +
           '<div><label>المدة<select name="expiresInDays"><option value="7">٧ أيام</option><option value="30" selected>٣٠ يوم</option><option value="90">٩٠ يوم</option></select></label></div>' +
           '<div style="flex:0 0 auto"><button class="btn accent" type="submit">إنشاء المعرض</button></div>' +
@@ -441,7 +519,7 @@
       const errEl = document.getElementById('e-new');
       errEl.textContent = '';
       try {
-        const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
+        const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
         toast('تم إنشاء المعرض — انسخ لينكه وابعته للعميل');
         copyText(d.link, 'تم إنشاء المعرض — اللينك اتنسخ');
         renderDashboard();
@@ -521,6 +599,15 @@
         '</label>' +
         '<input type="file" id="up-files" class="up-input" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
         '<div class="upload-status" id="up-status"></div></div>' +
+      '<div class="card" style="margin-bottom:20px"><h2>بيانات المعرض</h2><p class="sub">اسم العريس والعروسة بيظهروا كعنوان كبير على غلاف المعرض.</p>' +
+        '<form id="f-edit-gallery"><div class="form-row">' +
+          '<div><label>عنوان المعرض<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label></div>' +
+          '<div><label>اسم العريس<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="اختياري"></label></div>' +
+          '<div><label>اسم العروسة<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="اختياري"></label></div>' +
+          '<div style="flex:0 0 auto"><button class="btn" type="submit">حفظ البيانات</button></div>' +
+        '</div><p class="err" id="e-edit-gallery"></p></form></div>' +
+      '<div class="card" style="margin-bottom:20px"><h2>خط اسم العرسان</h2><p class="sub">اختار خط عنوان الغلاف — كل خط معروض باسمه.</p>' +
+        '<div class="font-pick">' + COVER_FONTS.map((f) => '<button class="font-opt' + (f === (g.cover_font || DEFAULT_COVER_FONT) ? ' on' : '') + '" data-font="' + esc(f) + '" type="button" style="font-family:\'' + esc(f) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(f) + '</button>').join('') + '</div></div>' +
       '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id) + '</div>' +
       '<div id="fav-section">' + favoritesSectionHtml(favSum, g) + '</div>' +
       '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>';
@@ -590,6 +677,27 @@
     };
     bindFileDeletes(g);
     bindStoryActions(id, testis);
+    const editForm = document.getElementById('f-edit-gallery');
+    if (editForm) editForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-edit-gallery');
+      errEl.textContent = '';
+      try {
+        await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name') }) });
+        toast('تم حفظ بيانات المعرض');
+        renderGalleryDetail(id);
+      } catch (err) { errEl.textContent = err.message; }
+    };
+    document.querySelectorAll('[data-font]').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_font: b.getAttribute('data-font') }) });
+          toast('تم تغيير خط الغلاف');
+          renderGalleryDetail(id);
+        } catch (err) { toast(err.message); }
+      };
+    });
   }
 
   // ---- favorites + testimonials (owner view) ----
@@ -654,8 +762,9 @@
   }
 
   // Story card → 1080×1920 PNG, drawn on a plain canvas (no deps):
-  // same violet→pink gradient, photographer logo + name, gold stars,
-  // the client's words big in Cairo, and a "شوتك" footer.
+  // black background + thin double gold frame, photographer logo + name
+  // in gold serif, gold stars, the client's words big in gold serif,
+  // and a "شوتك" footer.
   function loadImageAnon(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -682,34 +791,42 @@
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#7c3aed'); grad.addColorStop(0.5, '#a855f7'); grad.addColorStop(1, '#ec4899');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    // Black background + thin double gold frame.
+    ctx.fillStyle = '#0b0b0d'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 6;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeStyle = 'rgba(212,175,55,0.55)'; ctx.lineWidth = 2;
+    ctx.strokeRect(52, 52, W - 104, H - 104);
+    // Soft gold glow corners.
+    ctx.fillStyle = 'rgba(212,175,55,0.08)';
     ctx.beginPath(); ctx.arc(920, 280, 240, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(140, 1680, 280, 0, Math.PI * 2); ctx.fill();
+    const goldGrad = ctx.createLinearGradient(0, 0, W, 0);
+    goldGrad.addColorStop(0, '#9a7b1e'); goldGrad.addColorStop(0.45, '#d4af37'); goldGrad.addColorStop(0.55, '#f5d67b'); goldGrad.addColorStop(1, '#9a7b1e');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Photographer logo in a white circle — skipped if it cannot load
-    // cross-origin, because a tainted canvas cannot be downloaded.
+    // Photographer logo in a dark circle with a gold ring — skipped if it
+    // cannot load cross-origin, because a tainted canvas cannot be downloaded.
     let nameY = 300;
     if (me?.logo_url) {
       try {
         const img = await loadImageAnon(me.logo_url);
         ctx.save();
         ctx.beginPath(); ctx.arc(W / 2, 260, 110, 0, Math.PI * 2); ctx.clip();
-        ctx.fillStyle = '#fff'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
+        ctx.fillStyle = '#141417'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
         const s = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, W / 2 - 110, 150, 220, 220);
         ctx.restore();
+        ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(W / 2, 260, 110, 0, Math.PI * 2); ctx.stroke();
         nameY = 430;
       } catch { nameY = 300; }
     }
-    ctx.fillStyle = '#fff';
-    ctx.font = '900 54px Cairo, "Segoe UI", sans-serif';
+    ctx.fillStyle = goldGrad;
+    ctx.font = '900 54px "Playfair Display", "Amiri", serif';
     ctx.fillText(me?.name || 'شوتك', W / 2, nameY);
     if (t.rating) {
-      ctx.fillStyle = '#fde047';
+      ctx.fillStyle = '#f5d67b';
       ctx.font = '64px Cairo, "Segoe UI", sans-serif';
       ctx.fillText('★'.repeat(t.rating) + '☆'.repeat(5 - t.rating), W / 2, nameY + 100);
     }
@@ -717,20 +834,20 @@
     let fontSize = 76;
     let lines = [];
     while (fontSize >= 40) {
-      ctx.font = '700 ' + fontSize + 'px Cairo, "Segoe UI", sans-serif';
+      ctx.font = '700 ' + fontSize + 'px "Playfair Display", "Amiri", serif';
       lines = wrapLines(ctx, '“' + t.text + '”', W - 160);
       if (lines.length * fontSize * 1.5 <= 780) break;
       fontSize -= 6;
     }
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#f5d67b';
     const lineH = fontSize * 1.5;
     let y = 1080 - ((lines.length - 1) * lineH) / 2;
     for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lineH; }
-    ctx.font = '700 48px Cairo, "Segoe UI", sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '700 48px "Playfair Display", "Amiri", serif';
+    ctx.fillStyle = 'rgba(245,241,230,0.9)';
     ctx.fillText('— ' + (t.client_name || 'عميل'), W / 2, H - 300);
-    ctx.font = '900 60px Cairo, "Segoe UI", sans-serif';
-    ctx.fillStyle = '#fff';
+    ctx.font = '900 60px "Playfair Display", "Amiri", serif';
+    ctx.fillStyle = goldGrad;
     ctx.fillText('شوتك ✈', W / 2, H - 160);
     cv.toBlob((blob) => {
       if (!blob) { toast('تعذر إنشاء الصورة'); return; }
@@ -899,11 +1016,27 @@
   }
 
   function pubBannerHtml() {
+    // Pixells-style join banner: a photo mosaic (gradient placeholder
+    // tiles — no external images) with a centered card on top and small
+    // floating icons scattered over the mosaic.
+    const icons = ['📷', '❤️', '⭐', '🎞️', '💍', '✨', '📸', '🌅'];
+    let tiles = '';
+    for (let i = 0; i < 18; i++) {
+      const tall = i % 5 === 2 ? ' tall' : '';
+      tiles += '<div class="join-tile t' + ((i % 4) + 1) + tall + '">' + (i % 3 === 1 ? '<span>' + icons[i % icons.length] + '</span>' : '') + '</div>';
+    }
     return '<div class="join-banner">' +
-      '<div class="join-icons"><span>📸</span><span>✈️</span><span>❤️</span><span>⭐</span></div>' +
-      '<h2>' + esc(t('pub_join_title')) + '</h2>' +
-      '<p>' + esc(t('pub_join_sub')) + '</p>' +
-      '<a class="btn hero-cta" href="#/signup">' + esc(t('pub_join_btn')) + '</a></div>';
+      '<div class="join-mosaic">' + tiles + '</div>' +
+      '<div class="join-mosaic-veil"></div>' +
+      '<div class="join-card">' +
+        '<h2>' + esc(t('pub_join_title')) + '</h2>' +
+        '<p>' + esc(t('pub_join_sub')) + '</p>' +
+        '<a class="btn hero-cta" href="#/signup">' + esc(t('pub_join_btn')) + '</a></div>' +
+      '<span class="join-float-icon" style="top:12%;inset-inline-start:8%">📷</span>' +
+      '<span class="join-float-icon" style="top:64%;inset-inline-start:14%">❤️</span>' +
+      '<span class="join-float-icon" style="top:18%;inset-inline-end:10%">⭐</span>' +
+      '<span class="join-float-icon" style="top:70%;inset-inline-end:8%">🎞️</span>' +
+    '</div>';
   }
 
   async function renderPublicGallery(code) {
@@ -915,18 +1048,25 @@
       view.innerHTML = '<div class="pub"><h1>المعرض غير موجود</h1><p class="by">' + esc(err.message) + '</p><p><a href="#/">شوتك — الرئيسية</a></p></div>';
       return;
     }
-    const byLine = t('pub_by', { name: meta.photographer_name, n: meta.fileCount, date: fmtDate(meta.expires_at) });
+    const coupleTitle = coupleNames(meta);
+    const heroSub = t('pub_hero_sub', { n: meta.fileCount, date: fmtDate(meta.expires_at) });
+    const titleLatin = isLatinTitle(coupleTitle);
+    const eyebrowLatin = isLatinTitle(meta.photographer_name || 'شوتك');
     view.innerHTML =
       '<div class="pub">' +
         '<section class="pub-hero">' +
           '<div class="pub-hero-photo" id="pub-hero-photo">' +
             (meta.logo_url ? '<img src="' + esc(meta.logo_url) + '" alt="">' : '<span class="pub-hero-plane">✈️</span>') +
           '</div>' +
-          '<div class="pub-hero-info">' +
-            (meta.logo_url ? '<img class="pub-hero-logo" src="' + esc(meta.logo_url) + '" alt="شعار ' + esc(meta.photographer_name) + '">' : '') +
-            '<h1>' + esc(meta.title) + '</h1>' +
-            '<p class="by">' + esc(byLine) + '</p>' +
+          '<div class="pub-hero-panel">' +
+            '<div class="pub-hero-frame">' +
+              (meta.logo_url ? '<img class="pub-hero-logo" src="' + esc(meta.logo_url) + '" alt="شعار ' + esc(meta.photographer_name) + '">' : '') +
+              '<div class="pub-hero-eyebrow' + (eyebrowLatin ? ' latin' : '') + '">' + esc(meta.photographer_name || 'شوتك') + '</div>' +
+              '<h1 class="pub-hero-title' + (titleLatin ? ' pub-hero-title-latin' : '') + '" style="font-family:' + esc(coverFontFamily(meta.cover_font)) + '">' + esc(coupleTitle) + '</h1>' +
+              '<p class="pub-hero-sub">' + esc(heroSub) + '</p>' +
+            '</div>' +
           '</div>' +
+          '<button class="pub-hero-scroll" type="button" aria-label="انزل للصور">⌄</button>' +
         '</section>' +
         '<div class="card lock" id="pub-lock"><h2>' + esc(t('pub_unlock_title')) + '</h2><p class="sub">' + esc(t('pub_unlock_sub')) + '</p>' +
           '<form id="f-unlock"><label>' + esc(t('pub_unlock_label')) + '<input type="password" name="password" required></label>' +
@@ -937,6 +1077,10 @@
         '<div id="pub-social">' + pubSocialHtml(meta) + '</div>' +
         '<div id="pub-banner">' + pubBannerHtml() + '</div>' +
       '</div>';
+
+    // Scroll-down arrow at the bottom of the cover hero.
+    const scrollBtn = document.querySelector('.pub-hero-scroll');
+    if (scrollBtn) scrollBtn.onclick = () => { const el = document.getElementById('pub-files'); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
 
     // An unlocked session survives a language switch (route re-render).
     if (pub && pub.code === code) showUnlockedPub();
@@ -1115,7 +1259,7 @@
       return;
     }
     if (parts[0] === 'examples') {
-      renderExamples();
+      if (parts[1]) renderExampleDemo(parts[1]); else renderExamples();
       return;
     }
     if (parts[0] === 'contact') {

@@ -77,6 +77,24 @@ function publicPhotographer(p) {
   return { id: p.id, name: p.name, email: p.email, logo_url: logoUrl(p), social_links: socialLinks(p), created_at: p.created_at };
 }
 
+// Cover title fonts: curated elegant English fonts for the couple names
+// on the gallery cover. The client picker shows each name in its own font;
+// the server only accepts names from this allowlist.
+const COVER_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Great Vibes', 'Marcellus', 'Cinzel', 'EB Garamond', 'Libre Baskerville', 'Montserrat'];
+const DEFAULT_COVER_FONT = 'Playfair Display';
+function validCoverFont(v) { return typeof v === 'string' && COVER_FONTS.includes(v); }
+
+// Bride / groom name: null = empty/clear, false = invalid (not a string,
+// or longer than 100 chars after trimming), otherwise the trimmed name.
+function cleanCoupleName(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return false;
+  const s = value.trim();
+  if (!s) return null;
+  if (s.length > 100) return false;
+  return s;
+}
+
 // Photographer social links (instagram/facebook/tiktok/whatsapp/website):
 // stored as given, rendered as https links client-side. Only filled
 // ones are exposed — an empty profile shows nothing.
@@ -409,12 +427,17 @@ app.get('/api/galleries', requireAuth, ah(async (req, res) => {
 }));
 
 app.post('/api/galleries', requireAuth, ah(async (req, res) => {
-  const { title, password, expiresInDays, expiresInHours } = req.body || {};
+  const { title, password, expiresInDays, expiresInHours, bride_name, groom_name } = req.body || {};
   if (!title || String(title).trim().length < 1 || String(title).length > 100) {
     return res.status(400).json({ error: 'title is required (1-100 characters)' });
   }
   if (!password || String(password).length < 4 || String(password).length > 32) {
     return res.status(400).json({ error: 'gallery password must be 4-32 characters' });
+  }
+  const bride = cleanCoupleName(bride_name);
+  const groom = cleanCoupleName(groom_name);
+  if (bride === false || groom === false) {
+    return res.status(400).json({ error: 'bride/groom names must be 1-100 characters' });
   }
   let days = Number(expiresInDays);
   if (!EXPIRY_DAYS.includes(days)) days = DEFAULT_EXPIRY_DAYS;
@@ -426,11 +449,14 @@ app.post('/api/galleries', requireAuth, ah(async (req, res) => {
   const gallery = await db.createGallery({
     photographer_id: req.photographer.id,
     title: String(title).trim(),
+    bride_name: bride, groom_name: groom,
     password_hash: hashPassword(String(password)),
     expires_at: new Date(Date.now() + ttlMs).toISOString(),
   });
   res.status(201).json({
     id: gallery.id, code: gallery.code, title: gallery.title,
+    bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
+    cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     expires_at: gallery.expires_at, link: `${SITE_URL}/#/g/${gallery.code}`,
   });
 }));
@@ -451,6 +477,8 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const files = await db.listGalleryFiles(gallery.id);
   res.json({
     id: gallery.id, code: gallery.code, title: gallery.title,
+    bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
+    cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     expires_at: gallery.expires_at, created_at: gallery.created_at,
     cover_file_id: gallery.cover_file_id ?? null,
     link: `${SITE_URL}/#/g/${gallery.code}`,
@@ -458,23 +486,67 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   });
 }));
 
+// Edit a gallery's title / bride & groom names (owner only). At least one
+// field must be present; names are optional and clearable (empty = null).
+app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const { title, bride_name, groom_name } = req.body || {};
+  const patch = {};
+  if (title !== undefined) {
+    if (!title || String(title).trim().length < 1 || String(title).length > 100) {
+      return res.status(400).json({ error: 'title is required (1-100 characters)' });
+    }
+    patch.title = String(title).trim();
+  }
+  if (bride_name !== undefined) {
+    const v = cleanCoupleName(bride_name);
+    if (v === false) return res.status(400).json({ error: 'bride name must be 1-100 characters' });
+    patch.bride_name = v;
+  }
+  if (groom_name !== undefined) {
+    const v = cleanCoupleName(groom_name);
+    if (v === false) return res.status(400).json({ error: 'groom name must be 1-100 characters' });
+    patch.groom_name = v;
+  }
+  if (!Object.keys(patch).length) {
+    return res.status(400).json({ error: 'nothing to update' });
+  }
+  const updated = await db.updateGallery(gallery.id, patch);
+  res.json({
+    id: updated.id, code: updated.code, title: updated.title,
+    bride_name: updated.bride_name ?? null, groom_name: updated.groom_name ?? null,
+    cover_font: updated.cover_font || DEFAULT_COVER_FONT,
+  });
+}));
+
 // Gallery cover hero: pick one photo as the album cover (or clear it
-// with cover_file_id null to fall back to the first photo). Owner only;
-// the photo must belong to this gallery.
+// with cover_file_id null to fall back to the first photo), and/or pick
+// the font of the couple names on the cover (must be from COVER_FONTS).
+// Owner only; the photo must belong to this gallery.
 app.patch('/api/galleries/:id/cover', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  const { cover_file_id } = req.body || {};
+  const { cover_file_id, cover_font } = req.body || {};
+  let updated = gallery;
+  if (cover_font !== undefined) {
+    if (!validCoverFont(cover_font)) {
+      return res.status(400).json({ error: 'unknown cover font' });
+    }
+    updated = await db.updateGallery(gallery.id, { cover_font });
+  }
   if (cover_file_id !== null && cover_file_id !== undefined && cover_file_id !== '') {
     const file = await db.getGalleryFile(cover_file_id);
     if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
       return res.status(400).json({ error: 'photo not found in this gallery' });
     }
-    const updated = await db.setGalleryCover(gallery.id, Number(cover_file_id));
-    return res.json({ cover_file_id: updated.cover_file_id ?? null });
+    updated = await db.setGalleryCover(gallery.id, Number(cover_file_id));
+    return res.json({ cover_file_id: updated.cover_file_id ?? null, cover_font: updated.cover_font || DEFAULT_COVER_FONT });
   }
-  const updated = await db.setGalleryCover(gallery.id, null);
-  res.json({ cover_file_id: updated.cover_file_id ?? null });
+  if (cover_file_id === null) {
+    updated = await db.setGalleryCover(gallery.id, null);
+  }
+  res.json({ cover_file_id: updated.cover_file_id ?? null, cover_font: updated.cover_font || DEFAULT_COVER_FONT });
 }));
 
 app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
@@ -554,6 +626,8 @@ app.get('/api/g/:code', ah(async (req, res) => {
   const files = await db.listGalleryFiles(gallery.id);
   res.json({
     code: gallery.code, title: gallery.title,
+    bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
+    cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     photographer_name: photographer?.name || '',
     logo_url: photographer ? logoUrl(photographer) : null,
     social_links: socialLinks(photographer),
@@ -574,6 +648,8 @@ app.post('/api/g/:code/unlock', ah(async (req, res) => {
   res.json({
     token,
     cover_file_id: gallery.cover_file_id ?? null,
+    cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
+    bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
     files: files.map((f) => ({
       id: f.id, filename: f.filename, size_bytes: f.size_bytes,
       url: `/api/g/${gallery.code}/file/${f.id}?token=${encodeURIComponent(token)}`,

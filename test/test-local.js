@@ -641,6 +641,42 @@ try {
   det2 = await r.json();
   check('deleting the cover photo clears the cover (SET NULL)', det2.cover_file_id === null && det2.files.length === 1, JSON.stringify({ cover: det2.cover_file_id, files: det2.files.length }));
 
+  // --- couple names + cover font ---
+  r = await json('POST', '/api/galleries', { title: 'فرح تجريبي', password: 'pw1234', expiresInDays: 30, bride_name: 'Elle', groom_name: 'Matt' }, token1);
+  const coupleG = await r.json();
+  check('gallery created with bride & groom names (201)', r.status === 201 && coupleG.bride_name === 'Elle' && coupleG.groom_name === 'Matt' && coupleG.cover_font === 'Playfair Display', JSON.stringify(coupleG));
+  r = await json('GET', `/api/galleries/${coupleG.id}`, undefined, token1);
+  let detC = await r.json();
+  check('detail returns couple names + default font', detC.bride_name === 'Elle' && detC.groom_name === 'Matt' && detC.cover_font === 'Playfair Display');
+  r = await json('PATCH', `/api/galleries/${coupleG.id}`, { bride_name: 'Sara', groom_name: 'Omar' }, token1);
+  let patchedC = await r.json();
+  check('owner updates couple names (200)', r.status === 200 && patchedC.bride_name === 'Sara' && patchedC.groom_name === 'Omar', JSON.stringify(patchedC));
+  r = await json('PATCH', `/api/galleries/${coupleG.id}`, { bride_name: 'x'.repeat(101) }, token1);
+  check('couple name over 100 chars rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${coupleG.id}`, {}, token1);
+  check('empty gallery PATCH rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${coupleG.id}`, { bride_name: 'Sara' }, token2);
+  check('cross-owner gallery PATCH rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${coupleG.id}/cover`, { cover_font: 'Not A Font' }, token1);
+  check('unknown cover font rejected (400)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${coupleG.id}/cover`, { cover_font: 'Great Vibes' }, token1);
+  let fontBody = await r.json();
+  check('owner sets cover font (200)', r.status === 200 && fontBody.cover_font === 'Great Vibes', JSON.stringify(fontBody));
+  r = await json('GET', `/api/galleries/${coupleG.id}`, undefined, token1);
+  detC = await r.json();
+  check('detail shows the chosen font', detC.cover_font === 'Great Vibes');
+  r = await json('PATCH', `/api/galleries/${coupleG.id}/cover`, { cover_font: 'Cinzel' }, token2);
+  check('cross-owner cover font rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${coupleG.code}`);
+  const metaC = await r.json();
+  check('public meta returns couple names + font', r.status === 200 && metaC.bride_name === 'Sara' && metaC.groom_name === 'Omar' && metaC.cover_font === 'Great Vibes', JSON.stringify({ bride: metaC.bride_name, groom: metaC.groom_name, font: metaC.cover_font }));
+  r = await json('POST', `/api/g/${coupleG.code}/unlock`, { password: 'pw1234' });
+  const unC = await r.json();
+  check('unlock returns couple names + font', r.status === 200 && unC.bride_name === 'Sara' && unC.groom_name === 'Omar' && unC.cover_font === 'Great Vibes');
+  r = await json('PATCH', `/api/galleries/${coupleG.id}`, { bride_name: '', groom_name: '' }, token1);
+  patchedC = await r.json();
+  check('clearing couple names (200, null)', r.status === 200 && patchedC.bride_name === null && patchedC.groom_name === null, JSON.stringify(patchedC));
+
   // --- photographer social links ---
   r = await json('PATCH', '/api/me', { instagram: '@studio', facebook: 'facebook.com/studio', tiktok: '', whatsapp: '+201001234567', website: 'studio.com' }, token1);
   let meSocial = await r.json();
@@ -710,6 +746,17 @@ try {
   check('client has examples showcase (3 styles) + contact form', clientJs.includes('ex_wedding') && clientJs.includes('ex_portrait') && clientJs.includes('ex_event') && clientJs.includes('/api/contact') && clientJs.includes('f-contact'));
   const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   check('index.html has footer ids for i18n + sticky topbar', indexHtml.includes('id="ft-tag"') && indexHtml.includes('id="ft-about"') && indexHtml.includes('class="topbar"'));
+
+  // --- black + shiny gold theme + Pixells-exact cover hero ---
+  check('css uses black + gold theme variables', clientCss.includes('--bg: #0b0b0d') && clientCss.includes('--surface: #141417') && clientCss.includes('#d4af37') && clientCss.includes('#f5d67b') && clientCss.includes('#9a7b1e'));
+  check('no violet/pink left in css or client js', !clientCss.includes('#7c3aed') && !clientCss.includes('#a855f7') && !clientCss.includes('#ec4899') && !clientJs.includes('#7c3aed') && !clientJs.includes('#a855f7') && !clientJs.includes('#ec4899') && !/violet|pink/i.test(clientCss) && !/violet|pink/i.test(clientJs));
+  check('gold gradient text utility exists', clientCss.includes('gold-text') && clientCss.includes('background-clip: text'));
+  check('cover hero matches the Pixells screenshot (single thin gold frame + eyebrow + latin spacing + full height)', clientCss.includes('.pub-hero-frame') && clientCss.includes('.pub-hero-eyebrow') && clientCss.includes('.pub-hero-title-latin') && clientCss.includes('calc(100vh - 60px)') && clientJs.includes('pub-hero-eyebrow') && clientJs.includes('pub-hero-title-latin') && clientJs.includes('coupleNames'));
+  check('story cards are black + gold (css + canvas)', clientCss.includes('.story-card') && clientJs.includes('#0b0b0d') && clientJs.includes('goldGrad') && clientJs.includes('#f5d67b'));
+  check('index.html loads Playfair Display + Amiri + cover fonts', indexHtml.includes('Playfair+Display') && indexHtml.includes('Amiri') && indexHtml.includes('Cormorant+Garamond') && indexHtml.includes('Great+Vibes') && indexHtml.includes('Marcellus') && indexHtml.includes('Cinzel') && indexHtml.includes('EB+Garamond') && indexHtml.includes('Libre+Baskerville') && indexHtml.includes('Montserrat'));
+  check('join banner is a mosaic with a centered card', clientJs.includes('join-mosaic') && clientJs.includes('join-card') && clientJs.includes('join-float-icon') && clientCss.includes('.join-mosaic') && clientCss.includes('.join-card') && clientCss.includes('.join-mosaic-veil'));
+  check('client has font picker (allowlist + preview buttons)', clientJs.includes('COVER_FONTS') && clientJs.includes('data-font') && clientJs.includes('font-opt') && clientJs.includes('Great Vibes') && clientJs.includes('cover_font'));
+  check('client has examples demo galleries (Pixells-style cards + demo view)', clientJs.includes('EX_DEMOS') && clientJs.includes('renderExampleDemo') && clientJs.includes('ex-demo') && clientJs.includes('ex-strip') && clientJs.includes('معرض تجريبي'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

@@ -33,6 +33,9 @@ create table if not exists galleries (
   password_hash text not null,
   expires_at timestamptz not null,
   cover_file_id bigint references gallery_files(id) on delete set null,
+  bride_name text,
+  groom_name text,
+  cover_font text default 'Playfair Display',
   created_at timestamptz not null default now()
 );
 
