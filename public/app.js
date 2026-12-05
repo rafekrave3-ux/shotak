@@ -98,8 +98,15 @@
   function renderLanding() {
     view.innerHTML =
       '<section class="hero">' +
-        '<h1>سلّم صورك لعملائك <em>بأناقة</em></h1>' +
-        '<p>شوتك موقع تسليم الصور للمصورين: معرض خاص لكل جلسة تصوير، لينك وباسوورد للعميل، وصفحة تحميل عليها شعارك أنت.</p>' +
+        '<h1>ابعت صورك <em>بطيّارة</em></h1>' +
+        '<p>جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ.</p>' +
+        '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#fde047"/></svg></div>' +
+        '<div class="hero-cards">' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>جلسة فرح</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>خطوبة</span></div>' +
+          '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#fde68a"/><polygon points="0,120 45,55 90,120" fill="#3f5a46"/><polygon points="60,120 105,70 150,120" fill="#2c4634"/></svg><span>بورتريه</span></div>' +
+        '</div>' +
+        '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">يلا نبدأ</button>' +
       '</section>' +
       '<section class="features">' +
         '<div class="feature"><div class="ic">📸</div><h3>جودة كاملة</h3><p>الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط يقلل جودتها.</p></div>' +
@@ -107,7 +114,7 @@
         '<div class="feature"><div class="ic">🎨</div><h3>شعارك على الصفحة</h3><p>صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.</p></div>' +
         '<div class="feature"><div class="ic">⏳</div><h3>مدة تناسبك</h3><p>اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.</p></div>' +
       '</section>' +
-      '<section class="auth-grid">' +
+      '<section class="auth-grid" id="auth">' +
         '<div class="card"><h2>حساب جديد</h2><p class="sub">اعمل حسابك كمصور في أقل من دقيقة.</p>' +
           '<form id="f-signup">' +
             '<label>الاسم<input type="text" name="name" required maxlength="100" placeholder="اسمك أو اسم الاستوديو"></label>' +
