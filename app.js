@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDb } from './lib/db.js';
-import { createStorage, mimeFromName, verifyUploadToken } from './lib/storage.js';
+import { createStorage, mimeFromName, verifyUploadToken, signUploadToken } from './lib/storage.js';
 import {
   hashPassword, checkPassword, issueToken, verifyToken,
   issueGalleryToken, verifyGalleryToken, getSecret,
@@ -230,6 +230,36 @@ app.get('/api/cron/cleanup', ah(async (req, res) => {
   const provided = (req.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!provided || provided !== secret) return res.status(401).json({ error: 'invalid cron secret' });
   res.json(await deleteExpiredGalleries());
+}));
+
+// TEMPORARY — one-time R2 CORS fix (Dec 2026). REMOVE AFTER USE.
+// The R2 bucket ships with NO CORS configuration, so a browser's
+// preflight OPTIONS to the bucket 403s ("CORS not configured for this
+// bucket") and every direct presigned PUT is blocked — uploads only
+// survive through the same-origin fallback. Call this once with the
+// ADMIN_SETUP_KEY, verify a direct upload works, then delete this
+// endpoint AND the env var. It must not stay live.
+const R2_CORS_RULES = [{
+  AllowedOrigins: ['https://shotak.codersapp.site'],
+  AllowedMethods: ['PUT', 'GET', 'HEAD'],
+  AllowedHeaders: ['*'],
+  ExposeHeaders: ['ETag'],
+  MaxAgeSeconds: 3600,
+}];
+app.post('/api/admin/fix-r2-cors', ah(async (req, res) => {
+  const key = process.env.ADMIN_SETUP_KEY;
+  if (!key) return res.status(503).json({ error: 'admin setup is not configured' });
+  const provided = req.get('x-admin-key') || '';
+  if (!provided || provided !== key) return res.status(401).json({ error: 'invalid admin key' });
+  if (storage.kind !== 'r2') return res.status(501).json({ error: 'not applicable (local storage)' });
+  try {
+    res.json({ ok: true, ...(await storage.setBucketCors(R2_CORS_RULES)) });
+  } catch (e) {
+    // Do not hide the real error — e.g. an R2 token without CORS
+    // permission surfaces here, and the same-origin fallback is what
+    // keeps uploads working until it is fixed.
+    res.status(500).json({ error: e?.message || String(e) });
+  }
 }));
 
 // Site logo + favicon (paper-plane character). Served from base64 text;
@@ -627,7 +657,15 @@ app.post('/api/galleries/:id/upload-urls', requireAuth, ah(async (req, res) => {
       baseUrl: `${req.protocol}://${req.get('host')}`, secret: SECRET,
     }).catch(() => null);
     if (!url) return res.status(503).json({ error: 'uploads are not configured' });
-    urls.push({ name, key, url, contentType, size });
+    // Same-origin fallback: an HMAC-signed PUT back to this app's
+    // /api/upload-put receiver (server-side putObject — no CORS
+    // involved). The client tries the direct URL first and retries a
+    // failed file once through this one, so uploads keep working even
+    // when the R2 bucket has no CORS configuration.
+    const fallbackExp = Math.floor(Date.now() / 1000) + 900;
+    const { sig: fallbackSig } = signUploadToken(key, fallbackExp, SECRET);
+    const fallbackUrl = `${req.protocol}://${req.get('host')}/api/upload-put?key=${encodeURIComponent(key)}&exp=${fallbackExp}&sig=${fallbackSig}`;
+    urls.push({ name, key, url, fallbackUrl, contentType, size });
   }
   res.json({ urls });
 }));

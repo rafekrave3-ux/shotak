@@ -692,7 +692,10 @@
         input.value = '';
         return;
       }
-      const jobs = files.map((file, i) => ({ file, key: urls[i].key, url: urls[i].url, contentType: urls[i].contentType || file.type || 'application/octet-stream', progress: 0, state: 'queued' }));
+      // The Content-Type is EXACTLY the one the server returned per file:
+      // the R2 presigned PUT is signed with it and R2 rejects mismatches.
+      // The server always returns one (file type, else mimeFromName).
+      const jobs = files.map((file, i) => ({ file, key: urls[i].key, url: urls[i].url, fallbackUrl: urls[i].fallbackUrl, contentType: urls[i].contentType, progress: 0, state: 'queued' }));
       let done = 0, failed = 0;
       const failedNames = [];
       const succeededKeys = [];
@@ -707,10 +710,12 @@
         }
       }
       // One PUT with XHR so we get real per-file upload progress.
-      function putFile(job) {
+      // `url` is the direct presigned PUT; `fallbackUrl` is the
+      // same-origin /api/upload-put receiver (no CORS involved).
+      function putFile(job, url) {
         return new Promise((resolve, reject) => {
           const xhr = new XMLHttpRequest();
-          xhr.open('PUT', job.url);
+          xhr.open('PUT', url);
           xhr.setRequestHeader('Content-Type', job.contentType);
           xhr.upload.onprogress = (e) => {
             if (e.lengthComputable) { job.progress = e.loaded / e.total; renderProgress(); }
@@ -720,17 +725,22 @@
           xhr.send(job.file);
         });
       }
-      // 2) Upload directly to storage, UPLOAD_CONCURRENCY at a time, one
-      // automatic retry per failed file.
+      // 2) Upload directly to storage, UPLOAD_CONCURRENCY at a time.
+      // Each file tries the direct URL first; ANY failure (CORS
+      // preflight blocked, network error, non-2xx) retries that file
+      // once through the same-origin fallback. A file counts as failed
+      // only if BOTH attempts fail.
       let next = 0;
       async function worker() {
         while (next < jobs.length) {
           const job = jobs[next++];
           job.state = 'uploading';
           let ok = false;
-          for (let attempt = 0; attempt < 2 && !ok; attempt++) {
-            try { await putFile(job); ok = true; }
-            catch { job.progress = 0; /* one retry, then the file counts as failed */ }
+          try { await putFile(job, job.url); ok = true; }
+          catch { job.progress = 0; /* direct PUT failed — try the same-origin fallback */ }
+          if (!ok && job.fallbackUrl) {
+            try { await putFile(job, job.fallbackUrl); ok = true; }
+            catch { job.progress = 0; /* fallback failed too — the file counts as failed */ }
           }
           job.state = ok ? 'done' : 'failed';
           job.progress = ok ? 1 : 0;

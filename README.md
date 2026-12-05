@@ -65,6 +65,7 @@ npm start       # http://127.0.0.1:3000
 | `R2_BUCKET` | `mirsal` (نفس الباكت — مفاتيح شوتك تحت prefix `shotak/`) |
 | `SITE_URL` | `https://shotak.codersapp.site` (اختياري — دي القيمة الافتراضية) |
 | `CRON_SECRET` | سر عشوائي طويل لحماية endpoint التنظيف اليومي (`GET /api/cron/cleanup`) — لازم يتظبط في Production عشان الكرون يشتغل |
+| `ADMIN_SETUP_KEY` | سر مؤقت لمرة واحدة لـ `POST /api/admin/fix-r2-cors` (إصلاح CORS بتاع R2) — امسحه هو والـ endpoint بعد الاستخدام |
 
 مفيش أي قيمة سرية مكتوبة في الملفات — كل الأسرار في env vars بس.
 
@@ -294,11 +295,17 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
    `{files: [{name, size, type}]}` — السيرفر بيتحقق (المعرض موجود
    ومملوك، ١–٢٠٠ ملف، كل ملف ≤٢٥ م.ب، صور بس بامتدادات مقبولة)
    وبيرجع **presigned PUT URL لكل صورة** (S3 `PutObjectCommand` +
-   `getSignedUrl`؛ المفتاح `shotak/galleries/<id>/<uuid>-<اسم>`).
+   `getSignedUrl`؛ المفتاح `shotak/galleries/<id>/<uuid>-<اسم>`)،
+   ومعاه **`fallbackUrl`** — رابط `PUT /api/upload-put?...` على نفس
+   السيرفر بتوكن HMAC قصير العمر (١٥ دقيقة) لنفس المفتاح.
 2. الواجهة بترفع كل صورة **مباشرة للـ URL بتاعها** بـ `PUT`
    (XHR عشان تقدم الرفع الحقيقي لكل ملف) — **٤ صور في نفس الوقت**،
-   مع شريط تقدم عام «جارٍ رفع X / 200» + تقدم كل ملف شغال لوحده،
-   و**محاولة تلقائية واحدة** لكل ملف فاشل.
+   مع شريط تقدم عام «جارٍ رفع X / 200» + تقدم كل ملف شغال لوحده.
+   **وأي فشل في الرفع المباشر** (CORS، شبكة، خطأ HTTP) **بيعيد
+   المحاولة مرة واحدة تلقائياً عبر `fallbackUrl`** — والملف بيتحسب
+   فاشل بس لو المحاولتين فشلوا. الـ `Content-Type` المبعوت هو
+   بالظبط اللي السيرفر رجّعه لكل ملف (الـ presigned PUT في R2
+   متوقّع على قيمة معينة، وأي اختلاف بيترفض).
 3. الواجهة بتأكّد بـ `POST /api/galleries/:id/upload-confirm`
    `{keys}` — السيرفر بيتأكد إن كل مفتاح تبع المعرض ده (prefix +
    نمط الـ uuid) وموجود فعلاً في التخزين (`HeadObject`)، وبيسجّل
@@ -316,6 +323,25 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
   والتوكن HMAC قصير العمر (١٥ دقيقة) فوق المفتاح — والـ route ده
   مستثنى من الـ rate limit (وإلا دفعة ٢٠٠ صورة كانت هتعدّي سقف
   ٢٠٠ طلب/دقيقة).
+- **الـ fallback التلقائي (R2 من غير CORS):** لو باكت R2 مفيهوش
+  إعداد CORS، المتصفح بيحجب كل PUT مباشر (الـ preflight OPTIONS
+  بيرجع 403 «CORS not configured for this bucket») — في الحالة دي
+  الواجهة بترجع تلقائياً لـ `fallbackUrl` (نفس السيرفر، مفيش CORS
+  أصلاً)، فالرفع مبيقفش. ده اللي حصل فعلاً في ديسمبر ٢٠٢٦: كل الرفع
+  فشل لحد ما اتضاف الـ fallback.
+
+### إصلاح CORS بتاع R2 (مرة واحدة — مؤقت)
+
+`POST /api/admin/fix-r2-cors` — هيدر `x-admin-key: <ADMIN_SETUP_KEY>`
+(503 لو السر مش متظبط، 401 لو غلط، 501 في وضع التخزين المحلي) →
+`{ok, bucket}`. بيحط على الباكت: Origins
+`https://shotak.codersapp.site`، Methods `PUT, GET, HEAD`، Headers
+`*`، Expose `ETag`، MaxAge 3600 ثانية — وبعدها الرفع المباشر
+بيشتغل والـ fallback بيبقى احتياطي بس. **مؤقت: بعد ما يتنده مرة
+واحدة ويتأكد الرفع المباشر، امسح الـ endpoint ده والـ env var
+`ADMIN_SETUP_KEY` واعمل push تاني.** المفتاح متولّد ومتخزن في
+`~/workspace/shotak-migration-2026-12-05/admin-setup-key.txt`
+(ومش بيتكتب في أي تقرير أو شات).
 
 ## الـ API
 
@@ -333,8 +359,9 @@ nullable وتضيف `auth_provider` لازم تتنفذ الأول:
 - `GET /api/logo/:photographerId` — عام، كاش سنة (الـ `?v=` بيتغير مع كل شعار جديد)
 - `GET /api/galleries` · `POST /api/galleries` `{title 1-100, password 4-32, expiresInDays: 7|30|90 (default 30)}`
 - `GET /api/galleries/:id` · `DELETE /api/galleries/:id` (مالك المعرض بس — غيره 403)
-- `POST /api/galleries/:id/upload-urls` `{files: [{name, size, type}]}` (مالك المعرض بس — ١–٢٠٠ ملف، كل ملف ≤25MB وصورة بس؛ 401/403/404/413/415) → `{urls: [{name, key, url, contentType, size}]}` — presigned PUT URLs للرفع المباشر
-- `PUT /api/upload-put?key=...&exp=...&sig=...` — مستقبل الرفع المباشر في وضع التخزين المحلي (توكن HMAC، مستثنى من الـ rate limit)
+- `POST /api/galleries/:id/upload-urls` `{files: [{name, size, type}]}` (مالك المعرض بس — ١–٢٠٠ ملف، كل ملف ≤25MB وصورة بس؛ 401/403/404/413/415) → `{urls: [{name, key, url, fallbackUrl, contentType, size}]}` — presigned PUT URLs للرفع المباشر + رابط fallback على نفس السيرفر لكل ملف
+- `POST /api/admin/fix-r2-cors` — مؤقت، مرة واحدة (هيدر `x-admin-key: <ADMIN_SETUP_KEY>`؛ 503/401/501) → `{ok, bucket}` — بيحط CORS على باكت R2؛ امسحه بعد الاستخدام
+- `PUT /api/upload-put?key=...&exp=...&sig=...` — مستقبل الرفع المباشر في وضع التخزين المحلي (توكن HMAC، مستثنى من الـ rate limit) — وكمان الـ fallback بتاع الرفع المباشر على R2
 - `POST /api/galleries/:id/upload-confirm` `{keys}` (مالك المعرض بس) → `{added, skipped}` — بيسجّل المفاتيح الموجودة فعلاً في التخزين
 - `DELETE /api/galleries/:id/photos/:fileId`
 - `GET /api/galleries/:id/file/:fileId` — معاينة صورة لصاحب المعرض (لشبكة الصور في صفحة التفاصيل)

@@ -44,6 +44,7 @@ const server = spawn('node', ['server.js'], {
   env: {
     ...process.env, PORT: String(PORT), DB_DRIVER: 'local', STORAGE_DRIVER: 'local',
     DATA_DIR: DATA, SESSION_SECRET: 'test-secret', CRON_SECRET: 'test-cron-secret',
+    ADMIN_SETUP_KEY: 'test-admin-setup-key',
     // OAuth stub endpoints (local fake Google / Facebook).
     GOOGLE_CLIENT_ID: 'test-google-client-id',
     GOOGLE_CLIENT_SECRET: 'test-google-secret',
@@ -253,6 +254,23 @@ try {
   check('upload-confirm without token rejected (401)', r.status === 401);
   r = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: [u0.key] }, token2);
   check('upload-confirm cross-owner rejected (403)', r.status === 403);
+  // --- same-origin fallback URL (R2 bucket without CORS) ---
+  // A file that fails the direct presigned PUT (browser blocks it when
+  // the bucket has no CORS config) is retried through this URL.
+  r = await json('POST', '/api/galleries', { title: 'تجربة البديل', password: 'abcd', expiresInDays: 30 }, token1);
+  const fbG = await r.json();
+  check('fallback-test gallery created (201)', r.status === 201);
+  r = await json('POST', `/api/galleries/${fbG.id}/upload-urls`, { files: [{ name: 'fb.jpg', size: 10, type: 'image/jpeg' }] }, token1);
+  const fbBody = await r.json();
+  const fb = fbBody.urls?.[0];
+  check('upload-urls returns a same-origin fallbackUrl per file', r.status === 200 && typeof fb?.fallbackUrl === 'string'
+    && fb.fallbackUrl.includes('/api/upload-put') && fb.fallbackUrl.includes('sig=') && fb.fallbackUrl.includes('exp=')
+    && fb.fallbackUrl.includes('key=' + encodeURIComponent(fb.key)), JSON.stringify(fb));
+  const putFb = await fetch(fb.fallbackUrl, { method: 'PUT', headers: { 'Content-Type': fb.contentType }, body: jpeg(1) });
+  check('fallbackUrl PUT succeeds end-to-end (HMAC token)', putFb.ok, `status=${putFb.status}`);
+  r = await json('POST', `/api/galleries/${fbG.id}/upload-confirm`, { keys: [fb.key] }, token1);
+  const fbConf = await r.json();
+  check('file uploaded via fallbackUrl confirms (added 1)', r.status === 201 && fbConf.added.length === 1, JSON.stringify(fbConf));
   // owner preview + list count
   r = await fetch(`${BASE}/api/galleries/${gid}/file/${fileIds[0]}`, { headers: { 'Authorization': 'Bearer ' + token1 } });
   check('owner photo preview (200)', r.status === 200, `bytes=${(await r.arrayBuffer()).byteLength}`);
@@ -325,6 +343,16 @@ try {
   check('cleanup without secret rejected (401)', r.status === 401, `got ${r.status}`);
   r = await fetch(`${BASE}/api/cron/cleanup`, { headers: { 'Authorization': 'Bearer wrong-secret' } });
   check('cleanup with wrong secret rejected (401)', r.status === 401, `got ${r.status}`);
+  // One-time R2 CORS fix endpoint: no ADMIN_SETUP_KEY on server2 -> 503;
+  // local driver has no bucket CORS -> 501 even with the right key.
+  r = await fetch(`${BASE2}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  check('fix-r2-cors without ADMIN_SETUP_KEY configured (503)', r.status === 503, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  check('fix-r2-cors without key rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': 'wrong-key' }, body: '{}' });
+  check('fix-r2-cors with wrong key rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/admin/fix-r2-cors`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': 'test-admin-setup-key' }, body: '{}' });
+  check('fix-r2-cors on local driver is not applicable (501)', r.status === 501, `got ${r.status}`);
 
   // Expired gallery with files + an open event + a favorite + a testimonial.
   r = await json('POST', '/api/galleries', { title: 'ينتهي ويتمسح', password: 'abcd', expiresInHours: 0.001 }, token1);
@@ -797,6 +825,13 @@ try {
   check('css makes the site full-width (1520px containers)', clientCss.includes('.wrap { max-width: 1520px') && clientCss.includes('.pub { text-align: center; max-width: 1520px') && clientCss.includes('#view { padding: 36px 0 64px'));
   check('css gives session photos proper cover sizing in tiles/mosaic', clientCss.includes('.join-tile img') && clientCss.includes('.ex-strip-tile img') && clientCss.includes('.ex-tile img') && clientCss.includes('.ex-cover-ph img') && clientCss.includes('object-fit: cover'));
   check('css has per-file live upload progress rows', clientCss.includes('.up-active') && clientCss.includes('.up-file') && clientCss.includes('.up-file-pct') && clientJs.includes('up-active') && clientJs.includes('up-file-pct'));
+
+  // --- upload fallback (R2 without CORS) + Content-Type hardening ---
+  check('client tries direct PUT then same-origin fallback (fallbackUrl)', clientJs.includes('fallbackUrl: urls[i].fallbackUrl') && clientJs.includes('putFile(job, job.url)') && clientJs.includes('putFile(job, job.fallbackUrl)') && clientJs.includes('same-origin fallback'));
+  check('client sends exactly the server-returned Content-Type', clientJs.includes('contentType: urls[i].contentType') && clientJs.includes('signed with it'));
+  const serverJs = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const storageJs = fs.readFileSync(new URL('../lib/storage.js', import.meta.url), 'utf8');
+  check('server issues fallbackUrl per file + TEMPORARY fix-r2-cors endpoint (R2 CORS rules)', serverJs.includes('fallbackUrl') && serverJs.includes('/api/admin/fix-r2-cors') && serverJs.includes('ADMIN_SETUP_KEY') && serverJs.includes('TEMPORARY') && serverJs.includes('https://shotak.codersapp.site') && serverJs.includes('MaxAgeSeconds') && storageJs.includes('PutBucketCorsCommand') && storageJs.includes('setBucketCors'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;
