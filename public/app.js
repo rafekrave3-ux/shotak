@@ -94,8 +94,8 @@
   const ICO_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14"/><path d="M6 12l6 6 6-6"/></svg>';
   const ICO_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 
-  // ---- bilingual UI (landing + public gallery page) ----
-  // Small dictionary for the UI strings on those two pages. User content
+  // ---- bilingual UI (the whole app) ----
+  // Small dictionary for every UI string in the app. User content
   // (gallery titles, reviews, names) is never translated — it stays
   // exactly as written. Default Arabic; the choice persists in
   // localStorage and flips the page direction (RTL/LTR).
@@ -152,6 +152,130 @@
       ct_sent: 'وصلت رسالتك! شكراً — هنرد عليك قريب.',
       ft_tag: 'شوتك — تسليم الصور للمصورين',
       ft_about: 'عن شوتك', ft_privacy: 'الخصوصية', ft_terms: 'الشروط',
+      // document + generic
+      doc_title: 'شوتك — ابعت صورك بطيّارة',
+      doc_desc: 'شوتك — موقع تسليم الصور للمصورين: جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ. الصور الأصلية بجودتها الكاملة.',
+      brand: 'شوتك', nav_menu: 'القائمة',
+      loading: 'جارٍ التحميل…', delete_btn: 'حذف', copied: 'تم النسخ',
+      err_http: 'خطأ {status}',
+      // relative time + file sizes
+      rel_now: 'الآن', rel_min: 'منذ {n} دقيقة', rel_hour: 'منذ {n} ساعة',
+      rel_yesterday: 'أمس', rel_days: 'منذ {n} أيام',
+      size_mb: ' م.ب', size_kb: ' ك.ب', size_b: ' بايت',
+      // social sign-in
+      soc_google: 'دخول بجوجل', soc_facebook: 'دخول بفيسبوك', soc_or: 'أو',
+      ph_password_min: '٨ أحرف على الأقل',
+      // examples demo
+      ex_demo_badge: 'معرض تجريبي — مثال توضيحي', scroll_photos: 'انزل للصور',
+      ex_rev_sara_1: 'أحلى صور فرح شفتها — كل صورة أحلى من اللي قبلها.',
+      ex_rev_sara_2: 'التحميل كان سريع والجودة ممتازة.',
+      // dashboard
+      dash_title: 'معارضي', dash_sub: 'كل جلسة تصوير ليها معرض خاص بلينك وباسوورد.',
+      dash_photos: '{n} صورة', dash_expires: 'ينتهي {date}',
+      badge_expired: 'منتهي', badge_active: 'نشط',
+      copy_link: 'نسخ اللينك', open_gallery: 'فتح المعرض',
+      dash_new_title: 'معرض جديد',
+      dash_new_sub: 'اعمل معرض لجلسة تصوير جديدة وشارك لينكه مع العميل.',
+      f_title: 'عنوان المعرض', f_groom: 'اسم العريس', f_bride: 'اسم العروسة',
+      f_password: 'باسوورد العميل', f_duration: 'المدة',
+      ph_title_ex: 'مثال: فرح أحمد وسارة', ph_groom_ex: 'اختياري — مثال: أحمد',
+      ph_bride_ex: 'اختياري — مثال: سارة', ph_password_min4: '٤ أحرف على الأقل',
+      dur_7: '٧ أيام', dur_30: '٣٠ يوم', dur_90: '٩٠ يوم',
+      create_gallery: 'إنشاء المعرض',
+      dash_empty: 'لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆',
+      toast_gallery_created: 'تم إنشاء المعرض — انسخ لينكه وابعته للعميل',
+      toast_gallery_created_copied: 'تم إنشاء المعرض — اللينك اتنسخ',
+      toast_link_copied: 'اللينك اتنسخ — ابعته للعميل',
+      confirm_del_gallery: 'تحذف المعرض ده نهائياً بكل صوره؟',
+      toast_cloud_fail_gallery: 'تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا',
+      toast_gallery_deleted: 'تم حذف المعرض',
+      // activity
+      act_title: 'آخر النشاطات',
+      act_empty: 'لا يوجد نشاط بعد — أول ما عميل يفتح معرض أو يحمّل صورة هتشوفه هنا.',
+      act_today: 'اليوم ({n})',
+      act_open: 'فتح معرض «{title}»',
+      act_dl_photo: 'حمّل صورة من معرض «{title}»',
+      act_dl_photo_named: 'حمّل صورة «{file}» من معرض «{title}»',
+      act_zip: 'حمّل كل صور معرض «{title}» (ZIP)',
+      // gallery detail
+      back_galleries: '← رجوع للمعارض', copy_client_link: 'نسخ لينك العميل',
+      up_title: 'رفع صور',
+      up_sub: 'الصور بتتحفظ بجودتها الكاملة من غير ضغط، وبتترفع مباشرة للتخزين — ٤ صور في نفس الوقت، فالرفع أسرع بكتير. اختار لحد ٢٠٠ صورة في المرة (كل صورة لحد ٢٥ م.ب).',
+      up_pick: 'اختار صور من جهازك',
+      up_drop_hint: 'أو اسحب الصور هنا — لحد ٢٠٠ صورة في المرة',
+      gd_details: 'بيانات المعرض',
+      gd_details_sub: 'اسم العريس والعروسة بيظهروا كعنوان كبير على غلاف المعرض.',
+      ph_optional: 'اختياري', save_details: 'حفظ البيانات',
+      cover_title: 'صورة الغلاف',
+      cover_sub: 'ارفع صورة خاصة للغلاف — هتظهر على غلاف المعرض بدل أول صورة في الألبوم. صورة واحدة بس، لحد ٢٥ م.ب.',
+      font_title: 'خط اسم العرسان',
+      font_sub: 'اختار خط عنوان الغلاف — كل خط معروض باسمه.',
+      up_too_many: 'اختارت {n} صورة — الحد الأقصى {max} في المرة، هنرفع أول {max} بس',
+      up_picked: 'اخترت {n} من {max}', up_preparing: 'جارٍ تجهيز الرفع…',
+      up_start_fail: 'تعذّر بدء الرفع: {err}',
+      up_progress: 'جارٍ رفع {done} / {total}',
+      up_done_base: 'اترفع {n} من {total}', up_done_failed: ' — وفشل {n}',
+      up_done_skipped: ' — وتخطينا {n}', up_failed_more: '…و {n} صورة تانية',
+      up_confirm_fail: 'اترفعت الصور بس التأكيد فشل: {err}',
+      toast_details_saved: 'تم حفظ بيانات المعرض', toast_font_changed: 'تم تغيير خط الغلاف',
+      // favorites + testimonials (owner view)
+      fav_title: 'اختيارات العملاء',
+      fav_empty: 'لسه مفيش عميل اختار صور من المعرض ده — أول ما عميل يعلّم على صورة بالقلب هتشوفها هنا.',
+      fav_sub: 'الصور اللي العملاء علّموا عليها كمفضلة في المعرض ده.',
+      fav_client: 'عميل {i} — اختار {n} صورة',
+      testi_empty: 'لسه مفيش آراء — أول ما عميل يكتب رأيه هيظهر هنا ككارت جاهز للستوري.',
+      testi_sub: 'كروت جاهزة للستوري — حمّلها كصورة وانشرها عندك.',
+      testi_copy: 'نسخ النص', testi_dl: 'تحميل كصورة',
+      confirm_del_testi: 'تحذف الرأي ده؟', toast_testi_deleted: 'تم حذف الرأي',
+      toast_testi_copied: 'تم نسخ الرأي', anon_client: 'عميل',
+      toast_story_fail: 'تعذر إنشاء الصورة', toast_story_dl: 'تم تحميل كارت الستوري',
+      err_upload_photo: 'تعذّر رفع الصورة', err_confirm_photo: 'تعذّر تأكيد رفع الصورة',
+      // files + cover section
+      files_empty: 'لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆',
+      aria_dl_photo: 'تحميل الصورة', aria_del_photo: 'حذف الصورة',
+      aria_pick_album: 'اختيار للألبوم', aria_fav: 'مفضلة',
+      confirm_del_photo: 'تحذف الصورة دي من المعرض؟',
+      toast_cloud_fail_photo: 'تعذّر حذف الصورة من السحابة — ستُعاد المحاولة تلقائيًا',
+      toast_photo_deleted: 'تم حذف الصورة',
+      cover_now: 'الغلاف الحالي: {file}',
+      cover_none: 'لسه مفيش صورة غلاف مخصصة — الغلاف الحالي أول صورة في المعرض.',
+      cover_pick: 'اختار صورة الغلاف', cover_upload: 'ارفع صورة غلاف',
+      cover_remove: 'إزالة الغلاف', cover_need_file: 'اختار صورة الأول',
+      cover_need_image: 'اختار صورة (JPG أو PNG أو WebP)',
+      cover_too_big: 'الصورة أكبر من ٢٥ م.ب',
+      cover_uploading: 'جارٍ رفع صورة الغلاف…',
+      cover_uploading_pct: 'جارٍ رفع صورة الغلاف… {pct}٪',
+      toast_cover_set: 'تم تعيين صورة الغلاف',
+      confirm_cover_remove: 'تشيل صورة الغلاف؟ هيرجع الغلاف لأول صورة في المعرض.',
+      toast_cover_removed: 'تم إزالة صورة الغلاف',
+      // settings
+      set_sub: 'اسمك وشعارك — الشعار بيظهر على صفحة تحميل العميل.',
+      set_save_name: 'حفظ الاسم', set_logo_title: 'الشعار',
+      set_logo_sub: 'شعارك بيظهر كبير فوق صفحة تحميل العميل. صورة JPG أو PNG أو WebP لحد ٢ م.ب.',
+      set_logo_now_alt: 'الشعار الحالي',
+      set_logo_none: 'لسه مفيش شعار — ارفع شعارك وهيظهر لعملائك.',
+      set_logo_pick: 'اختار صورة الشعار', set_logo_preview_alt: 'معاينة الشعار',
+      set_save_logo: 'حفظ الشعار', set_social_title: 'روابط التواصل',
+      set_social_sub: 'روابطك بتظهر تحت كل معرض من معارضك — العميل يقدر يتابعك منها. اكتب الرابط كامل أو اسم الحساب، وسيب اللي مش عايزه فاضي.',
+      soc_instagram: 'إنستجرام', soc_facebook_label: 'فيسبوك', soc_tiktok: 'تيك توك',
+      soc_whatsapp: 'واتساب', soc_website: 'الموقع',
+      ph_instagram: 'instagram.com/اسمك أو @اسمك', ph_facebook: 'facebook.com/اسمك',
+      ph_tiktok: 'tiktok.com/@اسمك', ph_whatsapp: 'رقمك أو wa.me/رقمك',
+      ph_website: 'https://موقعك.com', set_save_social: 'حفظ الروابط',
+      toast_social_saved: 'تم حفظ الروابط — هتظهر تحت معارضك',
+      toast_name_saved: 'تم حفظ الاسم',
+      toast_logo_saved: 'تم حفظ الشعار — هيظهر على صفحة العميل',
+      // public gallery
+      pub_not_found: 'المعرض غير موجود', pub_home_link: 'شوتك — الرئيسية',
+      pub_logo_alt: 'شعار {name}',
+      testi_need_text: 'اكتب رأيك الأول', toast_testi_thanks: 'شكراً لرأيك! ❤',
+      // OAuth return errors
+      oauth_not_configured: 'الدخول بالسوشيال مش متفعل لسه — استخدم الإيميل وكلمة السر',
+      oauth_no_email: 'حساب فيسبوك ده مفيهوش إيميل — ضيف إيميل لحسابك وحاول تاني',
+      oauth_bad_state: 'انتهت صلاحية محاولة الدخول — حاول تاني',
+      oauth_bad_origin: 'الدخول بالسوشيال مش مسموح من العنوان ده',
+      oauth_failed: 'الدخول بالسوشيال فشل — حاول تاني أو استخدم الإيميل',
+
     },
     en: {
       nav_home: 'Home', nav_examples: 'Examples', nav_contact: 'Contact',
@@ -205,6 +329,130 @@
       ct_sent: 'Message received! Thank you — we will reply soon.',
       ft_tag: 'Shotak — photo delivery for photographers',
       ft_about: 'About Shotak', ft_privacy: 'Privacy', ft_terms: 'Terms',
+      // document + generic
+      doc_title: 'Shotak — Send your photos by paper plane',
+      doc_desc: 'Shotak — photo delivery for photographers: your session reaches your client with a link and password, fast and hassle-free. Originals at full quality.',
+      brand: 'Shotak', nav_menu: 'Menu',
+      loading: 'Loading…', delete_btn: 'Delete', copied: 'Copied',
+      err_http: 'Error {status}',
+      // relative time + file sizes
+      rel_now: 'Just now', rel_min: '{n} min ago', rel_hour: '{n} hr ago',
+      rel_yesterday: 'Yesterday', rel_days: '{n} days ago',
+      size_mb: ' MB', size_kb: ' KB', size_b: ' B',
+      // social sign-in
+      soc_google: 'Sign in with Google', soc_facebook: 'Sign in with Facebook', soc_or: 'or',
+      ph_password_min: 'At least 8 characters',
+      // examples demo
+      ex_demo_badge: 'Demo gallery — sample', scroll_photos: 'Scroll to photos',
+      ex_rev_sara_1: 'The most beautiful wedding photos I have ever seen — every photo better than the last.',
+      ex_rev_sara_2: 'Download was fast and the quality is excellent.',
+      // dashboard
+      dash_title: 'My galleries', dash_sub: 'Every photo session has its own gallery with a link and password.',
+      dash_photos: '{n} photos', dash_expires: 'Expires {date}',
+      badge_expired: 'Expired', badge_active: 'Active',
+      copy_link: 'Copy link', open_gallery: 'Open gallery',
+      dash_new_title: 'New gallery',
+      dash_new_sub: 'Create a gallery for a new photo session and share its link with your client.',
+      f_title: 'Gallery title', f_groom: 'Groom’s name', f_bride: 'Bride’s name',
+      f_password: 'Client password', f_duration: 'Duration',
+      ph_title_ex: 'Example: Ahmed & Sara’s wedding', ph_groom_ex: 'Optional — e.g. Ahmed',
+      ph_bride_ex: 'Optional — e.g. Sara', ph_password_min4: 'At least 4 characters',
+      dur_7: '7 days', dur_30: '30 days', dur_90: '90 days',
+      create_gallery: 'Create gallery',
+      dash_empty: 'No galleries yet — create your first gallery for a photo session above 👆',
+      toast_gallery_created: 'Gallery created — copy its link and send it to your client',
+      toast_gallery_created_copied: 'Gallery created — link copied',
+      toast_link_copied: 'Link copied — send it to your client',
+      confirm_del_gallery: 'Delete this gallery permanently with all its photos?',
+      toast_cloud_fail_gallery: 'Some photos could not be deleted from the cloud — it will be retried automatically',
+      toast_gallery_deleted: 'Gallery deleted',
+      // activity
+      act_title: 'Recent activity',
+      act_empty: 'No activity yet — when a client opens a gallery or downloads a photo you will see it here.',
+      act_today: 'Today ({n})',
+      act_open: 'Opened gallery “{title}”',
+      act_dl_photo: 'Downloaded a photo from gallery “{title}”',
+      act_dl_photo_named: 'Downloaded photo “{file}” from gallery “{title}”',
+      act_zip: 'Downloaded all photos of gallery “{title}” (ZIP)',
+      // gallery detail
+      back_galleries: '← Back to galleries', copy_client_link: 'Copy client link',
+      up_title: 'Upload photos',
+      up_sub: 'Photos are kept at full quality with no compression, and upload straight to storage — 4 at a time, so uploading is much faster. Pick up to 200 photos at once (each up to 25 MB).',
+      up_pick: 'Choose photos from your device',
+      up_drop_hint: 'Or drag photos here — up to 200 at a time',
+      gd_details: 'Gallery details',
+      gd_details_sub: 'The groom’s and bride’s names appear as the big title on the gallery cover.',
+      ph_optional: 'Optional', save_details: 'Save details',
+      cover_title: 'Cover photo',
+      cover_sub: 'Upload a special cover photo — it will appear on the gallery cover instead of the first photo. One photo only, up to 25 MB.',
+      font_title: 'Couple names font',
+      font_sub: 'Choose the cover title font — each font is shown in its own style.',
+      up_too_many: 'You selected {n} photos — the max is {max} at a time, we will upload the first {max} only',
+      up_picked: 'Selected {n} of {max}', up_preparing: 'Preparing upload…',
+      up_start_fail: 'Could not start the upload: {err}',
+      up_progress: 'Uploading {done} / {total}',
+      up_done_base: 'Uploaded {n} of {total}', up_done_failed: ' — {n} failed',
+      up_done_skipped: ' — skipped {n}', up_failed_more: '…and {n} more photos',
+      up_confirm_fail: 'Photos uploaded but confirmation failed: {err}',
+      toast_details_saved: 'Gallery details saved', toast_font_changed: 'Cover font changed',
+      // favorites + testimonials (owner view)
+      fav_title: 'Client picks',
+      fav_empty: 'No client has picked photos from this gallery yet — when a client hearts a photo you will see it here.',
+      fav_sub: 'The photos clients marked as favorites in this gallery.',
+      fav_client: 'Client {i} — picked {n} photos',
+      testi_empty: 'No reviews yet — when a client writes a review it will appear here as a story-ready card.',
+      testi_sub: 'Story-ready cards — download them as images and post them.',
+      testi_copy: 'Copy text', testi_dl: 'Download as image',
+      confirm_del_testi: 'Delete this review?', toast_testi_deleted: 'Review deleted',
+      toast_testi_copied: 'Review copied', anon_client: 'Client',
+      toast_story_fail: 'Could not create the image', toast_story_dl: 'Story card downloaded',
+      err_upload_photo: 'Could not upload the photo', err_confirm_photo: 'Could not confirm the photo upload',
+      // files + cover section
+      files_empty: 'No photos in this gallery yet — upload the first photos above 👆',
+      aria_dl_photo: 'Download photo', aria_del_photo: 'Delete photo',
+      aria_pick_album: 'Pick for album', aria_fav: 'Favorite',
+      confirm_del_photo: 'Delete this photo from the gallery?',
+      toast_cloud_fail_photo: 'Could not delete the photo from the cloud — it will be retried automatically',
+      toast_photo_deleted: 'Photo deleted',
+      cover_now: 'Current cover: {file}',
+      cover_none: 'No custom cover photo yet — the cover is currently the first photo in the gallery.',
+      cover_pick: 'Choose a cover photo', cover_upload: 'Upload cover photo',
+      cover_remove: 'Remove cover', cover_need_file: 'Choose a photo first',
+      cover_need_image: 'Choose a photo (JPG, PNG or WebP)',
+      cover_too_big: 'Photo is larger than 25 MB',
+      cover_uploading: 'Uploading cover photo…',
+      cover_uploading_pct: 'Uploading cover photo… {pct}%',
+      toast_cover_set: 'Cover photo set',
+      confirm_cover_remove: 'Remove the cover photo? The cover will go back to the first photo in the gallery.',
+      toast_cover_removed: 'Cover photo removed',
+      // settings
+      set_sub: 'Your name and logo — the logo appears on the client download page.',
+      set_save_name: 'Save name', set_logo_title: 'Logo',
+      set_logo_sub: 'Your logo appears large at the top of the client download page. A JPG, PNG or WebP image up to 2 MB.',
+      set_logo_now_alt: 'Current logo',
+      set_logo_none: 'No logo yet — upload your logo and it will appear for your clients.',
+      set_logo_pick: 'Choose a logo image', set_logo_preview_alt: 'Logo preview',
+      set_save_logo: 'Save logo', set_social_title: 'Social links',
+      set_social_sub: 'Your links appear under each of your galleries — clients can follow you from them. Write the full link or the account name, and leave blank what you do not want.',
+      soc_instagram: 'Instagram', soc_facebook_label: 'Facebook', soc_tiktok: 'TikTok',
+      soc_whatsapp: 'WhatsApp', soc_website: 'Website',
+      ph_instagram: 'instagram.com/yourname or @yourname', ph_facebook: 'facebook.com/yourname',
+      ph_tiktok: 'tiktok.com/@yourname', ph_whatsapp: 'Your number or wa.me/yournumber',
+      ph_website: 'https://yoursite.com', set_save_social: 'Save links',
+      toast_social_saved: 'Links saved — they will appear under your galleries',
+      toast_name_saved: 'Name saved',
+      toast_logo_saved: 'Logo saved — it will appear on the client page',
+      // public gallery
+      pub_not_found: 'Gallery not found', pub_home_link: 'Shotak — Home',
+      pub_logo_alt: '{name} logo',
+      testi_need_text: 'Write your review first', toast_testi_thanks: 'Thank you for your review! ❤',
+      // OAuth return errors
+      oauth_not_configured: 'Social sign-in is not enabled yet — use your email and password',
+      oauth_no_email: 'This Facebook account has no email — add an email to your account and try again',
+      oauth_bad_state: 'Your sign-in attempt expired — try again',
+      oauth_bad_origin: 'Social sign-in is not allowed from this address',
+      oauth_failed: 'Social sign-in failed — try again or use email',
+
     },
   };
   let lang = 'ar';
@@ -217,6 +465,11 @@
   function applyLangAttrs() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('doc_title');
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', t('doc_desc'));
+    const navToggleBtn = document.getElementById('nav-toggle');
+    if (navToggleBtn) navToggleBtn.setAttribute('aria-label', t('nav_menu'));
     applyFooterLang();
   }
   function applyFooterLang() {
@@ -240,7 +493,7 @@
     if (token) headers['Authorization'] = 'Bearer ' + token;
     const res = await fetch(path, { ...(opts || {}), headers: { ...headers, ...((opts || {}).headers || {}) } });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || ('خطأ ' + res.status));
+    if (!res.ok) throw new Error(data.error || t('err_http', { status: res.status }));
     return data;
   }
 
@@ -250,7 +503,7 @@
     if (token) headers['Authorization'] = 'Bearer ' + token;
     const res = await fetch(path, { method: method || 'POST', headers, body: formData });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || ('خطأ ' + res.status));
+    if (!res.ok) throw new Error(data.error || t('err_http', { status: res.status }));
     return data;
   }
 
@@ -275,13 +528,13 @@
   function relTime(iso) {
     const diff = Date.now() - new Date(iso).getTime();
     const m = Math.floor(diff / 60000);
-    if (m < 1) return 'الآن';
-    if (m < 60) return 'منذ ' + m + ' دقيقة';
+    if (m < 1) return t('rel_now');
+    if (m < 60) return t('rel_min', { n: m });
     const h = Math.floor(m / 60);
-    if (h < 24) return 'منذ ' + h + ' ساعة';
+    if (h < 24) return t('rel_hour', { n: h });
     const days = Math.floor(h / 24);
-    if (days === 1) return 'أمس';
-    if (days < 7) return 'منذ ' + days + ' أيام';
+    if (days === 1) return t('rel_yesterday');
+    if (days < 7) return t('rel_days', { n: days });
     return fmtDate(iso);
   }
 
@@ -308,13 +561,13 @@
 
   function fmtSize(bytes) {
     const n = Number(bytes || 0);
-    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' م.ب';
-    if (n >= 1024) return Math.round(n / 1024) + ' ك.ب';
-    return n + ' بايت';
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + t('size_mb');
+    if (n >= 1024) return Math.round(n / 1024) + t('size_kb');
+    return n + t('size_b');
   }
 
   function copyText(text, msg) {
-    const done = () => toast(msg || 'تم النسخ');
+    const done = () => toast(msg || t('copied'));
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
     } else fallbackCopy(text, done);
@@ -405,10 +658,10 @@
 
   function socialButtonsHtml(p) {
     const btns = [];
-    if (p.google) btns.push('<a class="btn-social google" href="/api/auth/google">' + GOOGLE_SVG + '<span>دخول بجوجل</span></a>');
-    if (p.facebook) btns.push('<a class="btn-social facebook" href="/api/auth/facebook">' + FACEBOOK_SVG + '<span>دخول بفيسبوك</span></a>');
+    if (p.google) btns.push('<a class="btn-social google" href="/api/auth/google">' + GOOGLE_SVG + '<span>' + esc(t('soc_google')) + '</span></a>');
+    if (p.facebook) btns.push('<a class="btn-social facebook" href="/api/auth/facebook">' + FACEBOOK_SVG + '<span>' + esc(t('soc_facebook')) + '</span></a>');
     if (!btns.length) return '';
-    return '<div class="social-divider"><span>أو</span></div><div class="social-btns">' + btns.join('') + '</div>';
+    return '<div class="social-divider"><span>' + esc(t('soc_or')) + '</span></div><div class="social-btns">' + btns.join('') + '</div>';
   }
 
   async function loadSocialButtons() {
@@ -447,7 +700,7 @@
           '<form id="f-signup">' +
             '<label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" placeholder="' + esc(t('label_name')) + '"></label>' +
             '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
-            '<label>' + esc(t('label_password')) + '<input type="password" name="password" required minlength="8" placeholder="٨ أحرف على الأقل"></label>' +
+            '<label>' + esc(t('label_password')) + '<input type="password" name="password" required minlength="8" placeholder="' + esc(t('ph_password_min')) + '"></label>' +
             '<p class="err" id="e-signup"></p>' +
             '<button class="btn accent" type="submit">' + esc(t('signup_btn')) + '</button>' +
           '</form><div class="social-slot" id="social-signup"></div></div>' +
@@ -502,7 +755,7 @@
     { slug: 'sara-omar', bride: 'Sara', groom: 'Omar', kind: 'Wedding', font: 'Great Vibes', sections: ['Ceremony', 'Photoshoot'],
       cover: 'photo-1520854221256-17451cc331bf',
       photos: ['photo-1522673607200-164d1b6ce486', 'photo-1532712938310-34cb3982ef74', 'photo-1465495976277-4387d4b0b4c6', 'photo-1523438885200-e635ba2c371e', 'photo-1494774157365-9e04c6720e47', 'photo-1606800052052-a08af7148866', 'photo-1595407753234-0882f1e77954', 'photo-1522098543979-ffc7f79a56c4', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac', 'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2'],
-      reviews: [{ name: 'Laila', rating: 5, text: 'أحلى صور فرح شفتها — كل صورة أحلى من اللي قبلها.' }, { name: 'Karim', rating: 4, text: 'التحميل كان سريع والجودة ممتازة.' }] },
+      reviews: [{ name: 'Laila', rating: 5, textKey: 'ex_rev_sara_1' }, { name: 'Karim', rating: 4, textKey: 'ex_rev_sara_2' }] },
     { slug: 'layla-karim', bride: 'Layla', groom: 'Karim', kind: 'Engagement', font: 'Marcellus', sections: ['Engagement', 'Photoshoot'],
       cover: 'photo-1595407753234-0882f1e77954',
       photos: ['photo-1522098543979-ffc7f79a56c4', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac', 'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2', 'photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf', 'photo-1522673607200-164d1b6ce486'],
@@ -546,7 +799,7 @@
     const avgStars = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg));
     view.innerHTML =
       '<div class="pub">' +
-        '<p><span class="badge">معرض تجريبي — مثال توضيحي</span></p>' +
+        '<p><span class="badge">' + esc(t('ex_demo_badge')) + '</span></p>' +
         '<section class="pub-hero">' +
           '<div class="pub-hero-photo"><div class="ex-cover-ph">' + sessionImg(d.cover, 1200, d.bride + ' & ' + d.groom) + '</div></div>' +
           '<div class="pub-hero-panel"><div class="pub-hero-frame">' +
@@ -554,12 +807,12 @@
             '<h1 class="pub-hero-title pub-hero-title-latin" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</h1>' +
             '<p class="pub-hero-sub">' + esc(d.kind) + ' · 12 ' + esc(t('pub_photos')) + '</p>' +
           '</div></div>' +
-          '<button class="pub-hero-scroll" type="button" aria-label="انزل للصور">⌄</button>' +
+          '<button class="pub-hero-scroll" type="button" aria-label="' + esc(t('scroll_photos')) + '">⌄</button>' +
         '</section>' +
         '<div class="pubgrid">' + tiles + '</div>' +
         '<div class="reviews section-card"><h2>' + esc(t('pub_reviews_title')) + '</h2>' +
           '<div class="reviews-avg"><span class="review-stars big">' + avgStars + '</span><span>' + avg + ' · ' + esc(t('pub_reviews_count', { n: d.reviews.length })) + '</span></div>' +
-          '<div class="reviews-list">' + d.reviews.map((r) => '<div class="review-card"><div class="review-head"><span class="review-name">' + esc(r.name) + '</span><span class="review-stars">' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) + '</span></div><p class="review-text">' + esc(r.text) + '</p></div>').join('') + '</div></div>' +
+          '<div class="reviews-list">' + d.reviews.map((r) => '<div class="review-card"><div class="review-head"><span class="review-name">' + esc(r.name) + '</span><span class="review-stars">' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) + '</span></div><p class="review-text">' + esc(r.textKey ? t(r.textKey) : r.text) + '</p></div>').join('') + '</div></div>' +
         '<div id="pub-banner">' + pubBannerHtml() + '</div>' +
       '</div>';
     const scrollBtn = document.querySelector('.pub-hero-scroll');
@@ -593,7 +846,7 @@
 
   // ---- dashboard ----
   async function renderDashboard() {
-    view.innerHTML = '<div class="page-head"><div><h1>معارضي</h1><p>كل جلسة تصوير ليها معرض خاص بلينك وباسوورد.</p></div></div><div id="dash-body"><p class="hint">جارٍ التحميل…</p></div>';
+    view.innerHTML = '<div class="page-head"><div><h1>' + esc(t('dash_title')) + '</h1><p>' + esc(t('dash_sub')) + '</p></div></div><div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
     const body = document.getElementById('dash-body');
     let data;
     try {
@@ -606,26 +859,26 @@
       const expired = Date.now() > new Date(g.expires_at).getTime();
       return '<article class="gcard">' +
         '<h3>' + esc(g.title) + '</h3>' +
-        '<p class="meta">' + g.file_count + ' صورة · ينتهي ' + fmtDate(g.expires_at) + ' ' +
-          (expired ? '<span class="badge expired">منتهي</span>' : '<span class="badge">نشط</span>') + '</p>' +
+        '<p class="meta">' + esc(t('dash_photos', { n: g.file_count })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + ' ' +
+          (expired ? '<span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '<span class="badge">' + esc(t('badge_active')) + '</span>') + '</p>' +
         '<div class="actions">' +
-          '<button class="btn sm" data-copy-link="' + esc(g.link) + '">نسخ اللينك</button>' +
-          '<a class="btn sm ghost" href="#/gallery/' + g.id + '">فتح المعرض</a>' +
-          '<button class="btn sm danger" data-del="' + g.id + '">حذف</button>' +
+          '<button class="btn sm" data-copy-link="' + esc(g.link) + '">' + esc(t('copy_link')) + '</button>' +
+          '<a class="btn sm ghost" href="#/gallery/' + g.id + '">' + esc(t('open_gallery')) + '</a>' +
+          '<button class="btn sm danger" data-del="' + g.id + '">' + esc(t('delete_btn')) + '</button>' +
         '</div></article>';
     }).join('');
     body.innerHTML =
-      '<div class="card" style="margin-bottom:20px"><h2>معرض جديد</h2><p class="sub">اعمل معرض لجلسة تصوير جديدة وشارك لينكه مع العميل.</p>' +
+      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('dash_new_title')) + '</h2><p class="sub">' + esc(t('dash_new_sub')) + '</p>' +
         '<form id="f-new"><div class="form-row">' +
-          '<div><label>عنوان المعرض<input type="text" name="title" required maxlength="100" placeholder="مثال: فرح أحمد وسارة"></label></div>' +
-          '<div><label>اسم العريس<input type="text" name="groom_name" maxlength="100" placeholder="اختياري — مثال: أحمد"></label></div>' +
-          '<div><label>اسم العروسة<input type="text" name="bride_name" maxlength="100" placeholder="اختياري — مثال: سارة"></label></div>' +
-          '<div><label>باسوورد العميل<input type="text" name="password" required minlength="4" maxlength="32" placeholder="٤ أحرف على الأقل"></label></div>' +
-          '<div><label>المدة<select name="expiresInDays"><option value="7">٧ أيام</option><option value="30" selected>٣٠ يوم</option><option value="90">٩٠ يوم</option></select></label></div>' +
-          '<div style="flex:0 0 auto"><button class="btn accent" type="submit">إنشاء المعرض</button></div>' +
+          '<div><label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" placeholder="' + esc(t('ph_title_ex')) + '"></label></div>' +
+          '<div><label>' + esc(t('f_groom')) + '<input type="text" name="groom_name" maxlength="100" placeholder="' + esc(t('ph_groom_ex')) + '"></label></div>' +
+          '<div><label>' + esc(t('f_bride')) + '<input type="text" name="bride_name" maxlength="100" placeholder="' + esc(t('ph_bride_ex')) + '"></label></div>' +
+          '<div><label>' + esc(t('f_password')) + '<input type="text" name="password" required minlength="4" maxlength="32" placeholder="' + esc(t('ph_password_min4')) + '"></label></div>' +
+          '<div><label>' + esc(t('f_duration')) + '<select name="expiresInDays"><option value="7">' + esc(t('dur_7')) + '</option><option value="30" selected>' + esc(t('dur_30')) + '</option><option value="90">' + esc(t('dur_90')) + '</option></select></label></div>' +
+          '<div style="flex:0 0 auto"><button class="btn accent" type="submit"">' + esc(t('create_gallery')) + '</button></div>' +
         '</div><p class="err" id="e-new"></p></form></div>' +
-      (data.galleries.length ? '<div class="grid">' + cards + '</div>' : '<div class="empty">لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆</div>') +
-      '<div id="activity-wrap" style="margin-top:28px"><p class="hint">جارٍ التحميل…</p></div>';
+      (data.galleries.length ? '<div class="grid">' + cards + '</div>' : '<div class="empty">' + esc(t('dash_empty')) + '</div>') +
+      '<div id="activity-wrap" style="margin-top:28px"><p class="hint">' + esc(t('loading')) + '</p></div>';
 
     document.getElementById('f-new').onsubmit = async (e) => {
       e.preventDefault();
@@ -634,21 +887,21 @@
       errEl.textContent = '';
       try {
         const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
-        toast('تم إنشاء المعرض — انسخ لينكه وابعته للعميل');
-        copyText(d.link, 'تم إنشاء المعرض — اللينك اتنسخ');
+        toast(t('toast_gallery_created'));
+        copyText(d.link, t('toast_gallery_created_copied'));
         renderDashboard();
       } catch (err) { errEl.textContent = err.message; }
     };
     body.querySelectorAll('[data-copy-link]').forEach((b) => {
-      b.onclick = () => copyText(b.getAttribute('data-copy-link'), 'اللينك اتنسخ — ابعته للعميل');
+      b.onclick = () => copyText(b.getAttribute('data-copy-link'), t('toast_link_copied'));
     });
     body.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('تحذف المعرض ده نهائياً بكل صوره؟')) return;
+        if (!confirm(t('confirm_del_gallery'))) return;
         try {
           const del = await api('/api/galleries/' + b.getAttribute('data-del'), { method: 'DELETE' });
-          if (del && del.cloudDeleted === false) toast('تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا');
-          else toast('تم حذف المعرض');
+          if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_gallery'));
+          else toast(t('toast_gallery_deleted'));
           renderDashboard();
         } catch (err) { toast(err.message); }
       };
@@ -664,18 +917,18 @@
     try { data = await api('/api/me/activity'); } catch { wrap.innerHTML = ''; return; }
     const events = data.events || [];
     if (!events.length) {
-      wrap.innerHTML = '<div class="card activity"><h2>آخر النشاطات</h2><p class="sub">لا يوجد نشاط بعد — أول ما عميل يفتح معرض أو يحمّل صورة هتشوفه هنا.</p></div>';
+      wrap.innerHTML = '<div class="card activity"><h2>' + esc(t('act_title')) + '</h2><p class="sub">' + esc(t('act_empty')) + '</p></div>';
       return;
     }
     const today = new Date().toDateString();
     const todayCount = events.filter((e) => new Date(e.created_at).toDateString() === today).length;
     const icons = { open: '👁️', download: '⬇️', zip: '📦' };
     const verbs = {
-      open: (e) => 'فتح معرض «' + e.gallery_title + '»',
-      download: (e) => 'حمّل صورة' + (e.filename ? ' «' + e.filename + '»' : '') + ' من معرض «' + e.gallery_title + '»',
-      zip: (e) => 'حمّل كل صور معرض «' + e.gallery_title + '» (ZIP)',
+      open: (e) => t('act_open', { title: e.gallery_title }),
+      download: (e) => e.filename ? t('act_dl_photo_named', { file: e.filename, title: e.gallery_title }) : t('act_dl_photo', { title: e.gallery_title }),
+      zip: (e) => t('act_zip', { title: e.gallery_title }),
     };
-    wrap.innerHTML = '<div class="card activity"><h2>آخر النشاطات <span class="badge act-chip">اليوم (' + todayCount + ')</span></h2>' +
+    wrap.innerHTML = '<div class="card activity"><h2>' + esc(t('act_title')) + ' <span class="badge act-chip">' + esc(t('act_today', { n: todayCount })) + '</span></h2>' +
       events.map((e) =>
         '<div class="act-row"><span class="ic">' + (icons[e.type] || '•') + '</span>' +
         '<span class="tx">' + esc((verbs[e.type] || (() => ''))(e)) + '</span>' +
@@ -685,12 +938,12 @@
 
   // ---- gallery detail ----
   async function renderGalleryDetail(id) {
-    view.innerHTML = '<p class="hint">جارٍ التحميل…</p>';
+    view.innerHTML = '<p class="hint">' + esc(t('loading')) + '</p>';
     let g;
     try {
       g = await api('/api/galleries/' + id);
     } catch (err) {
-      view.innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a class="back-link" href="#/dashboard">← رجوع للمعارض</a></p>';
+      view.innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>';
       return;
     }
     const expired = Date.now() > new Date(g.expires_at).getTime();
@@ -704,35 +957,35 @@
     const favCounts = {};
     (favSum.byFile || []).forEach((x) => { favCounts[x.file_id] = x.count; });
     view.innerHTML =
-      '<p><a class="back-link" href="#/dashboard">← رجوع للمعارض</a></p>' +
-      '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + g.files.length + ' صورة · ينتهي ' + fmtDate(g.expires_at) + (expired ? ' · <span class="badge expired">منتهي</span>' : '') + '</p></div>' +
-      '<button class="btn sm" id="copy-link">نسخ لينك العميل</button></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>رفع صور</h2><p class="sub">الصور بتتحفظ بجودتها الكاملة من غير ضغط، وبتترفع مباشرة للتخزين — ٤ صور في نفس الوقت، فالرفع أسرع بكتير. اختار لحد ٢٠٠ صورة في المرة (كل صورة لحد ٢٥ م.ب).</p>' +
+      '<p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>' +
+      '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + esc(t('dash_photos', { n: g.files.length })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p></div>' +
+      '<button class="btn sm" id="copy-link">' + esc(t('copy_client_link')) + '</button></div>' +
+      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('up_title')) + '</h2><p class="sub">' + esc(t('up_sub')) + '</p>' +
         '<label class="upload-drop' + (expired ? ' disabled' : '') + '" id="up-drop" for="up-files">' +
           '<span class="up-ic">📤</span>' +
-          '<span class="up-title">اختار صور من جهازك</span>' +
-          '<span class="up-hint">أو اسحب الصور هنا — لحد ٢٠٠ صورة في المرة</span>' +
+          '<span class="up-title">' + esc(t('up_pick')) + '</span>' +
+          '<span class="up-hint">' + esc(t('up_drop_hint')) + '</span>' +
           '<span class="up-picked" id="up-picked"></span>' +
         '</label>' +
         '<input type="file" id="up-files" class="up-input" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
         '<div class="upload-status" id="up-status"></div></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>بيانات المعرض</h2><p class="sub">اسم العريس والعروسة بيظهروا كعنوان كبير على غلاف المعرض.</p>' +
+      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('gd_details')) + '</h2><p class="sub">' + esc(t('gd_details_sub')) + '</p>' +
         '<form id="f-edit-gallery"><div class="form-row">' +
-          '<div><label>عنوان المعرض<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label></div>' +
-          '<div><label>اسم العريس<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="اختياري"></label></div>' +
-          '<div><label>اسم العروسة<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="اختياري"></label></div>' +
-          '<div><label>' + esc(t('pub_album_limit_label')) + '<input type="number" name="album_pick_limit" min="1" max="500" value="' + (g.album_pick_limit == null ? '' : esc(g.album_pick_limit)) + '" placeholder="من غير حد"></label></div>' +
-          '<div style="flex:0 0 auto"><button class="btn" type="submit">حفظ البيانات</button></div>' +
+          '<div><label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label></div>' +
+          '<div><label>' + esc(t('f_groom')) + '<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label></div>' +
+          '<div><label>' + esc(t('f_bride')) + '<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label></div>' +
+          '<div><label>' + esc(t('pub_album_limit_label')) + '<input type="number" name="album_pick_limit" min="1" max="500" value="' + (g.album_pick_limit == null ? '' : esc(g.album_pick_limit)) + '" placeholder="' + esc(t('pub_album_no_limit')) + '"></label></div>' +
+          '<div style="flex:0 0 auto"><button class="btn" type="submit"">' + esc(t('save_details')) + '</button></div>' +
         '</div><p class="hint">' + esc(t('pub_album_limit_hint')) + '</p><p class="err" id="e-edit-gallery"></p></form></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>صورة الغلاف</h2><p class="sub">ارفع صورة خاصة للغلاف — هتظهر على غلاف المعرض بدل أول صورة في الألبوم. صورة واحدة بس، لحد ٢٥ م.ب.</p>' + coverSectionHtml(g) + '</div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>خط اسم العرسان</h2><p class="sub">اختار خط عنوان الغلاف — كل خط معروض باسمه.</p>' +
+      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('cover_title')) + '</h2><p class="sub">' + esc(t('cover_sub')) + '</p>' + coverSectionHtml(g) + '</div>' +
+      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('font_title')) + '</h2><p class="sub">' + esc(t('font_sub')) + '</p>' +
         '<div class="font-pick">' + COVER_FONTS.map((f) => '<button class="font-opt' + (f === (g.cover_font || DEFAULT_COVER_FONT) ? ' on' : '') + '" data-font="' + esc(f) + '" type="button" style="font-family:\'' + esc(f) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(f) + '</button>').join('') + '</div></div>' +
       '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id) + '</div>' +
       '<div id="fav-section">' + favoritesSectionHtml(favSum, g) + '</div>' +
       '<div id="album-section">' + albumPicksSectionHtml(albumSum, g) + '</div>' +
       '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>';
 
-    document.getElementById('copy-link').onclick = () => copyText(g.link, 'اللينك اتنسخ — ابعته للعميل');
+    document.getElementById('copy-link').onclick = () => copyText(g.link, t('toast_link_copied'));
     const input = document.getElementById('up-files');
     const drop = document.getElementById('up-drop');
     const picked = document.getElementById('up-picked');
@@ -751,14 +1004,14 @@
       // trimmed with a clear message, never silently sent as one request.
       let files = selected;
       if (files.length > MAX_SELECT_FILES) {
-        toast('اختارت ' + files.length + ' صورة — الحد الأقصى ' + MAX_SELECT_FILES + ' في المرة، هنرفع أول ' + MAX_SELECT_FILES + ' بس');
+        toast(t('up_too_many', { n: files.length, max: MAX_SELECT_FILES }));
         files = files.slice(0, MAX_SELECT_FILES);
       }
       const status = document.getElementById('up-status');
-      if (picked) picked.textContent = 'اخترت ' + files.length + ' من ' + MAX_SELECT_FILES;
+      if (picked) picked.textContent = t('up_picked', { n: files.length, max: MAX_SELECT_FILES });
       status.innerHTML =
         '<div class="up-progress"><div class="up-progress-bar" id="up-bar" style="width:0%"></div></div>' +
-        '<div class="up-progress-text" id="up-progress-text">جارٍ تجهيز الرفع…</div>' +
+        '<div class="up-progress-text" id="up-progress-text">' + esc(t('up_preparing')) + '</div>' +
         '<div class="up-active" id="up-active"></div>';
       const bar = document.getElementById('up-bar');
       const progText = document.getElementById('up-progress-text');
@@ -773,7 +1026,7 @@
         });
         urls = data.urls;
       } catch (err) {
-        if (progText) progText.textContent = 'تعذّر بدء الرفع: ' + err.message;
+        if (progText) progText.textContent = t('up_start_fail', { err: err.message });
         toast(err.message);
         input.value = '';
         return;
@@ -788,7 +1041,7 @@
       function renderProgress() {
         const inFlight = jobs.reduce((s, j) => s + (j.state === 'uploading' ? j.progress : 0), 0);
         if (bar) bar.style.width = Math.round(((done + failed + inFlight) / files.length) * 100) + '%';
-        if (progText) progText.textContent = 'جارٍ رفع ' + (done + failed) + ' / ' + files.length;
+        if (progText) progText.textContent = t('up_progress', { done: done + failed, total: files.length });
         if (activeEl) {
           activeEl.innerHTML = jobs.filter((j) => j.state === 'uploading').slice(0, UPLOAD_CONCURRENCY).map((j) =>
             '<div class="up-file"><span class="up-file-name">' + esc(j.file.name) + '</span><span class="up-file-pct">' + Math.round(j.progress * 100) + '%</span></div>'
@@ -844,16 +1097,16 @@
           confirmed = (res.added || []).length;
           skipped = res.skipped || [];
         } catch (err) {
-          toast('اترفعت الصور بس التأكيد فشل: ' + err.message);
+          toast(t('up_confirm_fail', { err: err.message }));
         }
       }
-      if (progText) progText.textContent = 'اترفع ' + confirmed + ' من ' + files.length + (failed ? ' — وفشل ' + failed : '') + (skipped.length ? ' — وتخطينا ' + skipped.length : '');
+      if (progText) progText.textContent = t('up_done_base', { n: confirmed, total: files.length }) + (failed ? t('up_done_failed', { n: failed }) : '') + (skipped.length ? t('up_done_skipped', { n: skipped.length }) : '');
       if (activeEl) activeEl.innerHTML = '';
       if (failedNames.length) {
         status.innerHTML += '<div class="up-failed">' + failedNames.slice(0, 10).map((n) => '<div class="bad">✕ ' + esc(n) + '</div>').join('') +
-          (failedNames.length > 10 ? '<div class="bad">…و ' + (failedNames.length - 10) + ' صورة تانية</div>' : '') + '</div>';
+          (failedNames.length > 10 ? '<div class="bad">' + esc(t('up_failed_more', { n: failedNames.length - 10 })) + '</div>' : '') + '</div>';
       }
-      toast('اترفع ' + confirmed + ' من ' + files.length + (failed ? ' — وفشل ' + failed : ''));
+      toast(t('up_done_base', { n: confirmed, total: files.length }) + (failed ? t('up_done_failed', { n: failed }) : ''));
       input.value = '';
       if (picked) picked.textContent = '';
       try {
@@ -880,7 +1133,7 @@
       }
       try {
         await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), album_pick_limit: limitVal }) });
-        toast('تم حفظ بيانات المعرض');
+        toast(t('toast_details_saved'));
         renderGalleryDetail(id);
       } catch (err) { errEl.textContent = err.message; }
     };
@@ -888,7 +1141,7 @@
       b.onclick = async () => {
         try {
           await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_font: b.getAttribute('data-font') }) });
-          toast('تم تغيير خط الغلاف');
+          toast(t('toast_font_changed'));
           renderGalleryDetail(id);
         } catch (err) { toast(err.message); }
       };
@@ -898,15 +1151,15 @@
   // ---- favorites + testimonials (owner view) ----
   function favoritesSectionHtml(favSum, g) {
     const byClient = favSum.byClient || [];
-    if (!byClient.length) return '<div class="card section-card"><h2>اختيارات العملاء</h2><p class="sub">لسه مفيش عميل اختار صور من المعرض ده — أول ما عميل يعلّم على صورة بالقلب هتشوفها هنا.</p></div>';
+    if (!byClient.length) return '<div class="card section-card"><h2>' + esc(t('fav_title')) + '</h2><p class="sub">' + esc(t('fav_empty')) + '</p></div>';
     const rows = byClient.map((c, i) => {
       const thumbs = c.file_ids.map((fid) => {
         const f = g.files.find((x) => x.id === fid);
         return f ? '<img class="fav-thumb" loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
       }).join('');
-      return '<div class="fav-client"><div class="fav-client-name">عميل ' + (i + 1) + ' — اختار ' + c.file_ids.length + ' صورة</div><div class="fav-thumbs">' + thumbs + '</div></div>';
+      return '<div class="fav-client"><div class="fav-client-name">' + esc(t('fav_client', { i: i + 1, n: c.file_ids.length })) + '</div><div class="fav-thumbs">' + thumbs + '</div></div>';
     }).join('');
-    return '<div class="card section-card"><h2>اختيارات العملاء ❤</h2><p class="sub">الصور اللي العملاء علّموا عليها كمفضلة في المعرض ده.</p>' + rows + '</div>';
+    return '<div class="card section-card"><h2>' + esc(t('fav_title')) + ' ❤</h2><p class="sub">' + esc(t('fav_sub')) + '</p>' + rows + '</div>';
   }
 
   // ---- album picks (owner view) ----
@@ -930,45 +1183,45 @@
 
   function testimonialsSectionHtml(testis) {
     const list = testis.testimonials || [];
-    if (!list.length) return '<div class="card section-card"><h2>آراء العملاء</h2><p class="sub">لسه مفيش آراء — أول ما عميل يكتب رأيه هيظهر هنا ككارت جاهز للستوري.</p></div>';
-    const cards = list.map((t) => {
-      const stars = '★'.repeat(t.rating || 0) + '☆'.repeat(5 - (t.rating || 0));
+    if (!list.length) return '<div class="card section-card"><h2>' + esc(t('pub_reviews_title')) + '</h2><p class="sub">' + esc(t('testi_empty')) + '</p></div>';
+    const cards = list.map((rv) => {
+      const stars = '★'.repeat(rv.rating || 0) + '☆'.repeat(5 - (rv.rating || 0));
       return '<div class="story-wrap">' +
         '<div class="story-card">' +
-          '<div class="story-top">' + (me?.logo_url ? '<img src="' + esc(me.logo_url) + '" alt="">' : '') + '<span>' + esc(me?.name || 'شوتك') + '</span></div>' +
-          '<div class="story-text">“' + esc(t.text) + '”</div>' +
-          (t.rating ? '<div class="story-stars">' + stars + '</div>' : '') +
-          '<div class="story-name">— ' + esc(t.client_name || 'عميل') + '</div>' +
-          '<div class="story-foot">شوتك ✈</div>' +
+          '<div class="story-top">' + (me?.logo_url ? '<img src="' + esc(me.logo_url) + '" alt="">' : '') + '<span>' + esc(me?.name || t('brand')) + '</span></div>' +
+          '<div class="story-text">“' + esc(rv.text) + '”</div>' +
+          (rv.rating ? '<div class="story-stars">' + stars + '</div>' : '') +
+          '<div class="story-name">— ' + esc(rv.client_name || t('anon_client')) + '</div>' +
+          '<div class="story-foot">' + esc(t('brand')) + ' ✈</div>' +
         '</div>' +
         '<div class="story-actions">' +
-          '<button class="btn ghost sm" data-copy-t="' + t.id + '" type="button">نسخ النص</button>' +
-          '<button class="btn sm" data-dl-t="' + t.id + '" type="button">تحميل كصورة</button>' +
-          '<button class="btn danger sm" data-del-t="' + t.id + '" type="button">حذف</button>' +
+          '<button class="btn ghost sm" data-copy-t="' + rv.id + '" type="button"">' + esc(t('testi_copy')) + '</button>' +
+          '<button class="btn sm" data-dl-t="' + rv.id + '" type="button"">' + esc(t('testi_dl')) + '</button>' +
+          '<button class="btn danger sm" data-del-t="' + rv.id + '" type="button">' + esc(t('delete_btn')) + '</button>' +
         '</div></div>';
     }).join('');
-    return '<div class="card section-card"><h2>آراء العملاء</h2><p class="sub">كروت جاهزة للستوري — حمّلها كصورة وانشرها عندك.</p><div class="story-grid">' + cards + '</div></div>';
+    return '<div class="card section-card"><h2>' + esc(t('pub_reviews_title')) + '</h2><p class="sub">' + esc(t('testi_sub')) + '</p><div class="story-grid">' + cards + '</div></div>';
   }
 
   function bindStoryActions(id, testis) {
     document.querySelectorAll('[data-copy-t]').forEach((b) => {
       b.onclick = () => {
-        const t = (testis.testimonials || []).find((x) => x.id === Number(b.getAttribute('data-copy-t')));
-        if (t) copyText(t.text, 'تم نسخ الرأي');
+        const rv = (testis.testimonials || []).find((x) => x.id === Number(b.getAttribute('data-copy-t')));
+        if (rv) copyText(rv.text, t('toast_testi_copied'));
       };
     });
     document.querySelectorAll('[data-dl-t]').forEach((b) => {
       b.onclick = () => {
-        const t = (testis.testimonials || []).find((x) => x.id === Number(b.getAttribute('data-dl-t')));
-        if (t) downloadStoryCard(t);
+        const rv = (testis.testimonials || []).find((x) => x.id === Number(b.getAttribute('data-dl-t')));
+        if (rv) downloadStoryCard(rv);
       };
     });
     document.querySelectorAll('[data-del-t]').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('تحذف الرأي ده؟')) return;
+        if (!confirm(t('confirm_del_testi'))) return;
         try {
           await api('/api/galleries/' + id + '/testimonials/' + b.getAttribute('data-del-t'), { method: 'DELETE' });
-          toast('تم حذف الرأي');
+          toast(t('toast_testi_deleted'));
           renderGalleryDetail(id);
         } catch (err) { toast(err.message); }
       };
@@ -1000,7 +1253,7 @@
     if (line) lines.push(line);
     return lines;
   }
-  async function downloadStoryCard(t) {
+  async function downloadStoryCard(rv) {
     const W = 1080, H = 1920;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
@@ -1038,18 +1291,18 @@
     }
     ctx.fillStyle = bronzeGrad;
     ctx.font = '900 54px "Playfair Display", "Amiri", serif';
-    ctx.fillText(me?.name || 'شوتك', W / 2, nameY);
-    if (t.rating) {
+    ctx.fillText(me?.name || t('brand'), W / 2, nameY);
+    if (rv.rating) {
       ctx.fillStyle = '#c9a86f';
       ctx.font = '64px Cairo, "Segoe UI", sans-serif';
-      ctx.fillText('★'.repeat(t.rating) + '☆'.repeat(5 - t.rating), W / 2, nameY + 100);
+      ctx.fillText('★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating), W / 2, nameY + 100);
     }
     // The client's words — shrink the font until the text fits the band.
     let fontSize = 76;
     let lines = [];
     while (fontSize >= 40) {
       ctx.font = '700 ' + fontSize + 'px "Playfair Display", "Amiri", serif';
-      lines = wrapLines(ctx, '“' + t.text + '”', W - 160);
+      lines = wrapLines(ctx, '“' + rv.text + '”', W - 160);
       if (lines.length * fontSize * 1.5 <= 780) break;
       fontSize -= 6;
     }
@@ -1059,31 +1312,31 @@
     for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lineH; }
     ctx.font = '700 48px "Playfair Display", "Amiri", serif';
     ctx.fillStyle = 'rgba(232,226,216,0.9)';
-    ctx.fillText('— ' + (t.client_name || 'عميل'), W / 2, H - 300);
+    ctx.fillText('— ' + (rv.client_name || t('anon_client')), W / 2, H - 300);
     ctx.font = '900 60px "Playfair Display", "Amiri", serif';
     ctx.fillStyle = bronzeGrad;
-    ctx.fillText('شوتك ✈', W / 2, H - 160);
+    ctx.fillText(t('brand') + ' ✈', W / 2, H - 160);
     cv.toBlob((blob) => {
-      if (!blob) { toast('تعذر إنشاء الصورة'); return; }
+      if (!blob) { toast(t('toast_story_fail')); return; }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'shotak-story-' + t.id + '.png';
+      a.download = 'shotak-story-' + rv.id + '.png';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      toast('تم تحميل كارت الستوري');
+      toast(t('toast_story_dl'));
     }, 'image/png');
   }
 
   function filesHtml(g, favCounts, coverFileId) {
-    if (!g.files.length) return '<div class="empty">لسه مفيش صور في المعرض ده — ارفع أول صور من فوق 👆</div>';
+    if (!g.files.length) return '<div class="empty">' + esc(t('files_empty')) + '</div>';
     // Nothing under the photos: no filename/size caption. The only
     // actions are two corner circles on the photo itself — download
     // top-right, delete bottom-left (physical sides, same in RTL/LTR).
     return '<div class="files">' + g.files.map((f) => {
       return '<div class="file"><div class="ph">' +
       '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
-      '<a class="corner-btn tr" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
-      '<button class="corner-btn bl danger" data-delfile="' + f.id + '" type="button" aria-label="حذف الصورة">' + ICO_TRASH + '</button>' +
+      '<a class="corner-btn tr" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
+      '<button class="corner-btn bl danger" data-delfile="' + f.id + '" type="button" aria-label="' + esc(t('aria_del_photo')) + '">' + ICO_TRASH + '</button>' +
       '</div></div>';
     }).join('') + '</div>';
   }
@@ -1091,11 +1344,11 @@
   function bindFileDeletes(g) {
     document.querySelectorAll('[data-delfile]').forEach((b) => {
       b.onclick = async () => {
-        if (!confirm('تحذف الصورة دي من المعرض؟')) return;
+        if (!confirm(t('confirm_del_photo'))) return;
         try {
           const del = await api('/api/galleries/' + g.id + '/photos/' + b.getAttribute('data-delfile'), { method: 'DELETE' });
-          if (del && del.cloudDeleted === false) toast('تعذّر حذف الصورة من السحابة — ستُعاد المحاولة تلقائيًا');
-          else toast('تم حذف الصورة');
+          if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_photo'));
+          else toast(t('toast_photo_deleted'));
           renderGalleryDetail(g.id);
         } catch (err) { toast(err.message); }
       };
@@ -1109,13 +1362,13 @@
   function coverSectionHtml(g) {
     const cover = g.files.find((f) => f.id === Number(g.cover_file_id));
     const now = cover
-      ? '<div class="cover-now"><img src="' + esc(ownerFileUrl(g.id, cover.id, true)) + '" alt="' + esc(cover.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, cover.id, false)) + '"><span class="cover-name">الغلاف الحالي: ' + esc(cover.filename) + '</span></div>'
-      : '<p class="hint">لسه مفيش صورة غلاف مخصصة — الغلاف الحالي أول صورة في المعرض.</p>';
+      ? '<div class="cover-now"><img src="' + esc(ownerFileUrl(g.id, cover.id, true)) + '" alt="' + esc(cover.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, cover.id, false)) + '"><span class="cover-name">' + esc(t('cover_now', { file: cover.filename })) + '</span></div>'
+      : '<p class="hint">' + esc(t('cover_none')) + '</p>';
     return now +
-      '<label class="cover-pick">اختار صورة الغلاف<input type="file" id="cover-file" accept="image/*"></label>' +
+      '<label class="cover-pick">' + esc(t('cover_pick')) + '<input type="file" id="cover-file" accept="image/*"></label>' +
       '<div class="cover-actions">' +
-        '<button class="btn accent" id="cover-save" type="button">ارفع صورة غلاف</button>' +
-        (cover ? '<button class="btn ghost" id="cover-remove" type="button">إزالة الغلاف</button>' : '') +
+        '<button class="btn accent" id="cover-save" type="button">' + esc(t('cover_upload')) + '</button>' +
+        (cover ? '<button class="btn ghost" id="cover-remove" type="button">' + esc(t('cover_remove')) + '</button>' : '') +
       '</div>' +
       '<div class="up-progress" id="cover-progress" hidden><div class="up-progress-bar" id="cover-bar" style="width:0%"></div></div>' +
       '<p class="hint" id="cover-status"></p><p class="err" id="e-cover"></p>';
@@ -1142,10 +1395,10 @@
     let ok = false;
     try { await put(u.url); ok = true; } catch { /* direct PUT failed — try the same-origin fallback */ }
     if (!ok && u.fallbackUrl) { try { await put(u.fallbackUrl); ok = true; } catch { /* fallback failed too */ } }
-    if (!ok) throw new Error('تعذّر رفع الصورة');
+    if (!ok) throw new Error(t('err_upload_photo'));
     const res = await api('/api/galleries/' + gid + '/upload-confirm', { method: 'POST', body: JSON.stringify({ keys: [u.key] }) });
     const added = (res.added || [])[0];
-    if (!added) throw new Error('تعذّر تأكيد رفع الصورة');
+    if (!added) throw new Error(t('err_confirm_photo'));
     return added;
   }
 
@@ -1160,20 +1413,20 @@
     if (saveBtn) saveBtn.onclick = async () => {
       const file = (input.files || [])[0];
       if (errEl) errEl.textContent = '';
-      if (!file) { if (errEl) errEl.textContent = 'اختار صورة الأول'; return; }
-      if (!file.type || !file.type.startsWith('image/')) { if (errEl) errEl.textContent = 'اختار صورة (JPG أو PNG أو WebP)'; return; }
-      if (file.size > MAX_COVER_BYTES) { if (errEl) errEl.textContent = 'الصورة أكبر من ٢٥ م.ب'; return; }
+      if (!file) { if (errEl) errEl.textContent = t('cover_need_file'); return; }
+      if (!file.type || !file.type.startsWith('image/')) { if (errEl) errEl.textContent = t('cover_need_image'); return; }
+      if (file.size > MAX_COVER_BYTES) { if (errEl) errEl.textContent = t('cover_too_big'); return; }
       saveBtn.disabled = true;
       if (barWrap) barWrap.hidden = false;
       if (bar) bar.style.width = '0%';
-      if (statusEl) statusEl.textContent = 'جارٍ رفع صورة الغلاف…';
+      if (statusEl) statusEl.textContent = t('cover_uploading');
       try {
         const added = await uploadOnePhoto(id, file, (p) => {
           if (bar) bar.style.width = Math.round(p * 100) + '%';
-          if (statusEl) statusEl.textContent = 'جارٍ رفع صورة الغلاف… ' + Math.round(p * 100) + '٪';
+          if (statusEl) statusEl.textContent = t('cover_uploading_pct', { pct: Math.round(p * 100) });
         });
         await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_file_id: added.id }) });
-        toast('تم تعيين صورة الغلاف');
+        toast(t('toast_cover_set'));
         renderGalleryDetail(id);
       } catch (err) {
         if (errEl) errEl.textContent = err.message;
@@ -1181,10 +1434,10 @@
       } finally { saveBtn.disabled = false; }
     };
     if (removeBtn) removeBtn.onclick = async () => {
-      if (!confirm('تشيل صورة الغلاف؟ هيرجع الغلاف لأول صورة في المعرض.')) return;
+      if (!confirm(t('confirm_cover_remove'))) return;
       try {
         await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_file_id: null }) });
-        toast('تم إزالة صورة الغلاف');
+        toast(t('toast_cover_removed'));
         renderGalleryDetail(id);
       } catch (err) { toast(err.message); }
     };
@@ -1193,24 +1446,24 @@
   // ---- settings ----
   function renderSettings() {
     view.innerHTML =
-      '<div class="page-head"><div><h1>الإعدادات</h1><p>اسمك وشعارك — الشعار بيظهر على صفحة تحميل العميل.</p></div></div>' +
-      '<div class="card" style="max-width:640px;margin-bottom:16px"><h2>الاسم</h2>' +
-        '<form id="f-name"><label>الاسم<input type="text" name="name" required maxlength="100" value="' + esc(me?.name || '') + '"></label>' +
-        '<p class="err" id="e-name"></p><button class="btn" type="submit">حفظ الاسم</button></form></div>' +
-      '<div class="card" style="max-width:640px"><h2>الشعار</h2><p class="sub">شعارك بيظهر كبير فوق صفحة تحميل العميل. صورة JPG أو PNG أو WebP لحد ٢ م.ب.</p>' +
-        (me?.logo_url ? '<div class="logo-preview"><img id="logo-now" src="' + esc(me.logo_url) + '" alt="الشعار الحالي"></div>' : '<p class="hint">لسه مفيش شعار — ارفع شعارك وهيظهر لعملائك.</p>') +
-        '<label>اختار صورة الشعار<input type="file" id="logo-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>' +
-        '<div class="logo-preview" id="logo-preview" hidden><img id="logo-img" alt="معاينة الشعار"></div>' +
+      '<div class="page-head"><div><h1>' + esc(t('nav_settings')) + '</h1><p>' + esc(t('set_sub')) + '</p></div></div>' +
+      '<div class="card" style="max-width:640px;margin-bottom:16px"><h2>' + esc(t('label_name')) + '</h2>' +
+        '<form id="f-name"><label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" value="' + esc(me?.name || '') + '"></label>' +
+        '<p class="err" id="e-name"></p><button class="btn" type="submit"">' + esc(t('set_save_name')) + '</button></form></div>' +
+      '<div class="card" style="max-width:640px"><h2>' + esc(t('set_logo_title')) + '</h2><p class="sub">' + esc(t('set_logo_sub')) + '</p>' +
+        (me?.logo_url ? '<div class="logo-preview"><img id="logo-now" src="' + esc(me.logo_url) + '" alt="' + esc(t('set_logo_now_alt')) + '"></div>' : '<p class="hint">' + esc(t('set_logo_none')) + '</p>') +
+        '<label>' + esc(t('set_logo_pick')) + '<input type="file" id="logo-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>' +
+        '<div class="logo-preview" id="logo-preview" hidden><img id="logo-img" alt="' + esc(t('set_logo_preview_alt')) + '"></div>' +
         '<p class="err" id="e-logo"></p>' +
-        '<button class="btn accent" id="logo-save" type="button" disabled>حفظ الشعار</button></div>' +
-      '<div class="card" style="max-width:640px;margin-top:16px"><h2>روابط التواصل</h2><p class="sub">روابطك بتظهر تحت كل معرض من معارضك — العميل يقدر يتابعك منها. اكتب الرابط كامل أو اسم الحساب، وسيب اللي مش عايزه فاضي.</p>' +
+        '<button class="btn accent" id="logo-save" type="button" disabled">' + esc(t('set_save_logo')) + '</button></div>' +
+      '<div class="card" style="max-width:640px;margin-top:16px"><h2>' + esc(t('set_social_title')) + '</h2><p class="sub">' + esc(t('set_social_sub')) + '</p>' +
         '<form id="f-social">' +
         ['instagram', 'facebook', 'tiktok', 'whatsapp', 'website'].map((f) => {
-          const labels = { instagram: 'إنستجرام', facebook: 'فيسبوك', tiktok: 'تيك توك', whatsapp: 'واتساب', website: 'الموقع' };
-          const ph = { instagram: 'instagram.com/اسمك أو @اسمك', facebook: 'facebook.com/اسمك', tiktok: 'tiktok.com/@اسمك', whatsapp: 'رقمك أو wa.me/رقمك', website: 'https://موقعك.com' };
+          const labels = { instagram: t('soc_instagram'), facebook: t('soc_facebook_label'), tiktok: t('soc_tiktok'), whatsapp: t('soc_whatsapp'), website: t('soc_website') };
+          const ph = { instagram: t('ph_instagram'), facebook: t('ph_facebook'), tiktok: t('ph_tiktok'), whatsapp: t('ph_whatsapp'), website: t('ph_website') };
           return '<label>' + labels[f] + '<input type="text" name="' + f + '" maxlength="200" placeholder="' + ph[f] + '" value="' + esc((me?.social_links || {})[f] || '') + '"></label>';
         }).join('') +
-        '<p class="err" id="e-social"></p><button class="btn" type="submit">حفظ الروابط</button></form></div>';
+        '<p class="err" id="e-social"></p><button class="btn" type="submit"">' + esc(t('set_save_social')) + '</button></form></div>';
 
     document.getElementById('f-social').onsubmit = async (e) => {
       e.preventDefault();
@@ -1222,7 +1475,7 @@
       try {
         const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify(body) });
         me = d.photographer;
-        toast('تم حفظ الروابط — هتظهر تحت معارضك');
+        toast(t('toast_social_saved'));
       } catch (err) { errEl.textContent = err.message; }
     };
 
@@ -1234,7 +1487,7 @@
       try {
         const d = await api('/api/me', { method: 'PATCH', body: JSON.stringify({ name: fd.get('name') }) });
         me = d.photographer;
-        toast('تم حفظ الاسم');
+        toast(t('toast_name_saved'));
       } catch (err) { errEl.textContent = err.message; }
     };
     const fileInput = document.getElementById('logo-file');
@@ -1261,7 +1514,7 @@
         fd.append('logo', f, f.name);
         const d = await apiForm('/api/me/logo', fd);
         me = { ...me, logo_url: d.logo_url };
-        toast('تم حفظ الشعار — هيظهر على صفحة العميل');
+        toast(t('toast_logo_saved'));
         renderSettings();
       } catch (err) {
         errEl.textContent = err.message;
@@ -1332,18 +1585,18 @@
   }
 
   async function renderPublicGallery(code) {
-    view.innerHTML = '<p class="hint" style="text-align:center">جارٍ التحميل…</p>';
+    view.innerHTML = '<p class="hint" style="text-align:center">' + esc(t('loading')) + '</p>';
     let meta;
     try {
       meta = await api('/api/g/' + code);
     } catch (err) {
-      view.innerHTML = '<div class="pub"><h1>المعرض غير موجود</h1><p class="by">' + esc(err.message) + '</p><p><a href="#/">شوتك — الرئيسية</a></p></div>';
+      view.innerHTML = '<div class="pub"><h1>' + esc(t('pub_not_found')) + '</h1><p class="by">' + esc(err.message) + '</p><p><a href="#/">' + esc(t('pub_home_link')) + '</a></p></div>';
       return;
     }
     const coupleTitle = coupleNames(meta);
     const heroSub = t('pub_hero_sub', { n: meta.fileCount, date: fmtDate(meta.expires_at) });
     const titleLatin = isLatinTitle(coupleTitle);
-    const eyebrowLatin = isLatinTitle(meta.photographer_name || 'شوتك');
+    const eyebrowLatin = isLatinTitle(meta.photographer_name || t('brand'));
     view.innerHTML =
       '<div class="pub">' +
         '<section class="pub-hero">' +
@@ -1352,13 +1605,13 @@
           '</div>' +
           '<div class="pub-hero-panel">' +
             '<div class="pub-hero-frame">' +
-              (meta.logo_url ? '<img class="pub-hero-logo" src="' + esc(meta.logo_url) + '" alt="شعار ' + esc(meta.photographer_name) + '">' : '') +
-              '<div class="pub-hero-eyebrow' + (eyebrowLatin ? ' latin' : '') + '">' + esc(meta.photographer_name || 'شوتك') + '</div>' +
+              (meta.logo_url ? '<img class="pub-hero-logo" src="' + esc(meta.logo_url) + '" alt="' + esc(t('pub_logo_alt', { name: meta.photographer_name })) + '">' : '') +
+              '<div class="pub-hero-eyebrow' + (eyebrowLatin ? ' latin' : '') + '">' + esc(meta.photographer_name || t('brand')) + '</div>' +
               '<h1 class="pub-hero-title' + (titleLatin ? ' pub-hero-title-latin' : '') + '" style="font-family:' + esc(coverFontFamily(meta.cover_font)) + '">' + esc(coupleTitle) + '</h1>' +
               '<p class="pub-hero-sub">' + esc(heroSub) + '</p>' +
             '</div>' +
           '</div>' +
-          '<button class="pub-hero-scroll" type="button" aria-label="انزل للصور">⌄</button>' +
+          '<button class="pub-hero-scroll" type="button" aria-label="' + esc(t('scroll_photos')) + '">⌄</button>' +
         '</section>' +
         '<div class="card lock" id="pub-lock"><h2>' + esc(t('pub_unlock_title')) + '</h2><p class="sub">' + esc(t('pub_unlock_sub')) + '</p>' +
           '<form id="f-unlock"><label>' + esc(t('pub_unlock_label')) + '<input type="password" name="password" required></label>' +
@@ -1432,9 +1685,9 @@
           const directUrl = f.url + '&direct=1';
           return '<div class="file"><div class="ph">' +
             '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
-            '<a class="corner-btn tr" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="تحميل الصورة">' + ICO_DOWN + '</a>' +
-            '<button class="corner-btn tl pick-btn' + (picked ? ' on' : '') + '" data-pick="' + f.id + '" type="button" aria-label="اختيار للألبوم">✓</button>' +
-            '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="مفضلة">' + (on ? '❤️' : '🤍') + '</button>' +
+            '<a class="corner-btn tr" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
+            '<button class="corner-btn tl pick-btn' + (picked ? ' on' : '') + '" data-pick="' + f.id + '" type="button" aria-label="' + esc(t('aria_pick_album')) + '">✓</button>' +
+            '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="' + esc(t('aria_fav')) + '">' + (on ? '❤️' : '🤍') + '</button>' +
             '</div></div>';
         }).join('') + '</div>'
       : '<div class="empty">' + esc(pub.pickOnly ? t('pub_no_picks') : t('pub_no_favs')) + '</div>';
@@ -1546,14 +1799,14 @@
     document.getElementById('testi-send').onclick = async () => {
       const errEl = document.getElementById('testi-err');
       const text = document.getElementById('testi-text').value.trim();
-      if (!text) { errEl.textContent = 'اكتب رأيك الأول'; return; }
+      if (!text) { errEl.textContent = t('testi_need_text'); return; }
       errEl.textContent = '';
       try {
         const d = await api('/api/g/' + pub.code + '/testimonials?token=' + encodeURIComponent(pub.token), { method: 'POST', body: JSON.stringify({ name: document.getElementById('testi-name').value.trim(), rating: pub.testiRating || null, text, client_ref: getClientRef() }) });
         pub.myTesti = d.testimonial; pub.testiEdit = false;
         renderTestiBox();
         loadReviews();
-        toast('شكراً لرأيك! ❤');
+        toast(t('toast_testi_thanks'));
       } catch (err) { errEl.textContent = err.message; }
     };
   }
@@ -1577,7 +1830,7 @@
     const cards = list.map((x) => {
       const stars = '★'.repeat(x.rating || 0) + '☆'.repeat(5 - (x.rating || 0));
       return '<div class="review-card">' +
-        '<div class="review-head"><span class="review-name">' + esc(x.client_name || 'عميل') + '</span>' +
+        '<div class="review-head"><span class="review-name">' + esc(x.client_name || t('anon_client')) + '</span>' +
         (x.rating ? '<span class="review-stars">' + stars + '</span>' : '') + '</div>' +
         '<p class="review-text">“' + esc(x.text) + '”</p>' +
         '<div class="review-date">' + esc(relTime(x.created_at)) + '</div></div>';
@@ -1640,11 +1893,11 @@
     const em = h.match(/auth-error=([^&]+)/);
     if (em) {
       const msgs = {
-        'not-configured': 'الدخول بالسوشيال مش متفعل لسه — استخدم الإيميل وكلمة السر',
-        'no-email': 'حساب فيسبوك ده مفيهوش إيميل — ضيف إيميل لحسابك وحاول تاني',
-        'bad-state': 'انتهت صلاحية محاولة الدخول — حاول تاني',
-        'bad-origin': 'الدخول بالسوشيال مش مسموح من العنوان ده',
-        'failed': 'الدخول بالسوشيال فشل — حاول تاني أو استخدم الإيميل',
+        'not-configured': t('oauth_not_configured'),
+        'no-email': t('oauth_no_email'),
+        'bad-state': t('oauth_bad_state'),
+        'bad-origin': t('oauth_bad_origin'),
+        'failed': t('oauth_failed'),
       };
       const slug = decodeURIComponent(em[1]);
       setTimeout(() => toast(msgs[slug] || msgs.failed), 0);

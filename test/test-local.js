@@ -1005,7 +1005,7 @@ try {
   check('photo cards have no caption under the photo and no overlay pill (corner circles only)', !clientJs.includes('class="ovl"') && !clientJs.includes('ovl-btn') && !clientJs.includes('class="fname"') && !clientJs.includes('fav-count-badge') && !clientCss.includes('.ovl') && !clientCss.includes('.fname') && !clientCss.includes('.fav-count-badge') && clientJs.includes('data-delfile') && !clientJs.includes('data-setcover') && !clientJs.includes('تعيين كغلاف') && !clientJs.includes('fbtns') && clientCss.includes('.ph {') && clientJs.includes('title="\' + esc(f.filename) + \'"'));
 
   // --- icon-only corner circles + cover-photo upload in settings ---
-  check('corner circles: download top-right + delete/heart bottom-left, icon-only with aria-labels', clientJs.includes('corner-btn tr') && clientJs.includes('corner-btn bl') && clientJs.includes('aria-label="تحميل الصورة"') && clientJs.includes('aria-label="حذف الصورة"') && clientJs.includes('aria-label="مفضلة"') && clientJs.includes('ICO_DOWN') && clientJs.includes('ICO_TRASH') && !clientJs.includes('⬇ تحميل'));
+  check('corner circles: download top-right + delete/heart bottom-left, icon-only with aria-labels', clientJs.includes('corner-btn tr') && clientJs.includes('corner-btn bl') && clientJs.includes("t('aria_dl_photo')") && clientJs.includes("t('aria_del_photo')") && clientJs.includes("t('aria_fav')") && clientJs.includes("t('aria_pick_album')") && clientJs.includes('ICO_DOWN') && clientJs.includes('ICO_TRASH') && !clientJs.includes('⬇ تحميل'));
   check('css positions corner circles top-right and bottom-left (physical sides) + cover section', clientCss.includes('.corner-btn') && clientCss.includes('.corner-btn.tr') && clientCss.includes('top: 10px') && clientCss.includes('right: 10px') && clientCss.includes('.corner-btn.bl') && clientCss.includes('bottom: 10px') && clientCss.includes('left: 10px') && clientCss.includes('border-radius: 50%') && clientCss.includes('.cover-now') && clientCss.includes('.cover-actions'));
   check('client has cover-photo upload in gallery settings (upload-urls -> PUT -> confirm -> PATCH cover)', clientJs.includes('صورة الغلاف') && clientJs.includes('ارفع صورة غلاف') && clientJs.includes('إزالة الغلاف') && clientJs.includes('uploadOnePhoto') && clientJs.includes('cover-file') && clientJs.includes('cover-save') && clientJs.includes('cover-remove') && clientJs.includes('coverSectionHtml') && clientJs.includes('bindCoverUpload') && clientJs.includes('MAX_COVER_BYTES'));
   check('dashboard grid is masonry (columns, 2 mobile / 3 tablet / 4 desktop)', clientCss.includes('.files { columns: 2;') && clientCss.includes('@media (min-width: 640px) { .files { columns: 3; } }') && clientCss.includes('@media (min-width: 960px) { .files { columns: 4; } }') && clientCss.includes('.files .file') && clientCss.includes('break-inside: avoid'));
@@ -1024,6 +1024,36 @@ try {
   check('server verifies cloud deletes (helpers + pendingCloudDelete in cron)', serverJs.includes('deleteGalleryFromCloud') && serverJs.includes('deletePhotoFromCloud') && serverJs.includes('pendingCloudDelete') && serverJs.includes('remainingFiles') && serverJs.includes('cloudDeleted') && serverJs.includes('listKeys(prefix, 1)'));
   check('storage drivers can list keys under a prefix (verification)', storageJs.includes('listKeys(prefix') && storageJs.includes('ListObjectsV2Command') && storageJs.includes('MaxKeys'));
   check('client warns when a manual delete reports cloudDeleted: false', clientJs.includes('cloudDeleted === false') && clientJs.includes('تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا') && clientJs.includes('تعذّر حذف الصورة من السحابة'));
+
+  // --- full i18n: EN mode must translate the UI, not just flip direction ---
+  // Guard: no Arabic Unicode (letters, presentation forms, Arabic-Indic
+  // digits) may appear in public/app.js outside the I18N dictionary.
+  // The I18N block is blanked out (same line count, so line numbers in
+  // the failure output still match the file). Pure // comment lines are
+  // skipped (not user-visible). ONE documented exception: the language
+  // toggle itself shows 'عربي' in EN mode — it is the name of the
+  // language it switches to, so it must stay Arabic.
+  const i18nSrc = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const i18nStart = i18nSrc.indexOf('const I18N = {');
+  const i18nClose = i18nSrc.indexOf('\n  };\n  let lang', i18nStart);
+  const i18nBlock = i18nSrc.slice(i18nStart, i18nClose + '\n  };'.length);
+  const i18nBlanked = i18nSrc.slice(0, i18nStart) + '\n'.repeat(i18nBlock.split('\n').length - 1) + i18nSrc.slice(i18nClose + '\n  };'.length);
+  const arabicRe = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  const badLines = [];
+  i18nBlanked.split('\n').forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//')) return; // code comment, not user-visible
+    if (line.includes("lang === 'ar' ? 'EN' : 'عربي'")) return; // the toggle label itself
+    if (arabicRe.test(line)) badLines.push((idx + 1) + ': ' + trimmed.slice(0, 90));
+  });
+  check('no Arabic text outside the I18N dictionary in client js (except the عربي toggle label)', badLines.length === 0, badLines.slice(0, 3).join(' | '));
+  // EN dictionary covers the dashboard / forms / toasts / settings strings
+  const i18nKeys = ['dash_title', 'dash_new_title', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied'];
+  const i18nMissing = i18nKeys.filter((k) => !i18nSrc.includes("t('" + k + "'"));
+  check('EN dictionary covers dashboard + forms + toasts + settings (keys used via t())', i18nMissing.length === 0, 'missing: ' + i18nMissing.join(', '));
+  check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Send your photos by paper plane') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));
+  // document.title + meta description switch with the language
+  check('client switches document.title + meta description with the language', i18nSrc.includes("document.title = t('doc_title')") && i18nSrc.includes("querySelector('meta[name=\"description\"]')") && i18nSrc.includes("t('doc_desc')"));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;
