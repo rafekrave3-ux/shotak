@@ -122,6 +122,93 @@ function cleanCoupleName(value) {
   return s;
 }
 
+// Couple-name slugs: the public gallery link reads the couple's names
+// (e.g. /#/g/sara-ahmed) instead of the random code. Arabic first names
+// are transliterated with Egyptian pronunciation. The common-names table
+// covers the names people actually use; the letter map is the fallback
+// (Arabic script omits short vowels, so a rare name comes out as a
+// consonant skeleton — still unique and readable enough for a slug).
+const AR_NAME_LATIN = {
+  'محمد': 'mohamed', 'أحمد': 'ahmed', 'احمد': 'ahmed', 'مصطفى': 'mostafa',
+  'محمود': 'mahmoud', 'حسن': 'hassan', 'حسين': 'hussein', 'علي': 'ali',
+  'عمر': 'omar', 'عمرو': 'amr', 'خالد': 'khaled', 'كريم': 'karim',
+  'يوسف': 'youssef', 'إسلام': 'islam', 'اسلام': 'islam', 'طارق': 'tarek',
+  'سامح': 'sameh', 'هاني': 'hany', 'شريف': 'sherif', 'وليد': 'waleed',
+  'ماجد': 'maged', 'أيمن': 'ayman', 'ايمن': 'ayman', 'هشام': 'hesham',
+  'إبراهيم': 'ibrahim', 'ابراهيم': 'ibrahim', 'عبدالله': 'abdullah',
+  'عبد الله': 'abdullah', 'سيد': 'sayed', 'رمضان': 'ramadan', 'جمال': 'gamal',
+  'فتحي': 'fathy', 'ناصر': 'nasser', 'عادل': 'adel', 'أشرف': 'ashraf',
+  'اشرف': 'ashraf', 'حمدي': 'hamdy', 'رضا': 'reda', 'سمير': 'samir',
+  'فادي': 'fady', 'مينا': 'mina', 'بيشوي': 'bishoy', 'كيرلس': 'kirollos',
+  'مارك': 'mark', 'جورج': 'george', 'مريم': 'mariam', 'سارة': 'sara',
+  'فاطمة': 'fatma', 'فاطمه': 'fatma', 'نور': 'nour', 'ليلى': 'layla',
+  'ليلي': 'layla', 'منى': 'mona', 'هدى': 'hoda', 'إيمان': 'eman',
+  'ايمان': 'eman', 'رنا': 'rana', 'دينا': 'dina', 'سلمى': 'salma',
+  'ياسمين': 'yasmine', 'أسماء': 'asmaa', 'اسماء': 'asmaa', 'شيماء': 'shaimaa',
+  'ميرنا': 'mirna', 'ندى': 'nada', 'ريم': 'reem', 'هبة': 'heba',
+  'آلاء': 'alaa', 'الاء': 'alaa', 'علاء': 'alaa', 'آية': 'aya',
+  'ايه': 'aya', 'مها': 'maha', 'نجلاء': 'naglaa', 'عبير': 'abeer',
+  'ولاء': 'walaa', 'دعاء': 'doaa', 'إسراء': 'esraa', 'اسراء': 'esraa',
+  'رفيق': 'rafik', 'أميرة': 'amira', 'اميرة': 'amira', 'حبيبة': 'habiba',
+  'جنى': 'jana', 'ملك': 'malak', 'فرح': 'farah',
+};
+const AR_LETTER_LATIN = {
+  'ا': 'a', 'أ': 'a', 'إ': 'a', 'آ': 'a', 'ى': 'a', 'ب': 'b', 'ت': 't',
+  'ث': 'th', 'ج': 'g', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r',
+  'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z',
+  'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm',
+  'ن': 'n', 'ه': 'h', 'ة': 'a',
+};
+function slugifyNameWord(word) {
+  const w = String(word || '').trim().toLowerCase();
+  if (!w) return '';
+  if (AR_NAME_LATIN[w]) return AR_NAME_LATIN[w];
+  let out = '';
+  [...w].forEach((ch, i) => {
+    if (ch === 'ي') { out += i === 0 ? 'y' : 'i'; return; }
+    if (ch === 'و') { out += i === 0 ? 'w' : 'ou'; return; }
+    if (AR_LETTER_LATIN[ch] !== undefined) { out += AR_LETTER_LATIN[ch]; return; }
+    if (/[a-z0-9]/.test(ch)) { out += ch; return; }
+    // anything else (punctuation, diacritics, ء ؤ ئ) is dropped
+  });
+  return out;
+}
+function slugifyName(name) {
+  if (name === undefined || name === null) return '';
+  const whole = String(name).trim().toLowerCase().replace(/\s+/g, ' ');
+  if (AR_NAME_LATIN[whole]) return AR_NAME_LATIN[whole];
+  return whole.split(' ').map(slugifyNameWord).filter(Boolean).join('-');
+}
+function coupleSlug(bride, groom) {
+  const parts = [slugifyName(bride), slugifyName(groom)].filter(Boolean);
+  return parts.length ? parts.join('-') : null;
+}
+async function ensureUniqueSlug(base, excludeId) {
+  for (let i = 0; i < 100; i++) {
+    const candidate = i === 0 ? base : `${base}-${i + 1}`;
+    const taken = await db.getGalleryBySlug(candidate);
+    if (!taken || Number(taken.id) === Number(excludeId)) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
+// Generate + persist a slug for a gallery that has couple names but no
+// slug yet (new galleries, name edits, and older galleries on first
+// open). Best-effort: a failure never breaks the request. Once set, a
+// slug never changes on its own, so shared links keep working.
+async function ensureGallerySlug(gallery) {
+  try {
+    if (!gallery || gallery.slug) return gallery ? gallery.slug || null : null;
+    const base = coupleSlug(gallery.bride_name, gallery.groom_name);
+    if (!base) return null;
+    const slug = await ensureUniqueSlug(base, gallery.id);
+    await db.updateGallery(gallery.id, { slug });
+    return slug;
+  } catch { return gallery && gallery.slug ? gallery.slug : null; }
+}
+function publicGalleryLink(g) {
+  return `${SITE_URL}/#/g/${g.slug || g.code}`;
+}
+
 // Album pick limit: null = unlimited, otherwise an integer 1-500.
 // Returns undefined (not present — leave alone), null (clear/unlimited),
 // the integer, or false (invalid).
@@ -328,7 +415,8 @@ async function streamStoredFile(req, res, file, disposition) {
 // rows) so its photos never linger after the deadline — the 404 is
 // sent immediately either way.
 async function loadPublicGallery(code, res) {
-  const gallery = await db.getGalleryByCode(code);
+  // The public address accepts the couple-name slug or the original code.
+  const gallery = (await db.getGalleryByCode(code)) || (await db.getGalleryBySlug(code));
   if (!gallery) { res.status(404).json({ error: 'gallery not found' }); return null; }
   if (isExpired(gallery)) {
     cleanupExpiredGallery(gallery);
@@ -647,10 +735,12 @@ app.post('/api/me/logo', requireAuth, (req, res, next) => {
 // ---- galleries (owner) ----
 app.get('/api/galleries', requireAuth, ah(async (req, res) => {
   const galleries = await db.listGalleriesByPhotographer(req.photographer.id);
-  res.json({ galleries: galleries.map((g) => ({
+  const withSlugs = await Promise.all(galleries.map(async (g) => ({ ...g, slug: g.slug || (await ensureGallerySlug(g)) })));
+  res.json({ galleries: withSlugs.map((g) => ({
     id: g.id, code: g.code, title: g.title, expires_at: g.expires_at,
     created_at: g.created_at, file_count: g.file_count,
-    link: `${SITE_URL}/#/g/${g.code}`,
+    slug: g.slug ?? null,
+    link: publicGalleryLink(g),
   })) });
 }));
 
@@ -681,11 +771,13 @@ app.post('/api/galleries', requireAuth, ah(async (req, res) => {
     password_hash: hashPassword(String(password)),
     expires_at: new Date(Date.now() + ttlMs).toISOString(),
   });
+  const slug = await ensureGallerySlug(gallery);
   res.status(201).json({
     id: gallery.id, code: gallery.code, title: gallery.title,
     bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
-    expires_at: gallery.expires_at, link: `${SITE_URL}/#/g/${gallery.code}`,
+    expires_at: gallery.expires_at, slug: slug ?? null,
+    link: publicGalleryLink({ ...gallery, slug }),
   });
 }));
 
@@ -702,6 +794,7 @@ async function loadOwnedGallery(req, res) {
 app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
+  const slug = await ensureGallerySlug(gallery);
   const files = await db.listGalleryFiles(gallery.id);
   res.json({
     id: gallery.id, code: gallery.code, title: gallery.title,
@@ -710,7 +803,8 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     expires_at: gallery.expires_at, created_at: gallery.created_at,
     cover_file_id: gallery.cover_file_id ?? null,
     album_pick_limit: gallery.album_pick_limit ?? null,
-    link: `${SITE_URL}/#/g/${gallery.code}`,
+    slug: slug ?? null,
+    link: publicGalleryLink({ ...gallery, slug }),
     files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
   });
 }));
@@ -749,11 +843,16 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     return res.status(400).json({ error: 'nothing to update' });
   }
   const updated = await db.updateGallery(gallery.id, patch);
+  let slug = updated.slug || null;
+  if ((bride_name !== undefined || groom_name !== undefined) && !slug) {
+    slug = await ensureGallerySlug(updated);
+  }
   res.json({
     id: updated.id, code: updated.code, title: updated.title,
     bride_name: updated.bride_name ?? null, groom_name: updated.groom_name ?? null,
     cover_font: updated.cover_font || DEFAULT_COVER_FONT,
     album_pick_limit: updated.album_pick_limit ?? null,
+    slug: slug ?? null,
   });
 }));
 
@@ -1185,7 +1284,7 @@ app.get('/api/admin/galleries', requireAdmin, ah(async (req, res) => {
       owner_name: owner?.name || null, owner_email: owner?.email || null,
       file_count: g.file_count, gb: (usage.galleryBytes.get(Number(g.id)) || 0) / GB,
       expires_at: g.expires_at, expired: new Date(g.expires_at).getTime() < now,
-      link: `${SITE_URL}/#/g/${g.code}`, created_at: g.created_at,
+      link: publicGalleryLink(g), created_at: g.created_at,
     };
   });
   const { page, limit } = parsePage(req);

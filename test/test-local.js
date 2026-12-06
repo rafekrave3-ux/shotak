@@ -225,6 +225,28 @@ try {
   const detail = await r.json();
   check('owner gallery detail (200, no files yet)', r.status === 200 && detail.files.length === 0);
 
+  // --- couple-name slugs ---
+  r = await json('POST', '/api/galleries', { title: 'فرح سارة وأحمد', password: 'client99', expiresInDays: 30, bride_name: 'سارة', groom_name: 'أحمد' }, token1);
+  const slugGal = await r.json();
+  check('gallery with couple names gets a readable slug link', r.status === 201 && slugGal.slug === 'sara-ahmed' && slugGal.link.endsWith('/#/g/sara-ahmed'), slugGal.slug || '');
+  r = await json('POST', '/api/galleries', { title: 'فرح سارة وأحمد 2', password: 'client99', expiresInDays: 30, bride_name: 'سارة', groom_name: 'أحمد' }, token1);
+  const slugGal2 = await r.json();
+  check('duplicate couple names get a numbered slug', r.status === 201 && slugGal2.slug === 'sara-ahmed-2', slugGal2.slug || '');
+  r = await json('GET', '/api/g/sara-ahmed');
+  const pubSlug = await r.json();
+  check('public gallery resolves by slug', r.status === 200 && pubSlug.code === slugGal.code, pubSlug.code || '');
+  r = await json('GET', `/api/g/${slugGal.code}`);
+  check('public gallery still resolves by code', r.status === 200 && (await r.json()).code === slugGal.code);
+  r = await json('POST', '/api/galleries', { title: 'فرح محمد وليلى', password: 'client99', expiresInDays: 30, bride_name: 'ليلى', groom_name: 'محمد' }, token1);
+  const slugGal3 = await r.json();
+  check('Arabic names transliterate (layla-mohamed)', r.status === 201 && slugGal3.slug === 'layla-mohamed', slugGal3.slug || '');
+  r = await json('POST', '/api/galleries', { title: 'Layla & Karim', password: 'client99', expiresInDays: 30, bride_name: 'Layla', groom_name: 'Karim' }, token1);
+  const slugGal4 = await r.json();
+  check('Latin names pass through as slug', r.status === 201 && slugGal4.slug === 'layla-karim', slugGal4.slug || '');
+  r = await json('PATCH', `/api/galleries/${gid}`, { bride_name: 'مريم', groom_name: 'كريم' }, token1);
+  const patched = await r.json();
+  check('setting names on a nameless gallery creates its slug', r.status === 200 && patched.slug === 'mariam-karim', patched.slug || '');
+
   // --- photo upload: direct-to-storage (presigned PUT URLs) ---
   const up = await uploadPhotos(gid, token1, [pic('photo-a.jpg', 3), pic('photo-b.jpg', 4), pic('photo-c.jpg', 2)]);
   check('upload 3 photos via presigned flow (201, added 3)', up.status === 201 && up.body.added.length === 3, `got ${up.body.added?.length}`);
