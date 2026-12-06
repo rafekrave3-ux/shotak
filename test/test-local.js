@@ -1055,6 +1055,33 @@ try {
   check('join banner is a mosaic with a centered card', clientJs.includes('join-mosaic') && clientJs.includes('join-card') && clientJs.includes('join-float-icon') && clientCss.includes('.join-mosaic') && clientCss.includes('.join-card') && clientCss.includes('.join-mosaic-veil'));
   check('client has font picker (allowlist + preview buttons)', clientJs.includes('COVER_FONTS') && clientJs.includes('data-font') && clientJs.includes('font-opt') && clientJs.includes('Great Vibes') && clientJs.includes('cover_font'));
   check('font change updates picker in place without re-rendering the gallery page', clientJs.includes("document.querySelectorAll('[data-font]').forEach((x) => x.classList.toggle('on', x === b))") && !clientJs.includes("toast(t('toast_font_changed'));\n          renderGalleryDetail(id);"));
+  check('client has faces filter (lazy face-api load + on-device grouping + face circles)', clientJs.includes('/vendor/face-api.min.js') && clientJs.includes('cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model') && clientJs.includes('TinyFaceDetectorOptions') && clientJs.includes('groupFaceItems') && clientJs.includes('face-circle') && clientJs.includes('faceBarHtml') && clientJs.includes("t('face_btn')") && clientJs.includes("t('face_none')") && clientJs.includes('faceSelected') && clientJs.includes('loadFromUri'));
+  check('face library is shipped locally (models load from CDN)', fs.existsSync(new URL('../public/vendor/face-api.min.js', import.meta.url)));
+  // Face grouping is a pure function — extract it from the client bundle
+  // and test it without the models (2-D stand-in descriptors).
+  {
+    const start = clientJs.indexOf('function groupFaceItems(items, dist) {');
+    check('face grouping function exists in client', start !== -1);
+    if (start !== -1) {
+      let depth = 0, end = -1;
+      for (let i = start; i < clientJs.length; i++) {
+        if (clientJs[i] === '{') depth++;
+        else if (clientJs[i] === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+      }
+      check('face grouping function parses', end !== -1);
+      if (end !== -1) {
+        const fn = eval('(' + clientJs.slice(start, end).replace('function groupFaceItems', 'function') + ')');
+        const dist2d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const groups = fn([
+          { descriptor: [0, 0], thumb: 'a', fileId: 1 },
+          { descriptor: [0.1, 0.1], thumb: 'a', fileId: 2 },
+          { descriptor: [5, 5], thumb: 'b', fileId: 3 },
+          { descriptor: [0.2, 0], thumb: 'a', fileId: 4 },
+        ], dist2d);
+        check('face grouping clusters close faces, splits far ones', groups.length === 2 && groups[0].items.length === 3 && groups[1].items.length === 1, `groups=${groups.length}`);
+      }
+    }
+  }
   check('client has examples demo galleries (Pixells-style cards + demo view)', clientJs.includes('EX_DEMOS') && clientJs.includes('renderExampleDemo') && clientJs.includes('ex-demo') && clientJs.includes('ex-strip') && clientJs.includes('معرض تجريبي'));
 
   // --- real session photos + full-width layout + direct uploads ---

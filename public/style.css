@@ -460,6 +460,13 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .favbar { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 20px; }
 .album-counter { font-weight: 700; color: var(--ink-soft); }
 .fav-chip.active { background: var(--bronze-grad); color: #1c130a; border-color: transparent; }
+.facebar { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.face-panel { display: flex; gap: 12px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+.face-circle { background: none; border: none; cursor: pointer; padding: 0; text-align: center; }
+.face-circle img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 3px solid var(--line); display: block; }
+.face-circle.on img { border-color: var(--bronze); box-shadow: 0 0 0 2px var(--bronze-bright); }
+.face-circle span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.face-all.active { background: var(--bronze-grad); color: #1c130a; border-color: transparent; }
 .section-card { margin-top: 20px; }
 .fav-client { padding: 12px 0; border-top: 1px solid var(--line); }
 .fav-client:first-of-type { border-top: 0; }

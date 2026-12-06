@@ -125,6 +125,13 @@
       pub_no_picks: 'مفيش صور مختارة للألبوم لسه — دوس على علامة ✓ على أي صورة عايزها في الألبوم.',
       pub_album_limit: 'وصلت للحد الأقصى ({n} صورة)',
       pub_album_limit_bad: 'حد صور الألبوم لازم يكون من ١ لـ ٥٠٠ (أو فاضي من غير حد)',
+      face_btn: 'الوجوه 👥', face_analyzing: 'جارٍ تحليل الوجوه…',
+      face_progress: 'حلّل {done} من {total} صورة',
+      face_none: 'مفيش وشوش اتلاقت في الصور دي',
+      face_all: 'الكل', face_cancel: 'إلغاء',
+      face_note: 'التحليل بيحصل على جهازك، ومفيش صور بتترفع.',
+      face_fail: 'تعذّر تحليل الوجوه — حاول تاني',
+      face_photos: '{n} صورة',
       pub_album_title: 'اختيارات الألبوم',
       pub_album_empty: 'لسه مفيش عميل اختار صور للألبوم — أول ما عميل يعلّم على صورة بعلامة ✓ هتشوفها هنا.',
       pub_album_client: 'عميل {i} — اختار {n} صورة للألبوم',
@@ -333,6 +340,13 @@
       pub_no_picks: 'No album photos picked yet — tap the ✓ on any photo you want in the album.',
       pub_album_limit: 'You reached the album limit ({n} photos)',
       pub_album_limit_bad: 'Album limit must be 1-500 (or empty for unlimited)',
+      face_btn: 'Faces 👥', face_analyzing: 'Analyzing faces…',
+      face_progress: 'Analyzed {done} of {total} photos',
+      face_none: 'No faces found in these photos',
+      face_all: 'All', face_cancel: 'Cancel',
+      face_note: 'Analysis happens on your device — no photos are uploaded.',
+      face_fail: 'Face analysis failed — try again',
+      face_photos: '{n} photos',
       pub_album_title: 'Album picks',
       pub_album_empty: 'No client has picked album photos yet — when a client marks a photo with ✓ you will see it here.',
       pub_album_client: 'Client {i} — picked {n} album photos',
@@ -1843,6 +1857,7 @@
           code, token: d.token, files: d.files || [], favs: new Set(), favOnly: false,
           picks: new Set(), pickOnly: false, albumLimit: d.album_pick_limit ?? null,
           myTesti: null, testiEdit: false, testiRating: 0, coverId: d.cover_file_id ?? null, meta,
+          faceGroups: null, faceStatus: 'idle', faceProgress: null, faceSelected: null, faceCancel: false,
         };
         try {
           const mine = await api('/api/g/' + code + '/favorites?token=' + encodeURIComponent(pub.token) + '&client_ref=' + encodeURIComponent(getClientRef()));
@@ -1875,10 +1890,151 @@
     loadReviews();
   }
 
+  // ---- faces filter (public gallery) ----
+  // The client taps "Faces": the browser finds the faces in the album,
+  // groups them per person, and shows a circle per person — tapping a
+  // circle shows only that person's photos. Everything runs on the
+  // device (face-api.js is served from this site; the model weights load
+  // from the jsDelivr CDN); no photo or face data is ever uploaded.
+  // Grouping is a best match, not perfect: the same person can split
+  // into two circles, and lookalikes can merge.
+  let faceApiPromise = null;
+  function loadFaceApi() {
+    if (window.faceapi) return Promise.resolve(window.faceapi);
+    if (faceApiPromise) return faceApiPromise;
+    faceApiPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/vendor/face-api.min.js';
+      s.onload = () => resolve(window.faceapi);
+      s.onerror = () => { faceApiPromise = null; reject(new Error('face lib failed to load')); };
+      document.head.appendChild(s);
+    });
+    return faceApiPromise;
+  }
+  const FACE_MODELS_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+  let faceModelsReady = false;
+  async function ensureFaceModels(faceapi) {
+    if (faceModelsReady) return;
+    await faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODELS_URL);
+    await faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODELS_URL);
+    await faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODELS_URL);
+    faceModelsReady = true;
+  }
+  function loadImageEl(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
+  }
+  function downscaleImage(img, maxW) {
+    const scale = Math.min(1, maxW / img.naturalWidth);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  }
+  function faceThumb(canvas, box) {
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    let side = Math.max(box.width, box.height) * 1.6;
+    side = Math.min(side, canvas.width, canvas.height);
+    const sx = Math.max(0, Math.min(canvas.width - side, cx - side / 2));
+    const sy = Math.max(0, Math.min(canvas.height - side, cy - side / 2));
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    c.getContext('2d').drawImage(canvas, sx, sy, side, side, 0, 0, 96, 96);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+  // Pure grouping: items carry a 128-d descriptor; two faces belong to
+  // the same person when their Euclidean distance is under 0.6
+  // (face-api's standard match threshold). `dist` is injected so the
+  // logic is unit-testable without the models.
+  function groupFaceItems(items, dist) {
+    const groups = [];
+    for (const it of items) {
+      let best = null, bestD = 0.6;
+      for (const g of groups) {
+        const d = dist(it.descriptor, g.rep);
+        if (d < bestD) { bestD = d; best = g; }
+      }
+      if (best) best.items.push(it);
+      else groups.push({ rep: it.descriptor, items: [it], thumb: it.thumb });
+    }
+    return groups;
+  }
+  async function startFaceAnalysis() {
+    if (!pub || pub.faceStatus === 'analyzing') return;
+    pub.faceStatus = 'analyzing'; pub.faceCancel = false; pub.faceSelected = null;
+    pub.faceProgress = { done: 0, total: pub.files.length };
+    renderPubFiles();
+    const code = pub.code;
+    try {
+      const faceapi = await loadFaceApi();
+      await ensureFaceModels(faceapi);
+      const items = [];
+      for (let i = 0; i < pub.files.length; i++) {
+        if (!pub || pub.code !== code || pub.faceCancel) return;
+        const f = pub.files[i];
+        try {
+          const res = await fetch(f.url + '&direct=1');
+          if (!res.ok) continue;
+          const img = await loadImageEl(await res.blob());
+          const canvas = downscaleImage(img, 480);
+          const dets = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+          for (const d of dets) {
+            items.push({ fileId: f.id, descriptor: d.descriptor, thumb: faceThumb(canvas, d.detection.box) });
+          }
+        } catch { /* one bad photo never stops the analysis */ }
+        if (!pub || pub.code !== code) return;
+        pub.faceProgress = { done: i + 1, total: pub.files.length };
+        const el = document.getElementById('face-progress-text');
+        if (el) el.textContent = t('face_progress', { done: i + 1, total: pub.files.length });
+      }
+      if (!pub || pub.code !== code || pub.faceCancel) return;
+      const groups = groupFaceItems(items, (a, b) => faceapi.euclideanDistance(a, b));
+      groups.sort((a, b) => b.items.length - a.items.length);
+      pub.faceGroups = groups.map((g, i) => ({ id: i, thumb: g.thumb, fileIds: g.items.map((x) => x.fileId) }));
+      pub.faceStatus = pub.faceGroups.length ? 'ready' : 'none';
+    } catch (err) {
+      if (!pub || pub.code !== code || pub.faceCancel) return;
+      pub.faceStatus = 'error';
+    }
+    if (pub && pub.code === code) renderPubFiles();
+  }
+
+  function faceBarHtml() {
+    if (!pub) return '';
+    if (pub.faceStatus === 'analyzing') {
+      const p = pub.faceProgress || { done: 0, total: pub.files.length };
+      return '<span id="face-progress-text">' + esc(t('face_progress', { done: p.done, total: p.total })) + '</span>' +
+        '<button class="btn ghost sm" id="face-cancel" type="button">' + esc(t('face_cancel')) + '</button>';
+    }
+    if (pub.faceStatus === 'ready' && pub.faceGroups) {
+      return '<div class="face-panel">' +
+        '<button class="btn ghost sm face-all' + (pub.faceSelected == null ? ' active' : '') + '" id="face-all" type="button">' + esc(t('face_all')) + '</button>' +
+        pub.faceGroups.map((g) => '<button class="face-circle' + (pub.faceSelected && pub.faceSelected.id === g.id ? ' on' : '') + '" data-face="' + g.id + '" type="button" aria-label="' + esc(t('face_photos', { n: g.fileIds.length })) + '">' +
+          '<img src="' + esc(g.thumb) + '" alt="">' +
+          '<span>' + esc(t('face_photos', { n: g.fileIds.length })) + '</span></button>').join('') +
+        '</div>';
+    }
+    if (pub.faceStatus === 'none') return '<span class="hint">' + esc(t('face_none')) + '</span>';
+    if (pub.faceStatus === 'error') {
+      return '<span class="err">' + esc(t('face_fail')) + '</span>' +
+        '<button class="btn ghost sm" id="face-start" type="button">' + esc(t('face_btn')) + '</button>';
+    }
+    return '<button class="btn ghost sm" id="face-start" type="button">' + esc(t('face_btn')) + '</button>' +
+      '<span class="hint">' + esc(t('face_note')) + '</span>';
+  }
+
   function pubFilesHtml() {
     // Album-pick filter takes precedence over the favorites filter; the
     // two chips are mutually exclusive (toggling one turns the other off).
-    const shown = pub.pickOnly ? pub.files.filter((f) => pub.picks.has(f.id))
+    // The face filter takes precedence over both.
+    const shown = pub.faceSelected != null ? pub.files.filter((f) => pub.faceSelected.fileIds.includes(f.id))
+      : pub.pickOnly ? pub.files.filter((f) => pub.picks.has(f.id))
       : pub.favOnly ? pub.files.filter((f) => pub.favs.has(f.id)) : pub.files;
     const grid = shown.length
       ? '<div class="pubgrid">' + shown.map((f) => {
@@ -1897,6 +2053,7 @@
       '<div class="favbar"><button class="btn ghost sm fav-chip' + (pub.favOnly ? ' active' : '') + '" id="fav-filter" type="button">' + esc(t('pub_favs', { n: pub.favs.size })) + '</button>' +
       '<button class="btn ghost sm fav-chip' + (pub.pickOnly ? ' active' : '') + '" id="pick-filter" type="button">' + esc(t('pub_album_filter', { n: pub.picks.size })) + '</button>' +
       '<span class="album-counter">' + esc(t('pub_album_counter', { n: pub.picks.size, limit: pub.albumLimit == null ? '∞' : pub.albumLimit })) + '</span></div>' +
+      '<div class="facebar" id="face-bar">' + faceBarHtml() + '</div>' +
       grid;
   }
 
@@ -1904,8 +2061,24 @@
     const wrap = document.getElementById('pub-files');
     if (!wrap || !pub) return;
     wrap.innerHTML = pubFilesHtml();
-    document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; pub.pickOnly = false; renderPubFiles(); };
-    document.getElementById('pick-filter').onclick = () => { pub.pickOnly = !pub.pickOnly; pub.favOnly = false; renderPubFiles(); };
+    document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; pub.pickOnly = false; pub.faceSelected = null; renderPubFiles(); };
+    document.getElementById('pick-filter').onclick = () => { pub.pickOnly = !pub.pickOnly; pub.favOnly = false; pub.faceSelected = null; renderPubFiles(); };
+    const faceStart = document.getElementById('face-start');
+    if (faceStart) faceStart.onclick = () => { startFaceAnalysis(); };
+    const faceCancel = document.getElementById('face-cancel');
+    if (faceCancel) faceCancel.onclick = () => { pub.faceCancel = true; pub.faceStatus = 'idle'; renderPubFiles(); };
+    const faceAll = document.getElementById('face-all');
+    if (faceAll) faceAll.onclick = () => { pub.faceSelected = null; renderPubFiles(); };
+    wrap.querySelectorAll('[data-face]').forEach((b) => {
+      b.onclick = () => {
+        const id = Number(b.getAttribute('data-face'));
+        const g = (pub.faceGroups || []).find((x) => x.id === id);
+        if (!g) return;
+        pub.faceSelected = pub.faceSelected && pub.faceSelected.id === id ? null : g;
+        pub.favOnly = false; pub.pickOnly = false;
+        renderPubFiles();
+      };
+    });
     // Live counter + album chip text (updated on every pick toggle
     // without a full re-render).
     function updateAlbumUi() {
