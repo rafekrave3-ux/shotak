@@ -1032,6 +1032,7 @@ try {
   check('index.html loads Playfair Display + Amiri + cover fonts', indexHtml.includes('Playfair+Display') && indexHtml.includes('Amiri') && indexHtml.includes('Cormorant+Garamond') && indexHtml.includes('Great+Vibes') && indexHtml.includes('Marcellus') && indexHtml.includes('Cinzel') && indexHtml.includes('EB+Garamond') && indexHtml.includes('Libre+Baskerville') && indexHtml.includes('Montserrat'));
   check('join banner is a mosaic with a centered card', clientJs.includes('join-mosaic') && clientJs.includes('join-card') && clientJs.includes('join-float-icon') && clientCss.includes('.join-mosaic') && clientCss.includes('.join-card') && clientCss.includes('.join-mosaic-veil'));
   check('client has font picker (allowlist + preview buttons)', clientJs.includes('COVER_FONTS') && clientJs.includes('data-font') && clientJs.includes('font-opt') && clientJs.includes('Great Vibes') && clientJs.includes('cover_font'));
+  check('font change updates picker in place without re-rendering the gallery page', clientJs.includes("document.querySelectorAll('[data-font]').forEach((x) => x.classList.toggle('on', x === b))") && !clientJs.includes("toast(t('toast_font_changed'));\n          renderGalleryDetail(id);"));
   check('client has examples demo galleries (Pixells-style cards + demo view)', clientJs.includes('EX_DEMOS') && clientJs.includes('renderExampleDemo') && clientJs.includes('ex-demo') && clientJs.includes('ex-strip') && clientJs.includes('معرض تجريبي'));
 
   // --- real session photos + full-width layout + direct uploads ---

@@ -1342,8 +1342,9 @@
       b.onclick = async () => {
         try {
           await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_font: b.getAttribute('data-font') }) });
+          // Update only the picker state in place — no full page re-render.
+          document.querySelectorAll('[data-font]').forEach((x) => x.classList.toggle('on', x === b));
           toast(t('toast_font_changed'));
-          renderGalleryDetail(id);
         } catch (err) { toast(err.message); }
       };
     });
