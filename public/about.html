@@ -8,28 +8,104 @@
 </head>
 <body>
 <header class="topbar"><div class="wrap topbar-in">
-  <a class="brand" href="#/"><img class="brand-mark" src="/api/site-logo.png" alt="شوتك"><span class="brand-name">شوتك</span></a>
-  <nav class="topnav"><a href="#/">الرئيسية</a></nav>
+  <a class="brand" href="#/"><img class="brand-mark" src="/api/site-logo.png" alt="شوتك" data-i18n-alt="brand"><span class="brand-name" data-i18n="brand">شوتك</span></a>
+  <nav class="topnav"><a href="#/" data-i18n="nav_home">الرئيسية</a></nav>
+  <button id="lang-toggle" class="lang-toggle" type="button">EN</button>
 </div></header>
 <main class="wrap"><div class="static">
-  <h1>عن شوتك</h1>
-  <p>شوتك موقع بسيط اتعمل لمصور واحد بيواجه مشكلة كل يوم: إزاي يسلّم صوره لعملائه من غير درايف بطيء ومن غير لينكات ملهاش شكل.</p>
-  <h2>الفكرة</h2>
-  <p>المصور بيعمل حساب، ويعمل معرض لكل جلسة تصوير — فرح، خطوبة، سيشن عائلي، شغل تجاري. كل معرض ليه لينك خاص وباسوورد، والعميل بيفتح اللينك، يدخل الباسوورد، ويلاقي صوره على صفحة عليها شعار المصور واسمه.</p>
-  <h2>إيه اللي يميزه؟</h2>
+  <h1 data-i18n="about_title">عن شوتك</h1>
+  <p data-i18n="about_intro">شوتك موقع بسيط اتعمل لمصور واحد بيواجه مشكلة كل يوم: إزاي يسلّم صوره لعملائه من غير درايف بطيء ومن غير لينكات ملهاش شكل.</p>
+  <h2 data-i18n="idea_title">الفكرة</h2>
+  <p data-i18n="idea_p">المصور بيعمل حساب، ويعمل معرض لكل جلسة تصوير — فرح، خطوبة، سيشن عائلي، شغل تجاري. كل معرض ليه لينك خاص وباسوورد، والعميل بيفتح اللينك، يدخل الباسوورد، ويلاقي صوره على صفحة عليها شعار المصور واسمه.</p>
+  <h2 data-i18n="diff_title">إيه اللي يميزه؟</h2>
   <ul>
-    <li><strong>جودة كاملة:</strong> الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط.</li>
-    <li><strong>خصوصية:</strong> مفيش حد يشوف المعرض غير اللي معاه اللينك والباسوورد.</li>
-    <li><strong>هويتك:</strong> شعارك واسمك على صفحة التحميل — العميل يعرف إن ده شغلك.</li>
-    <li><strong>مدة على مزاجك:</strong> المعرض يفضل ٧ أو ٣٠ أو ٩٠ يوم، وبعدها يتقفل لوحده.</li>
+    <li><strong data-i18n="li1_b">جودة كاملة:</strong> <span data-i18n="li1">الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط.</span></li>
+    <li><strong data-i18n="li2_b">خصوصية:</strong> <span data-i18n="li2">مفيش حد يشوف المعرض غير اللي معاه اللينك والباسوورد.</span></li>
+    <li><strong data-i18n="li3_b">هويتك:</strong> <span data-i18n="li3">شعارك واسمك على صفحة التحميل — العميل يعرف إن ده شغلك.</span></li>
+    <li><strong data-i18n="li4_b">مدة على مزاجك:</strong> <span data-i18n="li4">المعرض يفضل ٧ أو ٣٠ أو ٩٠ يوم، وبعدها يتقفل لوحده.</span></li>
   </ul>
-  <h2>مجاني؟</h2>
-  <p>أيوه — شوتك مجاني للمصورين. مفيش اشتراك ومفيش حدود على عدد المعارض في الوقت الحالي.</p>
-  <p><a href="#/">ارجع للرئيسية ←</a></p>
+  <h2 data-i18n="free_title">مجاني؟</h2>
+  <p data-i18n="free_p">أيوه — شوتك مجاني للمصورين. مفيش اشتراك ومفيش حدود على عدد المعارض في الوقت الحالي.</p>
+  <p><a href="#/" data-i18n="back">ارجع للرئيسية ←</a></p>
 </div></main>
 <footer class="footer"><div class="wrap footer-in">
-  <span>شوتك — تسليم الصور للمصورين</span>
-  <span class="footer-links"><a href="/about">عن شوتك</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط</a></span>
+  <span data-i18n="ft_tag">شوتك — تسليم الصور للمصورين</span>
+  <span class="footer-links"><a href="/about" data-i18n="ft_about">عن شوتك</a><a href="/privacy" data-i18n="ft_privacy">الخصوصية</a><a href="/terms" data-i18n="ft_terms">الشروط</a></span>
 </div></footer>
+<script>
+(function () {
+  var I18N = {
+    ar: {
+      doc_title: 'عن شوتك — شوتك',
+      brand: 'شوتك',
+      nav_home: 'الرئيسية',
+      about_title: 'عن شوتك',
+      about_intro: 'شوتك موقع بسيط اتعمل لمصور واحد بيواجه مشكلة كل يوم: إزاي يسلّم صوره لعملائه من غير درايف بطيء ومن غير لينكات ملهاش شكل.',
+      idea_title: 'الفكرة',
+      idea_p: 'المصور بيعمل حساب، ويعمل معرض لكل جلسة تصوير — فرح، خطوبة، سيشن عائلي، شغل تجاري. كل معرض ليه لينك خاص وباسوورد، والعميل بيفتح اللينك، يدخل الباسوورد، ويلاقي صوره على صفحة عليها شعار المصور واسمه.',
+      diff_title: 'إيه اللي يميزه؟',
+      li1_b: 'جودة كاملة:',
+      li1: 'الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط.',
+      li2_b: 'خصوصية:',
+      li2: 'مفيش حد يشوف المعرض غير اللي معاه اللينك والباسوورد.',
+      li3_b: 'هويتك:',
+      li3: 'شعارك واسمك على صفحة التحميل — العميل يعرف إن ده شغلك.',
+      li4_b: 'مدة على مزاجك:',
+      li4: 'المعرض يفضل ٧ أو ٣٠ أو ٩٠ يوم، وبعدها يتقفل لوحده.',
+      free_title: 'مجاني؟',
+      free_p: 'أيوه — شوتك مجاني للمصورين. مفيش اشتراك ومفيش حدود على عدد المعارض في الوقت الحالي.',
+      back: 'ارجع للرئيسية ←',
+      ft_tag: 'شوتك — تسليم الصور للمصورين',
+      ft_about: 'عن شوتك',
+      ft_privacy: 'الخصوصية',
+      ft_terms: 'الشروط'
+    },
+    en: {
+      doc_title: 'About Shotak — Shotak',
+      brand: 'Shotak',
+      nav_home: 'Home',
+      about_title: 'About Shotak',
+      about_intro: 'Shotak is a simple site built for one photographer facing an everyday problem: how to deliver photos to clients without a slow Drive and without ugly-looking links.',
+      idea_title: 'The idea',
+      idea_p: 'The photographer creates an account, then a gallery for every session — a wedding, an engagement, a family shoot, commercial work. Each gallery has its own link and password; the client opens the link, enters the password, and finds their photos on a page carrying the photographer logo and name.',
+      diff_title: 'What makes it different?',
+      li1_b: 'Full quality:',
+      li1: 'Original photos are kept exactly as they are, with no compression.',
+      li2_b: 'Privacy:',
+      li2: 'Nobody sees the gallery except whoever has the link and the password.',
+      li3_b: 'Your identity:',
+      li3: 'Your logo and name on the delivery page — the client knows this is your work.',
+      li4_b: 'Duration on your terms:',
+      li4: 'A gallery stays up for 7, 30, or 90 days, then closes by itself.',
+      free_title: 'Is it free?',
+      free_p: 'Yes — Shotak is free for photographers. No subscription and no limits on the number of galleries for now.',
+      back: 'Back to home →',
+      ft_tag: 'Shotak — photo delivery for photographers',
+      ft_about: 'About Shotak',
+      ft_privacy: 'Privacy',
+      ft_terms: 'Terms'
+    }
+  };
+  var KEY = 'shotak_lang';
+  var lang = 'ar';
+  try { var saved = localStorage.getItem(KEY); if (saved === 'en' || saved === 'ar') lang = saved; } catch (e) {}
+  function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.ar[k] || k; }
+  function apply() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('doc_title');
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-alt]').forEach(function (el) { el.setAttribute('alt', t(el.getAttribute('data-i18n-alt'))); });
+    var b = document.getElementById('lang-toggle');
+    if (b) b.textContent = lang === 'ar' ? 'EN' : 'عربي';
+  }
+  document.getElementById('lang-toggle').addEventListener('click', function () {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    apply();
+  });
+  apply();
+})();
+</script>
 </body>
 </html>

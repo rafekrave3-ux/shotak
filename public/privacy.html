@@ -8,25 +8,91 @@
 </head>
 <body>
 <header class="topbar"><div class="wrap topbar-in">
-  <a class="brand" href="#/"><img class="brand-mark" src="/api/site-logo.png" alt="شوتك"><span class="brand-name">شوتك</span></a>
-  <nav class="topnav"><a href="#/">الرئيسية</a></nav>
+  <a class="brand" href="#/"><img class="brand-mark" src="/api/site-logo.png" alt="شوتك" data-i18n-alt="brand"><span class="brand-name" data-i18n="brand">شوتك</span></a>
+  <nav class="topnav"><a href="#/" data-i18n="nav_home">الرئيسية</a></nav>
+  <button id="lang-toggle" class="lang-toggle" type="button">EN</button>
 </div></header>
 <main class="wrap"><div class="static">
-  <h1>سياسة الخصوصية</h1>
-  <p>آخر تحديث: ٥ ديسمبر ٢٠٢٦</p>
-  <h2>البيانات اللي بنجمعها</h2>
-  <p>لما تعمل حساب بنحتفظ باسمك وإيميلك وكلمة سرك (مشفرة — محدش يقدر يشوفها، حتى إحنا). لما ترفع شعارك أو صور معرض بنحتفظ بالملفات دي على التخزين بتاعنا عشان نعرضها ليك ولعملائك.</p>
-  <h2>مين يشوف صورك؟</h2>
-  <p>صور المعرض مش عامة: اللي يقدر يشوفها بس هو اللي معاه لينك المعرض والباسوورد بتاعه. إحنا مش بنعرض معارضك لحد تاني، ومش بنبيع أو نشارك بياناتك مع أي طرف تالت.</p>
-  <h2>مدة الاحتفاظ</h2>
-  <p>المعرض بيفضل متاح للمدة اللي اخترتها (٧ أو ٣٠ أو ٩٠ يوم)، وبعد انتهائها بيتقفل. تقدر تحذف أي معرض أو صورة في أي وقت من لوحة التحكم بتاعتك، والحذف نهائي.</p>
-  <h2>ملفات تعريف الارتباط</h2>
-  <p>الموقع بيستخدم التخزين المحلي في متصفحك (localStorage) عشان يفضل مسجل دخولك بس — مفيش تتبع إعلاني.</p>
-  <p><a href="#/">ارجع للرئيسية ←</a></p>
+  <h1 data-i18n="priv_title">سياسة الخصوصية</h1>
+  <p data-i18n="updated">آخر تحديث: ٥ ديسمبر ٢٠٢٦</p>
+  <h2 data-i18n="data_title">البيانات اللي بنجمعها</h2>
+  <p data-i18n="data_p">لما تعمل حساب بنحتفظ باسمك وإيميلك وكلمة سرك (مشفرة — محدش يقدر يشوفها، حتى إحنا). لما ترفع شعارك أو صور معرض بنحتفظ بالملفات دي على التخزين بتاعنا عشان نعرضها ليك ولعملائك.</p>
+  <h2 data-i18n="who_title">مين يشوف صورك؟</h2>
+  <p data-i18n="who_p">صور المعرض مش عامة: اللي يقدر يشوفها بس هو اللي معاه لينك المعرض والباسوورد بتاعه. إحنا مش بنعرض معارضك لحد تاني، ومش بنبيع أو نشارك بياناتك مع أي طرف تالت.</p>
+  <h2 data-i18n="ret_title">مدة الاحتفاظ</h2>
+  <p data-i18n="ret_p">المعرض بيفضل متاح للمدة اللي اخترتها (٧ أو ٣٠ أو ٩٠ يوم)، وبعد انتهائها بيتقفل. تقدر تحذف أي معرض أو صورة في أي وقت من لوحة التحكم بتاعتك، والحذف نهائي.</p>
+  <h2 data-i18n="cook_title">ملفات تعريف الارتباط</h2>
+  <p data-i18n="cook_p">الموقع بيستخدم التخزين المحلي في متصفحك (localStorage) عشان يفضل مسجل دخولك بس — مفيش تتبع إعلاني.</p>
+  <p><a href="#/" data-i18n="back">ارجع للرئيسية ←</a></p>
 </div></main>
 <footer class="footer"><div class="wrap footer-in">
-  <span>شوتك — تسليم الصور للمصورين</span>
-  <span class="footer-links"><a href="/about">عن شوتك</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط</a></span>
+  <span data-i18n="ft_tag">شوتك — تسليم الصور للمصورين</span>
+  <span class="footer-links"><a href="/about" data-i18n="ft_about">عن شوتك</a><a href="/privacy" data-i18n="ft_privacy">الخصوصية</a><a href="/terms" data-i18n="ft_terms">الشروط</a></span>
 </div></footer>
+<script>
+(function () {
+  var I18N = {
+    ar: {
+      doc_title: 'سياسة الخصوصية — شوتك',
+      brand: 'شوتك',
+      nav_home: 'الرئيسية',
+      priv_title: 'سياسة الخصوصية',
+      updated: 'آخر تحديث: ٥ ديسمبر ٢٠٢٦',
+      data_title: 'البيانات اللي بنجمعها',
+      data_p: 'لما تعمل حساب بنحتفظ باسمك وإيميلك وكلمة سرك (مشفرة — محدش يقدر يشوفها، حتى إحنا). لما ترفع شعارك أو صور معرض بنحتفظ بالملفات دي على التخزين بتاعنا عشان نعرضها ليك ولعملائك.',
+      who_title: 'مين يشوف صورك؟',
+      who_p: 'صور المعرض مش عامة: اللي يقدر يشوفها بس هو اللي معاه لينك المعرض والباسوورد بتاعه. إحنا مش بنعرض معارضك لحد تاني، ومش بنبيع أو نشارك بياناتك مع أي طرف تالت.',
+      ret_title: 'مدة الاحتفاظ',
+      ret_p: 'المعرض بيفضل متاح للمدة اللي اخترتها (٧ أو ٣٠ أو ٩٠ يوم)، وبعد انتهائها بيتقفل. تقدر تحذف أي معرض أو صورة في أي وقت من لوحة التحكم بتاعتك، والحذف نهائي.',
+      cook_title: 'ملفات تعريف الارتباط',
+      cook_p: 'الموقع بيستخدم التخزين المحلي في متصفحك (localStorage) عشان يفضل مسجل دخولك بس — مفيش تتبع إعلاني.',
+      back: 'ارجع للرئيسية ←',
+      ft_tag: 'شوتك — تسليم الصور للمصورين',
+      ft_about: 'عن شوتك',
+      ft_privacy: 'الخصوصية',
+      ft_terms: 'الشروط'
+    },
+    en: {
+      doc_title: 'Privacy Policy — Shotak',
+      brand: 'Shotak',
+      nav_home: 'Home',
+      priv_title: 'Privacy Policy',
+      updated: 'Last updated: December 5, 2026',
+      data_title: 'The data we collect',
+      data_p: 'When you create an account, we keep your name, your email, and your password (encrypted — nobody can see it, not even us). When you upload your logo or gallery photos, we keep those files on our storage so we can show them to you and your clients.',
+      who_title: 'Who sees your photos?',
+      who_p: 'Gallery photos are not public: the only people who can see them are those with the gallery link and its password. We do not show your galleries to anyone else, and we do not sell or share your data with any third party.',
+      ret_title: 'How long we keep data',
+      ret_p: 'A gallery stays available for the duration you chose (7, 30, or 90 days), then it closes. You can delete any gallery or photo at any time from your dashboard, and deletion is permanent.',
+      cook_title: 'Cookies',
+      cook_p: 'The site uses your browser local storage (localStorage) only to keep you signed in — no advertising tracking.',
+      back: 'Back to home →',
+      ft_tag: 'Shotak — photo delivery for photographers',
+      ft_about: 'About Shotak',
+      ft_privacy: 'Privacy',
+      ft_terms: 'Terms'
+    }
+  };
+  var KEY = 'shotak_lang';
+  var lang = 'ar';
+  try { var saved = localStorage.getItem(KEY); if (saved === 'en' || saved === 'ar') lang = saved; } catch (e) {}
+  function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.ar[k] || k; }
+  function apply() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('doc_title');
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-alt]').forEach(function (el) { el.setAttribute('alt', t(el.getAttribute('data-i18n-alt'))); });
+    var b = document.getElementById('lang-toggle');
+    if (b) b.textContent = lang === 'ar' ? 'EN' : 'عربي';
+  }
+  document.getElementById('lang-toggle').addEventListener('click', function () {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    apply();
+  });
+  apply();
+})();
+</script>
 </body>
 </html>

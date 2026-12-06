@@ -8,25 +8,91 @@
 </head>
 <body>
 <header class="topbar"><div class="wrap topbar-in">
-  <a class="brand" href="#/"><img class="brand-mark" src="/api/site-logo.png" alt="شوتك"><span class="brand-name">شوتك</span></a>
-  <nav class="topnav"><a href="#/">الرئيسية</a></nav>
+  <a class="brand" href="#/"><img class="brand-mark" src="/api/site-logo.png" alt="شوتك" data-i18n-alt="brand"><span class="brand-name" data-i18n="brand">شوتك</span></a>
+  <nav class="topnav"><a href="#/" data-i18n="nav_home">الرئيسية</a></nav>
+  <button id="lang-toggle" class="lang-toggle" type="button">EN</button>
 </div></header>
 <main class="wrap"><div class="static">
-  <h1>شروط الاستخدام</h1>
-  <p>آخر تحديث: ٥ ديسمبر ٢٠٢٦</p>
-  <h2>استخدامك للموقع</h2>
-  <p>شوتك مخصص للمصورين عشان يسلّموا صورهم لعملائهم. باستخدامك الموقع بتتعهد إن الصور اللي بترفعها بتاعتك أو عندك حق تنشرها، وإنك مش هترفع محتوى مخالف للقانون أو منتهك لحقوق حد تاني.</p>
-  <h2>حسابك</h2>
-  <p>إنت مسؤول عن سرية كلمة سرك وعن أي نشاط بيحصل من حسابك. لو شكيت إن حد دخل حسابك، غيّر كلمة السر فوراً.</p>
-  <h2>المعارض والصور</h2>
-  <p>إنت اللي بتحدد باسوورد كل معرض ومدته. بعد انتهاء المدة المعرض بيتقفل، وحذفك لأي معرض أو صورة نهائي ومش هنقدر نرجعه.</p>
-  <h2>حدود الخدمة</h2>
-  <p>كل صورة لحد ٢٥ م.ب، وكل شعار لحد ٢ م.ب، وكل طلب رفع لحد ٢٠ صورة. الخدمة مجانية وبتتقدم "زي ما هي" — بنبذل جهدنا إنها تفضل شغالة، لكن مش بنضمن استمرارية مطلقة.</p>
-  <p><a href="#/">ارجع للرئيسية ←</a></p>
+  <h1 data-i18n="terms_title">شروط الاستخدام</h1>
+  <p data-i18n="updated">آخر تحديث: ٥ ديسمبر ٢٠٢٦</p>
+  <h2 data-i18n="use_title">استخدامك للموقع</h2>
+  <p data-i18n="use_p">شوتك مخصص للمصورين عشان يسلّموا صورهم لعملائهم. باستخدامك الموقع بتتعهد إن الصور اللي بترفعها بتاعتك أو عندك حق تنشرها، وإنك مش هترفع محتوى مخالف للقانون أو منتهك لحقوق حد تاني.</p>
+  <h2 data-i18n="acc_title">حسابك</h2>
+  <p data-i18n="acc_p">إنت مسؤول عن سرية كلمة سرك وعن أي نشاط بيحصل من حسابك. لو شكيت إن حد دخل حسابك، غيّر كلمة السر فوراً.</p>
+  <h2 data-i18n="gal_title">المعارض والصور</h2>
+  <p data-i18n="gal_p">إنت اللي بتحدد باسوورد كل معرض ومدته. بعد انتهاء المدة المعرض بيتقفل، وحذفك لأي معرض أو صورة نهائي ومش هنقدر نرجعه.</p>
+  <h2 data-i18n="lim_title">حدود الخدمة</h2>
+  <p data-i18n="lim_p">كل صورة لحد ٢٥ م.ب، وكل شعار لحد ٢ م.ب، وكل طلب رفع لحد ٢٠ صورة. الخدمة مجانية وبتتقدم "زي ما هي" — بنبذل جهدنا إنها تفضل شغالة، لكن مش بنضمن استمرارية مطلقة.</p>
+  <p><a href="#/" data-i18n="back">ارجع للرئيسية ←</a></p>
 </div></main>
 <footer class="footer"><div class="wrap footer-in">
-  <span>شوتك — تسليم الصور للمصورين</span>
-  <span class="footer-links"><a href="/about">عن شوتك</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط</a></span>
+  <span data-i18n="ft_tag">شوتك — تسليم الصور للمصورين</span>
+  <span class="footer-links"><a href="/about" data-i18n="ft_about">عن شوتك</a><a href="/privacy" data-i18n="ft_privacy">الخصوصية</a><a href="/terms" data-i18n="ft_terms">الشروط</a></span>
 </div></footer>
+<script>
+(function () {
+  var I18N = {
+    ar: {
+      doc_title: 'شروط الاستخدام — شوتك',
+      brand: 'شوتك',
+      nav_home: 'الرئيسية',
+      terms_title: 'شروط الاستخدام',
+      updated: 'آخر تحديث: ٥ ديسمبر ٢٠٢٦',
+      use_title: 'استخدامك للموقع',
+      use_p: 'شوتك مخصص للمصورين عشان يسلّموا صورهم لعملائهم. باستخدامك الموقع بتتعهد إن الصور اللي بترفعها بتاعتك أو عندك حق تنشرها، وإنك مش هترفع محتوى مخالف للقانون أو منتهك لحقوق حد تاني.',
+      acc_title: 'حسابك',
+      acc_p: 'إنت مسؤول عن سرية كلمة سرك وعن أي نشاط بيحصل من حسابك. لو شكيت إن حد دخل حسابك، غيّر كلمة السر فوراً.',
+      gal_title: 'المعارض والصور',
+      gal_p: 'إنت اللي بتحدد باسوورد كل معرض ومدته. بعد انتهاء المدة المعرض بيتقفل، وحذفك لأي معرض أو صورة نهائي ومش هنقدر نرجعه.',
+      lim_title: 'حدود الخدمة',
+      lim_p: 'كل صورة لحد ٢٥ م.ب، وكل شعار لحد ٢ م.ب، وكل طلب رفع لحد ٢٠ صورة. الخدمة مجانية وبتتقدم "زي ما هي" — بنبذل جهدنا إنها تفضل شغالة، لكن مش بنضمن استمرارية مطلقة.',
+      back: 'ارجع للرئيسية ←',
+      ft_tag: 'شوتك — تسليم الصور للمصورين',
+      ft_about: 'عن شوتك',
+      ft_privacy: 'الخصوصية',
+      ft_terms: 'الشروط'
+    },
+    en: {
+      doc_title: 'Terms of Use — Shotak',
+      brand: 'Shotak',
+      nav_home: 'Home',
+      terms_title: 'Terms of Use',
+      updated: 'Last updated: December 5, 2026',
+      use_title: 'Using the site',
+      use_p: 'Shotak is made for photographers to deliver their photos to their clients. By using the site, you promise that the photos you upload are yours or that you have the right to publish them, and that you will not upload content that breaks the law or infringes the rights of anyone else.',
+      acc_title: 'Your account',
+      acc_p: 'You are responsible for keeping your password secret and for any activity from your account. If you suspect someone has accessed your account, change your password immediately.',
+      gal_title: 'Galleries and photos',
+      gal_p: 'You choose each gallery password and duration. After the duration ends, the gallery closes, and deleting any gallery or photo is permanent — we cannot restore it.',
+      lim_title: 'Service limits',
+      lim_p: 'Each photo up to 25 MB, each logo up to 2 MB, and each upload request up to 20 photos. The service is free and provided "as is" — we do our best to keep it running, but we do not guarantee absolute continuity.',
+      back: 'Back to home →',
+      ft_tag: 'Shotak — photo delivery for photographers',
+      ft_about: 'About Shotak',
+      ft_privacy: 'Privacy',
+      ft_terms: 'Terms'
+    }
+  };
+  var KEY = 'shotak_lang';
+  var lang = 'ar';
+  try { var saved = localStorage.getItem(KEY); if (saved === 'en' || saved === 'ar') lang = saved; } catch (e) {}
+  function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.ar[k] || k; }
+  function apply() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = t('doc_title');
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-alt]').forEach(function (el) { el.setAttribute('alt', t(el.getAttribute('data-i18n-alt'))); });
+    var b = document.getElementById('lang-toggle');
+    if (b) b.textContent = lang === 'ar' ? 'EN' : 'عربي';
+  }
+  document.getElementById('lang-toggle').addEventListener('click', function () {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    apply();
+  });
+  apply();
+})();
+</script>
 </body>
 </html>

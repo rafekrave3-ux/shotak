@@ -491,6 +491,45 @@ try {
   r = await fetch(`${BASE}/about`);
   check('about page serves (200)', r.status === 200);
 
+  // --- static pages are bilingual (AR + EN, self-contained dictionaries) ---
+  // Each page carries its own inline I18N dict + script that reads
+  // localStorage 'shotak_lang' (same key as the SPA) and applies the
+  // strings + lang/dir + <title>, with a toggle button in the header.
+  const staticPages = [
+    { path: '/about', en: ['About Shotak', 'The idea', 'What makes it different?', 'Full quality:', 'Your identity:', 'Is it free?', 'Back to home →'], ar: ['عن شوتك', 'الفكرة', 'إيه اللي يميزه؟'] },
+    { path: '/privacy', en: ['Privacy Policy', 'The data we collect', 'Who sees your photos?', 'How long we keep data', 'Cookies', 'Back to home →'], ar: ['سياسة الخصوصية', 'البيانات اللي بنجمعها', 'مين يشوف صورك؟'] },
+    { path: '/terms', en: ['Terms of Use', 'Using the site', 'Your account', 'Galleries and photos', 'Service limits', 'Back to home →'], ar: ['شروط الاستخدام', 'استخدامك للموقع', 'حسابك'] },
+  ];
+  const arabicReStatic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  for (const p of staticPages) {
+    r = await fetch(`${BASE}${p.path}`);
+    const html = await r.text();
+    check(`${p.path} serves (200)`, r.status === 200);
+    check(`${p.path} has EN translations (heading + body strings)`, p.en.every((s) => html.includes(s)), 'missing: ' + p.en.filter((s) => !html.includes(s)).join(', '));
+    check(`${p.path} keeps the Arabic text`, p.ar.every((s) => html.includes(s)));
+    check(`${p.path} has language toggle + persisted-lang script`, html.includes('id="lang-toggle"') && html.includes('class="lang-toggle"') && html.includes("var KEY = 'shotak_lang'") && html.includes('localStorage.getItem(KEY)') && html.includes('localStorage.setItem(KEY, lang)') && html.includes('data-i18n=') && html.includes("document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'"));
+    // Parity: every key in the page's AR dictionary has a non-empty,
+    // different EN value, and the EN dictionary contains no Arabic.
+    const dictSrc = (html.match(/var I18N = \{[\s\S]*?\n  \};/) || [])[0] || '';
+    const parseDictBlock = (lang) => {
+      const m = dictSrc.match(new RegExp(lang + ': \\{([\\s\\S]*?)\\n    \\},?'));
+      const out = {};
+      if (!m) return out;
+      const kv = /([A-Za-z0-9_]+):\s*'((?:[^'\\]|\\.)*)'/g;
+      let kvMatch;
+      while ((kvMatch = kv.exec(m[1]))) out[kvMatch[1]] = kvMatch[2];
+      return out;
+    };
+    const arDict = parseDictBlock('ar');
+    const enDict = parseDictBlock('en');
+    const arKeys = Object.keys(arDict);
+    const missingEn = arKeys.filter((k) => !(k in enDict));
+    const emptyEn = arKeys.filter((k) => enDict[k] !== undefined && enDict[k].trim() === '');
+    const sameAsAr = arKeys.filter((k) => enDict[k] !== undefined && enDict[k] === arDict[k]);
+    check(`${p.path} dictionary parity: every AR key has a non-empty, different EN value`, arKeys.length > 0 && missingEn.length === 0 && emptyEn.length === 0 && sameAsAr.length === 0, `keys=${arKeys.length} missing=${missingEn.join(',')} empty=${emptyEn.join(',')} same=${sameAsAr.join(',')}`);
+    check(`${p.path} EN dictionary has no Arabic text`, !arabicReStatic.test(JSON.stringify(enDict)));
+  }
+
   // --- social sign-in: unit checks (lib/oauth, lib/google, lib/facebook) ---
   const st = createState('test-secret', 'google');
   check('oauth state verifies for its provider', verifyState(st, 'test-secret', 'google'));
