@@ -85,6 +85,7 @@ npm start       # http://127.0.0.1:3000
 | `R2_BUCKET` | `mirsal` (نفس الباكت — مفاتيح شوتك تحت prefix `shotak/`) |
 | `SITE_URL` | `https://shotak.codersapp.site` (اختياري — دي القيمة الافتراضية) |
 | `CRON_SECRET` | سر عشوائي طويل لحماية endpoint التنظيف اليومي (`GET /api/cron/cleanup`) — لازم يتظبط في Production عشان الكرون يشتغل |
+| `ADMIN_EMAIL` | إيميل صاحب الموقع (`rafekrave3@gmail.com`) — بيفعّل لوحة الإدارة (`#/admin`): لو مش متظبط، endpoints الإدارة بترد 503 واللوحة مقفولة |
 
 مفيش أي قيمة سرية مكتوبة في الملفات — كل الأسرار في env vars بس.
 
@@ -442,6 +443,36 @@ Cloudflare dashboard (R2 → الباكت → Settings → CORS) أو من ال�
 بتوكن أدمن: Origins `https://shotak.codersapp.site`، Methods
 `PUT, GET, HEAD`، Headers `*`، Expose `ETag`، MaxAge 3600 ثانية.
 
+### لوحة الإدارة (صاحب الموقع بس — `ADMIN_EMAIL`)
+
+صفحة `#/admin` — لينك «لوحة الإدارة» بيظهر في القايمة بس لو حسابك هو
+`ADMIN_EMAIL` (بتيجي من `GET /api/me` كـ `isAdmin`)، وغير الإدمن اللي
+يفتح الرابط بيشوف رسالة 403 في الواجهة. السيرفر بيفرض ده كمان:
+endpoints الإدارة من غير توكن 401، ومن غير إدمن 403، ولو `ADMIN_EMAIL`
+مش متظبط أصلاً 503 (اللوحة مقفولة مش مفتوحة).
+
+الصفحة فيها: كروت إحصائيات (مستخدمين / معارض / صور / معارض منتهية /
+رسائل) + **مؤشر التخزين** كعنصر رئيسي: شريط كبير بيوضح إجمالي الجيجات
+المستخدمة مقابل 10 جيجا (الحد المجاني) — مقسّم لونين: برونزي = شوتك،
+رمادي = مرسال — مع legend بالأرقام والنسب، وجدول التخزين لكل مصور
+(معارض / صور / جيجا + شريط نسبة) + جدول المستخدمين + جدول كل المعارض
+(فيه زر حذف إداري بيعمل نفس المسح المتأكد من السحابة وبيبلّغ
+`{cloudDeleted, remainingFiles}`) + صندوق رسائل التواصل (أحدث رسالة
+أولاً). كل حاجة عربي + إنجليزي.
+
+**رقم التخزين بيتحسب إزاي:** مش تقدير — السيرفر بيعمل ListObjectsV2
+على الباكت كله (كل المفاتيح، paginated) وبيجمع الأحجام الحقيقية
+(`computeBucketUsage` في `app.js`). التقسيم بمفتاح البداية: أي مفتاح
+بيبدأ بـ `shotak/` = شوتك، والباقي = مرسال (نفس الباكت `mirsal`).
+التخزين لكل مصور: حجم كل ملف من الليستنج (مفتاحه `r2_key`) بيتجمع على
+صاحب المعرض من قاعدة البيانات؛ لو المفتاح مش موجود في الباكت (صف
+يتيم) بيستخدم `size_bytes` من قاعدة البيانات؛ وشعارات المصورين
+(`shotak/logos/<id>-…`) بتتحسب على صاحبها. الليستنج متكاش 5 دقايق في
+الذاكرة (الـ DB بيتقرأ طازة كل مرة) و`?fresh=1` بيفرض إعادة القراءة.
+لو الليستنج فشل، الأرقام بتيجي من `size_bytes` في قاعدة البيانات
+(`source: 'database'` في الرد، و`mirsalGB: null` لأن ملفات مرسال مش
+في قاعدة بيانات شوتك).
+
 ## الـ API
 
 - `GET /api/health` → `{ok, db, storage}`
@@ -467,6 +498,12 @@ Cloudflare dashboard (R2 → الباكت → Settings → CORS) أو من ال�
 - `POST /api/g/:code/unlock` `{password}` — 401 لو غلط، 404 لو منتهي؛ الصح بيرجع `{token, files:[{id, filename, size_bytes, url}]}` (التوكن HMAC على الكود، ٢٤ ساعة)
 - `GET /api/g/:code/file/:fileId?token=…` — تحميل صورة (attachment)؛ في وضع R2 بيتحوّل لـ presigned URL
 - `GET /api/g/:code/zip?token=…` — ZIP لكل الصور (بيتأكد إن كل الملفات موجودة الأول)
+- **الإدارة (صاحب الموقع بس — `ADMIN_EMAIL`):** من غير توكن 401، من غير إدمن 403، ولو `ADMIN_EMAIL` مش متظبط 503
+  - `GET /api/admin/overview` → `{totals: {users, galleries, photos, expiredGalleries}, storage: {bucketTotalGB, freeTierGB: 10, shotakGB, mirsalGB, source, byUser: [{userId, name, email, galleries, photos, gb}]}, recentGalleries: [أحدث 10], unreadMessages}` — التخزين من ليستنج حقيقي للباكت (متكاش 5 دقايق، `?fresh=1` لإعادة القراءة)
+  - `GET /api/admin/users?page=&limit=` → `{users: [{id, name, email, created_at, galleries, photos, gb}], page, limit, total, pages}`
+  - `GET /api/admin/galleries?page=&limit=` → `{galleries: [{id, title, owner_name, owner_email, file_count, gb, expires_at, expired, link, created_at}], ...}`
+  - `DELETE /api/admin/galleries/:id` → `{ok: true, cloudDeleted, remainingFiles}` (مسح متأكد من السحابة زي مسح المالك)
+  - `GET /api/admin/messages?page=&limit=` → `{messages: [{id, name, email, message, created_at}], ...}` (أحدث رسالة أولاً)
 
 Rate limit: ٢٠٠ طلب/دقيقة/IP على `/api` (زي مرسال) — ما عدا
 `PUT /api/upload-put` (مستثنى: التوكن الـ HMAC هو التفويض، ودفعة

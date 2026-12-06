@@ -500,6 +500,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .act-row .tx { flex: 1; font-size: 15px; }
 .act-row .tm { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
+/* owner admin panel */
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); text-align: center; }
+.stat-num { font-size: 30px; font-weight: 900; color: var(--bronze-bright); line-height: 1.2; font-family: "Playfair Display", "Amiri", serif; }
+.stat-label { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.admin-storage { margin-bottom: 20px; }
+.storage-big { font-size: 34px; font-weight: 900; color: var(--bronze-bright); line-height: 1.2; font-family: "Playfair Display", "Amiri", serif; }
+.storage-big .storage-of { font-size: 20px; color: var(--muted); font-weight: 700; }
+/* two-segment bar: bronze = Shotak's share of the bucket, grey = Mirsal's.
+   Widths are relative to the free tier (or the real total when over it). */
+.storage-bar { display: flex; height: 24px; border-radius: 999px; background: #241d16; overflow: hidden; margin: 14px 0 10px; border: 1px solid var(--line); }
+.storage-bar .seg-shotak { background: var(--bronze-grad); min-width: 0; }
+.storage-bar .seg-mirsal { background: #6b6156; min-width: 0; }
+.storage-legend { display: flex; gap: 20px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.storage-legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 6px; vertical-align: -1px; }
+.storage-legend .dot-shotak { background: var(--bronze); }
+.storage-legend .dot-mirsal { background: #6b6156; }
+/* admin tables */
+.table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.admin-table th, .admin-table td { text-align: start; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.admin-table th { color: var(--muted); font-size: 13px; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.mini-bar { height: 8px; border-radius: 999px; background: #241d16; overflow: hidden; }
+.mini-bar > i { display: block; height: 100%; background: var(--bronze-grad); border-radius: 999px; }
+.msg-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; background: var(--surface-warm); }
+.msg-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.msg-card p { margin: 8px 0 0; }
+.pager { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+
 .toast {
   position: fixed; bottom: 24px; right: 50%; transform: translateX(50%);
   background: var(--surface); color: var(--bronze-bright); padding: 10px 20px; border-radius: 999px;

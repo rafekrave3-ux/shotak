@@ -20,6 +20,7 @@ import {
   buildAuthUrl as buildFacebookAuthUrl,
   resolveIdentity as resolveFacebookIdentity,
 } from '../lib/facebook.js';
+import { computeBucketUsage } from '../app.js';
 
 const PORT = 3102;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -55,7 +56,7 @@ const server = spawn('node', ['server.js'], {
   env: {
     ...process.env, PORT: String(PORT), DB_DRIVER: 'local', STORAGE_DRIVER: 'local',
     DATA_DIR: DATA, SESSION_SECRET: 'test-secret', CRON_SECRET: 'test-cron-secret',
-    RATE_LIMIT_MAX: '1000',
+    RATE_LIMIT_MAX: '1000', ADMIN_EMAIL: 'admin@example.com',
     // OAuth stub endpoints (local fake Google / Facebook).
     GOOGLE_CLIENT_ID: 'test-google-client-id',
     GOOGLE_CLIENT_SECRET: 'test-google-secret',
@@ -359,8 +360,8 @@ try {
   r = await json('DELETE', `/api/galleries/${gid}`, undefined, token2);
   check('cross-owner gallery delete rejected (403)', r.status === 403);
   r = await json('DELETE', `/api/galleries/${gid}`, undefined, token1);
-  const delGal = await r.json();
-  check('owner deletes gallery (200, cloud verified empty)', r.status === 200 && delGal.ok === true && delGal.cloudDeleted === true && delGal.remainingFiles === 0, JSON.stringify(delGal));
+  const admDelGal = await r.json();
+  check('owner deletes gallery (200, cloud verified empty)', r.status === 200 && admDelGal.ok === true && admDelGal.cloudDeleted === true && admDelGal.remainingFiles === 0, JSON.stringify(admDelGal));
   check('deleted gallery files gone from storage', !fs.existsSync(storeDir(gid)));
   r = await fetch(`${BASE}/api/g/${code}`);
   check('deleted gallery is gone (404)', r.status === 404);
@@ -1064,6 +1065,93 @@ try {
   check('storage drivers can list keys under a prefix (verification)', storageJs.includes('listKeys(prefix') && storageJs.includes('ListObjectsV2Command') && storageJs.includes('MaxKeys'));
   check('client warns when a manual delete reports cloudDeleted: false', clientJs.includes('cloudDeleted === false') && clientJs.includes('تعذّر حذف بعض الصور من السحابة — ستُعاد المحاولة تلقائيًا') && clientJs.includes('تعذّر حذف الصورة من السحابة'));
 
+  // --- owner admin panel (ADMIN_EMAIL) ---
+  const sAdmin = await signup('admin@example.com', 'secret123', 'صاحب الموقع');
+  check('admin account signs up (201)', sAdmin.status === 201 && !!sAdmin.body.token);
+  const tokenAdmin = sAdmin.body.token;
+  r = await json('GET', '/api/me', undefined, tokenAdmin);
+  check('me marks the ADMIN_EMAIL user as admin (isAdmin true)', (await r.json()).photographer.isAdmin === true);
+  r = await json('GET', '/api/me', undefined, token1);
+  check('me marks a regular photographer as non-admin (isAdmin false)', (await r.json()).photographer.isAdmin === false);
+  // Auth: no token 401, non-admin 403, admin 200. Server2 has no
+  // ADMIN_EMAIL at all, so its admin endpoints answer 503 even
+  // without a token (panel disabled, not open).
+  r = await json('GET', '/api/admin/overview');
+  check('admin overview without token rejected (401)', r.status === 401);
+  r = await json('GET', '/api/admin/overview', undefined, token1);
+  check('admin overview for a non-admin rejected (403)', r.status === 403);
+  r = await fetch(`${BASE2}/api/admin/overview`);
+  check('admin overview with ADMIN_EMAIL unset answers 503', r.status === 503);
+  r = await json('GET', '/api/admin/overview', undefined, tokenAdmin);
+  const ov = await r.json();
+  check('admin overview (200 + shape)', r.status === 200 && typeof ov.totals?.users === 'number' && typeof ov.totals?.galleries === 'number' && typeof ov.totals?.photos === 'number' && typeof ov.totals?.expiredGalleries === 'number' && Array.isArray(ov.recentGalleries) && typeof ov.unreadMessages === 'number', `users=${ov.totals?.users} galleries=${ov.totals?.galleries} photos=${ov.totals?.photos}`);
+  check('overview storage: free tier is 10 GB, totals are real numbers', ov.storage && ov.storage.freeTierGB === 10 && typeof ov.storage.bucketTotalGB === 'number' && ov.storage.bucketTotalGB >= 0 && typeof ov.storage.shotakGB === 'number' && typeof ov.storage.mirsalGB === 'number' && Array.isArray(ov.storage.byUser), `total=${ov.storage?.bucketTotalGB} shotak=${ov.storage?.shotakGB} mirsal=${ov.storage?.mirsalGB}`);
+  const byUserSum = (ov.storage?.byUser || []).reduce((s, u) => s + (Number(u.gb) || 0), 0);
+  check('overview byUser GB sums to Shotak GB (logos included on both sides)', Math.abs(byUserSum - (ov.storage?.shotakGB || 0)) < 0.001, `sum=${byUserSum} shotak=${ov.storage?.shotakGB}`);
+  check('overview mirsal GB is 0 in the local test bucket (no non-shotak keys)', ov.storage?.mirsalGB === 0);
+  // Storage split unit test with a fake listing: shotak/ vs other keys,
+  // DB size fallback for a key missing from the bucket, logo attribution.
+  const fakeUsage = computeBucketUsage(
+    [
+      { key: 'shotak/galleries/1/a.jpg', size: 1000 },
+      { key: 'shotak/galleries/1/b.jpg', size: 2000 },
+      { key: 'shotak/logos/5-x.jpg', size: 500 },
+      { key: 'mirsal/share1/pic.jpg', size: 4000 },
+      { key: 'other.bin', size: 100 },
+    ],
+    [
+      { r2_key: 'shotak/galleries/1/a.jpg', gallery_id: 1, size_bytes: 1000 },
+      { r2_key: 'shotak/galleries/1/b.jpg', gallery_id: 1, size_bytes: 2000 },
+      { r2_key: 'shotak/galleries/1/missing.jpg', gallery_id: 1, size_bytes: 700 },
+    ],
+    [{ id: 1, photographer_id: 5 }],
+    [{ id: 5, name: 'A', email: 'a@b.co' }],
+  );
+  check('bucket split: shotak vs mirsal by key prefix (fake listing)', fakeUsage.totalBytes === 7600 && fakeUsage.shotakBytes === 3500 && fakeUsage.mirsalBytes === 4100, `total=${fakeUsage.totalBytes} shotak=${fakeUsage.shotakBytes} mirsal=${fakeUsage.mirsalBytes}`);
+  check('bucket split: per-user bytes use listing sizes + DB fallback + logo', fakeUsage.byUser.length === 1 && fakeUsage.byUser[0].bytes === 4200 && fakeUsage.byUser[0].photos === 3 && fakeUsage.byUser[0].galleries === 1, `bytes=${fakeUsage.byUser[0]?.bytes} photos=${fakeUsage.byUser[0]?.photos}`);
+  // Admin users + galleries lists.
+  r = await json('GET', '/api/admin/users', undefined, tokenAdmin);
+  const adminUsers = await r.json();
+  check('admin users list (200 + all photographers with gb)', r.status === 200 && adminUsers.total >= 3 && adminUsers.users.some((u) => u.email === 'photo1@example.com') && adminUsers.users.some((u) => u.email === 'admin@example.com') && adminUsers.users.every((u) => typeof u.gb === 'number' && typeof u.galleries === 'number'), `total=${adminUsers.total}`);
+  r = await json('GET', '/api/admin/users', undefined, token1);
+  check('admin users list for a non-admin rejected (403)', r.status === 403);
+  r = await json('GET', '/api/admin/galleries', undefined, tokenAdmin);
+  const adminGals = await r.json();
+  check('admin galleries list (200 + paginated)', r.status === 200 && typeof adminGals.total === 'number' && Array.isArray(adminGals.galleries) && adminGals.galleries.every((g) => typeof g.gb === 'number' && typeof g.expired === 'boolean' && typeof g.link === 'string'));
+  // Admin delete: a fresh gallery of photo1 with one photo — the admin
+  // delete must remove the files from the (local) cloud too.
+  r = await json('POST', '/api/galleries', { title: 'معرض الحذف الإداري', password: 'client99', expiresInDays: 30 }, token1);
+  const adminDelGal = await r.json();
+  const upDel = await uploadPhotos(adminDelGal.id, token1, [pic('del.jpg', 2)]);
+  check('admin-delete fixture gallery has one photo', upDel.status === 201 && upDel.body.added.length === 1, `added=${upDel.body.added?.length}`);
+  check('admin-delete fixture files exist on disk before delete', storeFiles(adminDelGal.id).length === 1);
+  r = await json('DELETE', `/api/admin/galleries/${adminDelGal.id}`, undefined, token1);
+  check('admin gallery delete by a non-admin rejected (403)', r.status === 403);
+  r = await json('DELETE', `/api/admin/galleries/${adminDelGal.id}`, undefined, tokenAdmin);
+  const delBody = await r.json();
+  check('admin gallery delete (200 + verified cloud delete)', r.status === 200 && delBody.cloudDeleted === true && delBody.remainingFiles === 0, `cloudDeleted=${delBody.cloudDeleted} remaining=${delBody.remainingFiles}`);
+  check('admin-deleted gallery files are gone from disk', storeFiles(adminDelGal.id).length === 0);
+  r = await json('GET', `/api/galleries/${adminDelGal.id}`, undefined, token1);
+  check('admin-deleted gallery is gone for its owner (404)', r.status === 404);
+  r = await json('DELETE', '/api/admin/galleries/999999', undefined, tokenAdmin);
+  check('admin delete of a missing gallery (404)', r.status === 404);
+  // Admin messages inbox: a fresh contact message shows up newest-first.
+  r = await json('POST', '/api/contact', { name: 'زائر', email: 'visitor@example.com', message: 'عايز أعرف الأسعار يا صديقي' });
+  check('contact message saves (201)', r.status === 201);
+  r = await json('GET', '/api/admin/messages', undefined, tokenAdmin);
+  const adminMsgs = await r.json();
+  check('admin messages inbox (200 + newest message first)', r.status === 200 && adminMsgs.messages.length >= 1 && adminMsgs.messages[0].email === 'visitor@example.com' && adminMsgs.messages[0].message.includes('الأسعار'), `total=${adminMsgs.total}`);
+  r = await json('GET', '/api/admin/messages', undefined, token1);
+  check('admin messages inbox for a non-admin rejected (403)', r.status === 403);
+  // Client markers: admin route + storage bar (two segments) + tables.
+  const clientJsAdmin = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const clientCssAdmin = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  check('client has admin route + renderAdmin + nav entry gated on isAdmin', clientJsAdmin.includes("parts[0] === 'admin'") && clientJsAdmin.includes('renderAdmin') && clientJsAdmin.includes("me.isAdmin ? '<a href=\"#/admin\">'") && clientJsAdmin.includes("t('nav_admin')") && clientJsAdmin.includes('fmtGB'));
+  check('client has the storage bar (Shotak vs Mirsal segments + legend)', clientJsAdmin.includes('storage-bar') && clientJsAdmin.includes('seg-shotak') && clientJsAdmin.includes('seg-mirsal') && clientJsAdmin.includes('storage-legend') && clientCssAdmin.includes('.storage-bar') && clientCssAdmin.includes('.seg-shotak') && clientCssAdmin.includes('.seg-mirsal'));
+  check('client has admin tables + stats + message cards + pager', clientJsAdmin.includes('admin-table') && clientJsAdmin.includes('admin-stats') && clientJsAdmin.includes('msg-card') && clientJsAdmin.includes('data-pager') && clientCssAdmin.includes('.admin-table') && clientCssAdmin.includes('.stat-card') && clientCssAdmin.includes('.msg-card') && clientCssAdmin.includes('.pager'));
+  check('client admin delete uses the admin endpoint + confirm', clientJsAdmin.includes("'/api/admin/galleries/'") && clientJsAdmin.includes("t('adm_confirm_del_gallery')") && clientJsAdmin.includes("t('adm_toast_gallery_deleted')"));
+  check('client EN strings exist for the admin panel', clientJsAdmin.includes('Admin panel') && clientJsAdmin.includes('Storage per photographer') && clientJsAdmin.includes('Contact messages') && clientJsAdmin.includes('Used {used} of {total}') && clientJsAdmin.includes('Free tier: 10 GB'));
+
   // --- full i18n: EN mode must translate the UI, not just flip direction ---
   // Guard: no Arabic Unicode (letters, presentation forms, Arabic-Indic
   // digits) may appear in public/app.js outside the I18N dictionary.
@@ -1087,7 +1175,7 @@ try {
   });
   check('no Arabic text outside the I18N dictionary in client js (except the عربي toggle label)', badLines.length === 0, badLines.slice(0, 3).join(' | '));
   // EN dictionary covers the dashboard / forms / toasts / settings strings
-  const i18nKeys = ['dash_title', 'dash_new_title', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied'];
+  const i18nKeys = ['dash_title', 'dash_new_title', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing'];
   const i18nMissing = i18nKeys.filter((k) => !i18nSrc.includes("t('" + k + "'"));
   check('EN dictionary covers dashboard + forms + toasts + settings (keys used via t())', i18nMissing.length === 0, 'missing: ' + i18nMissing.join(', '));
   check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Send your photos by paper plane') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));

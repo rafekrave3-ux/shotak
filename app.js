@@ -37,6 +37,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const SITE_URL = (process.env.SITE_URL || 'https://shotak.codersapp.site').replace(/\/$/, '');
 const SECRET = getSecret();
+// Site owner (admin panel): the photographer whose email matches
+// ADMIN_EMAIL. Same pattern as Coders. When unset, the admin panel is
+// disabled (admin endpoints answer 503) — set ADMIN_EMAIL on Vercel.
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+function isAdminEmail(email) {
+  return !!ADMIN_EMAIL && String(email || '').trim().toLowerCase() === ADMIN_EMAIL;
+}
+// R2 free tier: 10 GB of storage, shared with Mirsal in the same bucket.
+const FREE_TIER_GB = 10;
+const GB = 1024 ** 3;
 const EXPIRY_DAYS = [7, 30, 90];
 const DEFAULT_EXPIRY_DAYS = 30;
 const MAX_UPLOAD_BATCH = 200; // photos per upload batch (selection limit)
@@ -91,7 +101,7 @@ function logoUrl(photographer) {
 
 function publicPhotographer(p) {
   if (!p) return null;
-  return { id: p.id, name: p.name, email: p.email, logo_url: logoUrl(p), social_links: socialLinks(p), created_at: p.created_at };
+  return { id: p.id, name: p.name, email: p.email, logo_url: logoUrl(p), social_links: socialLinks(p), created_at: p.created_at, isAdmin: isAdminEmail(p.email) };
 }
 
 // Cover title fonts: curated elegant English fonts for the couple names
@@ -177,6 +187,125 @@ async function requireAuthOrQueryToken(req, res, next) {
   if (!photographer) return res.status(401).json({ error: 'sign in required' });
   req.photographer = photographer;
   next();
+}
+
+// Owner admin panel: ADMIN_EMAIL must be set (503 when it is not — the
+// panel is disabled, not open), then the caller must be signed in
+// (401) and the admin (403). The 503 check runs first on purpose: an
+// unconfigured admin panel answers the same to everyone.
+async function requireAdmin(req, res, next) {
+  if (!ADMIN_EMAIL) return res.status(503).json({ error: 'admin panel is not configured (ADMIN_EMAIL)' });
+  return requireAuth(req, res, () => {
+    if (!isAdminEmail(req.photographer.email)) return res.status(403).json({ error: 'admin only' });
+    next();
+  });
+}
+
+// ---- bucket usage (admin overview) ----
+// Pure function, unit-tested: split a full bucket listing into Shotak
+// vs Mirsal and attribute bytes to photographers.
+//   objects:      [{key, size}] — the whole bucket listing (ground truth)
+//   files:        [{r2_key, gallery_id, size_bytes}] — all DB gallery files
+//   galleries:    [{id, photographer_id}]
+//   photographers:[{id, name, email}]
+// A file's size comes from the listing when its key is there; when the
+// key is missing from the bucket (orphaned DB row), the DB size_bytes
+// is used instead — the per-user numbers stay honest while the totals
+// always reflect the real bucket. Logo files (shotak/logos/<id>-...)
+// count toward their photographer's bytes too.
+// Returns { totalBytes, shotakBytes, mirsalBytes, byUser, sizeByKey }
+// (byUser: [{userId, name, email, galleries, photos, bytes}]).
+export function computeBucketUsage(objects, files, galleries, photographers) {
+  const sizeByKey = new Map();
+  let totalBytes = 0;
+  let shotakBytes = 0;
+  for (const o of objects || []) {
+    const size = Number(o.size) || 0;
+    sizeByKey.set(o.key, size);
+    totalBytes += size;
+    if (String(o.key).startsWith('shotak/')) shotakBytes += size;
+  }
+  const mirsalBytes = totalBytes - shotakBytes;
+  const ownerOfGallery = new Map((galleries || []).map((g) => [Number(g.id), Number(g.photographer_id)]));
+  const perUser = new Map();
+  const ensureUser = (id) => {
+    if (!perUser.has(id)) {
+      const p = (photographers || []).find((x) => Number(x.id) === Number(id));
+      perUser.set(id, { userId: Number(id), name: p?.name || null, email: p?.email || null, galleries: 0, photos: 0, bytes: 0 });
+    }
+    return perUser.get(id);
+  };
+  const galleryPhotoCount = new Map();
+  const galleryBytes = new Map();
+  for (const f of files || []) {
+    const owner = ownerOfGallery.get(Number(f.gallery_id));
+    if (owner == null) continue;
+    const size = sizeByKey.has(f.r2_key) ? sizeByKey.get(f.r2_key) : (Number(f.size_bytes) || 0);
+    const u = ensureUser(owner);
+    u.photos += 1;
+    u.bytes += size;
+    galleryPhotoCount.set(Number(f.gallery_id), (galleryPhotoCount.get(Number(f.gallery_id)) || 0) + 1);
+    galleryBytes.set(Number(f.gallery_id), (galleryBytes.get(Number(f.gallery_id)) || 0) + size);
+  }
+  for (const g of galleries || []) {
+    ensureUser(Number(g.photographer_id)).galleries += 1;
+  }
+  // Photographer logos (shotak/logos/<photographerId>-<rand>.<ext>).
+  for (const o of objects || []) {
+    const m = /^shotak\/logos\/(\d+)-/.exec(String(o.key));
+    if (m) ensureUser(Number(m[1])).bytes += Number(o.size) || 0;
+  }
+  const byUser = [...perUser.values()].sort((a, b) => b.bytes - a.bytes || a.userId - b.userId);
+  return { totalBytes, shotakBytes, mirsalBytes, byUser, sizeByKey, galleryBytes };
+}
+
+// Bucket listing, cached 5 minutes in memory: listing the whole bucket
+// is the slow part (one ListObjectsV2 walk), so every admin endpoint
+// shares one cached listing and `?fresh=1` forces a re-list. The DB
+// lists (photographers / galleries / files) are loaded fresh per call —
+// only the bucket walk is cached.
+let bucketListCache = { at: 0, objects: null };
+const BUCKET_CACHE_MS = 5 * 60 * 1000;
+async function getBucketObjects(fresh) {
+  const now = Date.now();
+  if (!fresh && bucketListCache.objects && now - bucketListCache.at < BUCKET_CACHE_MS) return bucketListCache.objects;
+  const objects = await storage.listObjects('');
+  bucketListCache = { at: now, objects };
+  return objects;
+}
+// Full admin dataset: DB lists (fresh) + bucket usage. Returns
+// { usage, source, photographers, galleries, files } — source is
+// 'bucket' when the listing succeeded, 'database' when it failed and
+// sizes fell back to DB size_bytes (then mirsalBytes is null: Mirsal's
+// files are not in Shotak's DB).
+async function getAdminUsage(fresh) {
+  const [photographers, galleries, files] = await Promise.all([
+    db.listPhotographers(), db.listAllGalleries(), db.listAllGalleryFiles(),
+  ]);
+  try {
+    const objects = await getBucketObjects(fresh);
+    return { usage: computeBucketUsage(objects, files, galleries, photographers), source: 'bucket', photographers, galleries, files };
+  } catch {
+    const totalBytes = (files || []).reduce((s, f) => s + (Number(f.size_bytes) || 0), 0);
+    const usage = { ...computeBucketUsage([], files, galleries, photographers), totalBytes, shotakBytes: totalBytes, mirsalBytes: null };
+    return { usage, source: 'database', photographers, galleries, files };
+  }
+}
+
+// ?page= / ?limit= for the admin lists (defaults 1 / 20, limit max 100).
+function parsePage(req) {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  return { page, limit };
+}
+function paginate(rows, page, limit) {
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, pages);
+  return {
+    rows: rows.slice((safePage - 1) * limit, safePage * limit),
+    page: safePage, limit, total, pages,
+  };
 }
 
 // Stream a stored photo straight through the server (no presigned
@@ -462,7 +591,8 @@ app.patch('/api/me', requireAuth, ah(async (req, res) => {
 }));
 
 // ---- contact form (homepage #/contact) ----
-// Saved to contact_messages in the database (no admin UI in this round).
+// Saved to contact_messages in the database; the owner reads them in
+// the admin panel (GET /api/admin/messages).
 app.post('/api/contact', ah(async (req, res) => {
   const { name, email, message } = req.body || {};
   if (!name || String(name).trim().length < 1 || String(name).trim().length > 100) {
@@ -967,6 +1097,121 @@ app.get('/api/galleries/:id/album-picks', requireAuth, ah(async (req, res) => {
 // ---- activity (photographer notifications, in-app only) ----
 app.get('/api/me/activity', requireAuth, ah(async (req, res) => {
   res.json({ events: await db.listActivity(req.photographer.id, 50) });
+}));
+
+// ---- owner admin panel (ADMIN_EMAIL only) ----
+// The overview's storage numbers come from a REAL bucket listing
+// (cached 5 minutes, ?fresh=1 re-lists) — never estimates. GB values
+// are raw floats (bytes / 1024^3); the client formats them to 2
+// decimals. unreadMessages is the total contact-message count: there
+// is no read/unread flag yet, so every message counts as unread.
+app.get('/api/admin/overview', requireAdmin, ah(async (req, res) => {
+  const fresh = req.query.fresh === '1';
+  const { usage, source, photographers, galleries, files } = await getAdminUsage(fresh);
+  const now = Date.now();
+  const expiredGalleries = galleries.filter((g) => new Date(g.expires_at).getTime() < now).length;
+  const ownerOf = new Map(photographers.map((p) => [Number(p.id), p]));
+  const recentGalleries = galleries.slice(0, 10).map((g) => {
+    const owner = ownerOf.get(Number(g.photographer_id));
+    return {
+      id: g.id, title: g.title, owner_name: owner?.name || null, owner_email: owner?.email || null,
+      file_count: g.file_count, gb: (usage.galleryBytes.get(Number(g.id)) || 0) / GB,
+      expires_at: g.expires_at, created_at: g.created_at,
+    };
+  });
+  res.json({
+    totals: {
+      users: photographers.length,
+      galleries: galleries.length,
+      photos: files.length,
+      expiredGalleries,
+    },
+    storage: {
+      bucketTotalGB: usage.totalBytes / GB,
+      freeTierGB: FREE_TIER_GB,
+      shotakGB: usage.shotakBytes / GB,
+      mirsalGB: usage.mirsalBytes == null ? null : usage.mirsalBytes / GB,
+      source,
+      byUser: usage.byUser.map((u) => ({
+        userId: u.userId, name: u.name, email: u.email,
+        galleries: u.galleries, photos: u.photos, gb: u.bytes / GB,
+      })),
+    },
+    recentGalleries,
+    unreadMessages: (await db.listContactMessages(100000).catch(() => [])).length,
+  });
+}));
+
+// Paginated list of every photographer with their galleries, photos
+// and storage (GB from the same bucket size map as the overview;
+// 0 when a size is unknown).
+app.get('/api/admin/users', requireAdmin, ah(async (req, res) => {
+  const fresh = req.query.fresh === '1';
+  const { usage, photographers, galleries, files } = await getAdminUsage(fresh);
+  const counts = new Map();
+  for (const g of galleries) {
+    const c = counts.get(Number(g.photographer_id)) || { galleries: 0, photos: 0 };
+    c.galleries += 1;
+    c.photos += g.file_count || 0;
+    counts.set(Number(g.photographer_id), c);
+  }
+  const byUser = new Map(usage.byUser.map((u) => [Number(u.userId), u]));
+  const rows = photographers.map((p) => {
+    const c = counts.get(Number(p.id)) || { galleries: 0, photos: 0 };
+    const u = byUser.get(Number(p.id));
+    return {
+      id: p.id, name: p.name, email: p.email, created_at: p.created_at,
+      galleries: c.galleries, photos: c.photos, gb: (u?.bytes || 0) / GB,
+    };
+  });
+  const { page, limit } = parsePage(req);
+  const pg = paginate(rows, page, limit);
+  res.json({ users: pg.rows, page: pg.page, limit: pg.limit, total: pg.total, pages: pg.pages });
+}));
+
+// Paginated list of ALL galleries (every photographer): owner, file
+// count, storage, expiry. The admin can delete any gallery — the same
+// verified cloud delete as the owner flow (files confirmed gone from
+// R2, reported as {cloudDeleted, remainingFiles}).
+app.get('/api/admin/galleries', requireAdmin, ah(async (req, res) => {
+  const fresh = req.query.fresh === '1';
+  const { usage, photographers, galleries } = await getAdminUsage(fresh);
+  const ownerOf = new Map(photographers.map((p) => [Number(p.id), p]));
+  const now = Date.now();
+  const rows = galleries.map((g) => {
+    const owner = ownerOf.get(Number(g.photographer_id));
+    return {
+      id: g.id, title: g.title,
+      owner_name: owner?.name || null, owner_email: owner?.email || null,
+      file_count: g.file_count, gb: (usage.galleryBytes.get(Number(g.id)) || 0) / GB,
+      expires_at: g.expires_at, expired: new Date(g.expires_at).getTime() < now,
+      link: `${SITE_URL}/#/g/${g.code}`, created_at: g.created_at,
+    };
+  });
+  const { page, limit } = parsePage(req);
+  const pg = paginate(rows, page, limit);
+  res.json({ galleries: pg.rows, page: pg.page, limit: pg.limit, total: pg.total, pages: pg.pages });
+}));
+
+app.delete('/api/admin/galleries/:id', requireAdmin, ah(async (req, res) => {
+  const gallery = await db.getGalleryById(req.params.id);
+  if (!gallery) return res.status(404).json({ error: 'gallery not found' });
+  // Cloud first (verified) — the admin's explicit delete stands: the
+  // DB row goes regardless; a partial cloud delete is reported.
+  const cloud = await deleteGalleryFromCloud(gallery.id);
+  await db.deleteGallery(gallery.id);
+  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted, remainingFiles: cloud.remaining });
+}));
+
+// Contact-form inbox, newest first.
+app.get('/api/admin/messages', requireAdmin, ah(async (req, res) => {
+  const { page, limit } = parsePage(req);
+  const all = await db.listContactMessages(100000);
+  const pg = paginate(all, page, limit);
+  res.json({
+    messages: pg.rows.map((m) => ({ id: m.id, name: m.name, email: m.email, message: m.message, created_at: m.created_at })),
+    page: pg.page, limit: pg.limit, total: pg.total, pages: pg.pages,
+  });
 }));
 
 // ---- testimonials (client opinion) ----

@@ -1,6 +1,6 @@
 // Shotak — single-page app (Arabic RTL by default, English toggle).
 // Hash routes: #/ (landing or dashboard), #/dashboard, #/gallery/:id,
-// #/settings, #/examples, #/contact, #/signup, #/g/:code (public client page).
+// #/settings, #/admin (owner only), #/examples, #/contact, #/signup, #/g/:code (public client page).
 (function () {
   'use strict';
 
@@ -64,7 +64,7 @@
   // Arabic script must never be letter-spaced (it breaks the joining).
   function isLatinTitle(s) { return /^[\x00-\x7F\s&'’.,-]+$/.test(String(s || '')); }
 
-  let me = null; // {id, name, email, logo_url, social_links}
+  let me = null; // {id, name, email, logo_url, social_links, isAdmin}
 
   // Image fallback (global because inline onerror handlers cannot see
   // the IIFE scope): on error, retry once with a cache-buster; on a
@@ -275,6 +275,37 @@
       oauth_bad_state: 'انتهت صلاحية محاولة الدخول — حاول تاني',
       oauth_bad_origin: 'الدخول بالسوشيال مش مسموح من العنوان ده',
       oauth_failed: 'الدخول بالسوشيال فشل — حاول تاني أو استخدم الإيميل',
+      // owner admin panel
+      nav_admin: 'لوحة الإدارة',
+      adm_title: 'لوحة الإدارة',
+      adm_sub: 'كل المستخدمين والمعارض والتخزين والرسائل في مكان واحد.',
+      adm_denied: 'الصفحة دي لصاحب الموقع بس.',
+      adm_denied_sub: 'لو انت صاحب الموقع، تأكد إن إيميل حسابك هو إيميل الإدمن.',
+      adm_stat_users: 'مستخدمين', adm_stat_galleries: 'معارض', adm_stat_photos: 'صور',
+      adm_stat_expired: 'معرض منتهي', adm_stat_msgs: 'رسائل غير مقروءة',
+      adm_storage_title: 'التخزين',
+      adm_storage_used: 'مستخدم {used} من {total}',
+      adm_storage_free: 'الحد المجاني: 10 جيجا',
+      adm_storage_shotak: 'شوتك', adm_storage_mirsal: 'مرسال',
+      adm_storage_refresh: 'تحديث الأرقام',
+      adm_storage_over: 'تعديت الحد المجاني!',
+      adm_storage_db_note: 'الأرقام من قاعدة البيانات — تعذرت قراءة الباكت',
+      adm_per_user_title: 'التخزين لكل مصور',
+      adm_per_user_sub: 'مين بيستهلك قد إيه من التخزين.',
+      adm_col_name: 'الاسم', adm_col_email: 'الإيميل', adm_col_galleries: 'المعارض',
+      adm_col_photos: 'الصور', adm_col_gb: 'التخزين', adm_col_joined: 'انضم',
+      adm_users_title: 'المستخدمين', adm_galleries_title: 'كل المعارض',
+      adm_msgs_title: 'رسائل التواصل', adm_msgs_empty: 'مفيش رسائل لسه.',
+      adm_no_users: 'لسه مفيش مستخدمين.', adm_no_galleries: 'لسه مفيش معارض.',
+      adm_col_title: 'العنوان', adm_col_owner: 'المصور', adm_col_expires: 'ينتهي',
+      adm_col_status: 'الحالة', adm_col_link: 'اللينك',
+      adm_status_expired: 'منتهي', adm_status_active: 'نشط',
+      adm_confirm_del_gallery: 'تحذف المعرض ده نهائياً بكل صوره؟',
+      adm_toast_gallery_deleted: 'تم حذف المعرض',
+      adm_page_prev: 'السابق', adm_page_next: 'التالي',
+      adm_page_of: 'صفحة {page} من {pages}',
+      adm_gb_unit: 'جيجا',
+      adm_showing: 'عرض {n} من {total}',
 
     },
     en: {
@@ -452,6 +483,37 @@
       oauth_bad_state: 'Your sign-in attempt expired — try again',
       oauth_bad_origin: 'Social sign-in is not allowed from this address',
       oauth_failed: 'Social sign-in failed — try again or use email',
+      // owner admin panel
+      nav_admin: 'Admin panel',
+      adm_title: 'Admin panel',
+      adm_sub: 'All users, galleries, storage and messages in one place.',
+      adm_denied: 'This page is for the site owner only.',
+      adm_denied_sub: 'If you are the site owner, make sure your account email is the admin email.',
+      adm_stat_users: 'Users', adm_stat_galleries: 'Galleries', adm_stat_photos: 'Photos',
+      adm_stat_expired: 'Expired galleries', adm_stat_msgs: 'Unread messages',
+      adm_storage_title: 'Storage',
+      adm_storage_used: 'Used {used} of {total}',
+      adm_storage_free: 'Free tier: 10 GB',
+      adm_storage_shotak: 'Shotak', adm_storage_mirsal: 'Mirsal',
+      adm_storage_refresh: 'Refresh numbers',
+      adm_storage_over: 'Over the free tier!',
+      adm_storage_db_note: 'Numbers from the database — the bucket could not be read',
+      adm_per_user_title: 'Storage per photographer',
+      adm_per_user_sub: 'Who is using how much storage.',
+      adm_col_name: 'Name', adm_col_email: 'Email', adm_col_galleries: 'Galleries',
+      adm_col_photos: 'Photos', adm_col_gb: 'Storage', adm_col_joined: 'Joined',
+      adm_users_title: 'Users', adm_galleries_title: 'All galleries',
+      adm_msgs_title: 'Contact messages', adm_msgs_empty: 'No messages yet.',
+      adm_no_users: 'No users yet.', adm_no_galleries: 'No galleries yet.',
+      adm_col_title: 'Title', adm_col_owner: 'Photographer', adm_col_expires: 'Expires',
+      adm_col_status: 'Status', adm_col_link: 'Link',
+      adm_status_expired: 'Expired', adm_status_active: 'Active',
+      adm_confirm_del_gallery: 'Delete this gallery permanently with all its photos?',
+      adm_toast_gallery_deleted: 'Gallery deleted',
+      adm_page_prev: 'Previous', adm_page_next: 'Next',
+      adm_page_of: 'Page {page} of {pages}',
+      adm_gb_unit: 'GB',
+      adm_showing: 'Showing {n} of {total}',
 
     },
   };
@@ -566,6 +628,11 @@
     return n + t('size_b');
   }
 
+  // Admin storage: the API returns raw GB floats — show 2 decimals.
+  function fmtGB(gb) {
+    return (Number(gb) || 0).toFixed(2) + ' ' + t('adm_gb_unit');
+  }
+
   function copyText(text, msg) {
     const done = () => toast(msg || t('copied'));
     if (navigator.clipboard?.writeText) {
@@ -625,6 +692,7 @@
         '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
         '<a href="#/contact">' + esc(t('nav_contact')) + '</a>' +
         '<a href="#/settings">' + esc(t('nav_settings')) + '</a>' +
+        (me.isAdmin ? '<a href="#/admin">' + esc(t('nav_admin')) + '</a>' : '') +
         '<button id="nav-logout" type="button">' + esc(t('nav_logout')) + '</button>' +
         langToggleHtml();
       document.getElementById('nav-logout').onclick = () => {
@@ -934,6 +1002,139 @@
         '<span class="tx">' + esc((verbs[e.type] || (() => ''))(e)) + '</span>' +
         '<span class="tm">' + esc(relTime(e.created_at)) + '</span></div>'
       ).join('') + '</div>';
+  }
+
+  // ---- owner admin panel ----
+  // Admin-only (#/admin): overview stats + the storage indicator as the
+  // hero (real bucket GB vs the 10 GB free tier, Shotak vs Mirsal split)
+  // + per-photographer storage + users + all galleries + contact inbox.
+  // Non-admins see a 403-style message in the UI (the server also
+  // enforces 403, so this is presentation only).
+  async function renderAdmin(opts) {
+    const o = opts || {};
+    const pageU = o.pageU || 1, pageG = o.pageG || 1, pageM = o.pageM || 1;
+    const fresh = !!o.fresh;
+    if (!me.isAdmin) {
+      view.innerHTML = '<div class="page-head"><div><h1>' + esc(t('adm_title')) + '</h1></div></div>' +
+        '<div class="card"><p class="err">' + esc(t('adm_denied')) + '</p><p class="sub">' + esc(t('adm_denied_sub')) + '</p></div>';
+      return;
+    }
+    view.innerHTML = '<div class="page-head"><div><h1>' + esc(t('adm_title')) + '</h1><p>' + esc(t('adm_sub')) + '</p></div></div><div id="admin-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
+    const body = document.getElementById('admin-body');
+    let ov, users, galleries, msgs;
+    try {
+      ov = await api('/api/admin/overview' + (fresh ? '?fresh=1' : ''));
+    } catch (err) {
+      body.innerHTML = '<p class="err">' + esc(err.message) + '</p>';
+      return;
+    }
+    try { users = await api('/api/admin/users?page=' + pageU + '&limit=20'); } catch { users = { users: [], page: 1, pages: 1, total: 0 }; }
+    try { galleries = await api('/api/admin/galleries?page=' + pageG + '&limit=20'); } catch { galleries = { galleries: [], page: 1, pages: 1, total: 0 }; }
+    try { msgs = await api('/api/admin/messages?page=' + pageM + '&limit=20'); } catch { msgs = { messages: [], page: 1, pages: 1, total: 0 }; }
+
+    const st = ov.storage || {};
+    const totalGB = Number(st.bucketTotalGB) || 0;
+    const freeGB = Number(st.freeTierGB) || 10;
+    const shotakGB = Number(st.shotakGB) || 0;
+    const mirsalGB = st.mirsalGB == null ? null : Number(st.mirsalGB);
+    const over = totalGB > freeGB;
+    // Bar scale: the free tier, or the real total when over it — so the
+    // bar never overflows and the split stays proportional.
+    const scale = Math.max(freeGB, totalGB);
+    const shotakW = Math.min(100, (shotakGB / scale) * 100);
+    const mirsalW = mirsalGB == null ? 0 : Math.min(100 - shotakW, (mirsalGB / scale) * 100);
+    const shotakPct = totalGB > 0 ? Math.round((shotakGB / totalGB) * 100) : 0;
+    const mirsalPct = totalGB > 0 && mirsalGB != null ? Math.round((mirsalGB / totalGB) * 100) : 0;
+    const maxUserGB = Math.max(0.0001, ...((st.byUser || []).map((u) => Number(u.gb) || 0)));
+
+    const statCard = (label, value) =>
+      '<div class="stat-card"><div class="stat-num">' + esc(String(value)) + '</div><div class="stat-label">' + esc(label) + '</div></div>';
+
+    const pager = (page, pages, total, section) => {
+      if (pages <= 1) return '<p class="hint">' + esc(t('adm_showing', { n: total, total })) + '</p>';
+      return '<div class="pager">' +
+        '<button class="btn sm ghost" data-pager="prev" data-section="' + section + '" ' + (page <= 1 ? 'disabled' : '') + '>' + esc(t('adm_page_prev')) + '</button>' +
+        '<span>' + esc(t('adm_page_of', { page, pages })) + '</span>' +
+        '<button class="btn sm ghost" data-pager="next" data-section="' + section + '" ' + (page >= pages ? 'disabled' : '') + '>' + esc(t('adm_page_next')) + '</button></div>';
+    };
+
+    body.innerHTML =
+      '<div class="admin-stats">' +
+        statCard(t('adm_stat_users'), ov.totals.users) +
+        statCard(t('adm_stat_galleries'), ov.totals.galleries) +
+        statCard(t('adm_stat_photos'), ov.totals.photos) +
+        statCard(t('adm_stat_expired'), ov.totals.expiredGalleries) +
+        statCard(t('adm_stat_msgs'), ov.unreadMessages) +
+      '</div>' +
+      '<div class="card admin-storage"><h2>' + esc(t('adm_storage_title')) + '</h2>' +
+        '<div class="storage-big">' + esc(fmtGB(totalGB)) + ' <span class="storage-of">/ ' + esc(fmtGB(freeGB)) + '</span></div>' +
+        '<p class="sub">' + esc(t('adm_storage_used', { used: fmtGB(totalGB), total: fmtGB(freeGB) })) + ' — ' + esc(t('adm_storage_free')) + '</p>' +
+        '<div class="storage-bar" role="img" aria-label="' + esc(t('adm_storage_used', { used: fmtGB(totalGB), total: fmtGB(freeGB) })) + '">' +
+          '<div class="seg-shotak" style="width:' + shotakW.toFixed(1) + '%"></div>' +
+          '<div class="seg-mirsal" style="width:' + mirsalW.toFixed(1) + '%"></div>' +
+        '</div>' +
+        '<div class="storage-legend">' +
+          '<span><i class="dot dot-shotak"></i>' + esc(t('adm_storage_shotak')) + ' — ' + esc(fmtGB(shotakGB)) + ' (' + shotakPct + '%)</span>' +
+          '<span><i class="dot dot-mirsal"></i>' + esc(t('adm_storage_mirsal')) + ' — ' + (mirsalGB == null ? '—' : esc(fmtGB(mirsalGB)) + ' (' + mirsalPct + '%)') + '</span>' +
+        '</div>' +
+        (over ? '<p class="err">' + esc(t('adm_storage_over')) + '</p>' : '') +
+        (st.source === 'database' ? '<p class="hint">' + esc(t('adm_storage_db_note')) + '</p>' : '') +
+        '<div style="margin-top:12px"><button class="btn sm ghost" id="adm-refresh">' + esc(t('adm_storage_refresh')) + '</button></div>' +
+      '</div>' +
+      '<div class="card section-card"><h2>' + esc(t('adm_per_user_title')) + '</h2><p class="sub">' + esc(t('adm_per_user_sub')) + '</p>' +
+        ((st.byUser || []).length ? '<div class="table-wrap"><table class="admin-table"><thead><tr><th>' + esc(t('adm_col_name')) + '</th><th>' + esc(t('adm_col_galleries')) + '</th><th>' + esc(t('adm_col_photos')) + '</th><th>' + esc(t('adm_col_gb')) + '</th><th></th></tr></thead><tbody>' +
+          st.byUser.map((u) =>
+            '<tr><td><strong>' + esc(u.name || u.email || ('#' + u.userId)) + '</strong><br><span class="hint">' + esc(u.email || '') + '</span></td>' +
+            '<td>' + esc(String(u.galleries)) + '</td><td>' + esc(String(u.photos)) + '</td><td>' + esc(fmtGB(u.gb)) + '</td>' +
+            '<td style="min-width:90px"><div class="mini-bar"><i style="width:' + Math.max(1, Math.round(((Number(u.gb) || 0) / maxUserGB) * 100)) + '%"></i></div></td></tr>'
+          ).join('') + '</tbody></table></div>' : '<p class="hint">' + esc(t('adm_no_users')) + '</p>') +
+      '</div>' +
+      '<div class="card section-card"><h2>' + esc(t('adm_users_title')) + '</h2>' +
+        ((users.users || []).length ? '<div class="table-wrap"><table class="admin-table"><thead><tr><th>' + esc(t('adm_col_name')) + '</th><th>' + esc(t('adm_col_email')) + '</th><th>' + esc(t('adm_col_joined')) + '</th><th>' + esc(t('adm_col_galleries')) + '</th><th>' + esc(t('adm_col_photos')) + '</th><th>' + esc(t('adm_col_gb')) + '</th></tr></thead><tbody>' +
+          users.users.map((u) =>
+            '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + esc(fmtDate(u.created_at)) + '</td>' +
+            '<td>' + esc(String(u.galleries)) + '</td><td>' + esc(String(u.photos)) + '</td><td>' + esc(fmtGB(u.gb)) + '</td></tr>'
+          ).join('') + '</tbody></table></div>' + pager(users.page, users.pages, users.total, 'users') : '<p class="hint">' + esc(t('adm_no_users')) + '</p>') +
+      '</div>' +
+      '<div class="card section-card"><h2>' + esc(t('adm_galleries_title')) + '</h2>' +
+        ((galleries.galleries || []).length ? '<div class="table-wrap"><table class="admin-table"><thead><tr><th>' + esc(t('adm_col_title')) + '</th><th>' + esc(t('adm_col_owner')) + '</th><th>' + esc(t('adm_col_photos')) + '</th><th>' + esc(t('adm_col_gb')) + '</th><th>' + esc(t('adm_col_expires')) + '</th><th>' + esc(t('adm_col_status')) + '</th><th></th></tr></thead><tbody>' +
+          galleries.galleries.map((g) => {
+            const expired = g.expired || Date.now() > new Date(g.expires_at).getTime();
+            return '<tr><td><strong>' + esc(g.title) + '</strong><br><a href="' + esc(g.link) + '">' + esc(t('adm_col_link')) + '</a></td>' +
+              '<td>' + esc(g.owner_name || g.owner_email || '') + '<br><span class="hint">' + esc(g.owner_email || '') + '</span></td>' +
+              '<td>' + esc(String(g.file_count)) + '</td><td>' + esc(fmtGB(g.gb)) + '</td>' +
+              '<td>' + esc(fmtDate(g.expires_at)) + '</td>' +
+              '<td>' + (expired ? '<span class="badge expired">' + esc(t('adm_status_expired')) + '</span>' : '<span class="badge">' + esc(t('adm_status_active')) + '</span>') + '</td>' +
+              '<td><button class="btn sm danger" data-admin-del="' + g.id + '">' + esc(t('delete_btn')) + '</button></td></tr>';
+          }).join('') + '</tbody></table></div>' + pager(galleries.page, galleries.pages, galleries.total, 'galleries') : '<p class="hint">' + esc(t('adm_no_galleries')) + '</p>') +
+      '</div>' +
+      '<div class="card section-card"><h2>' + esc(t('adm_msgs_title')) + '</h2>' +
+        ((msgs.messages || []).length ? msgs.messages.map((m) =>
+          '<div class="msg-card"><div class="msg-head"><strong>' + esc(m.name) + '</strong> <span class="hint">' + esc(m.email) + ' · ' + esc(fmtDate(m.created_at)) + '</span></div><p>' + esc(m.message) + '</p></div>'
+        ).join('') + pager(msgs.page, msgs.pages, msgs.total, 'messages') : '<p class="hint">' + esc(t('adm_msgs_empty')) + '</p>') +
+      '</div>';
+
+    document.getElementById('adm-refresh').onclick = () => renderAdmin({ pageU, pageG, pageM, fresh: true });
+    body.querySelectorAll('[data-pager]').forEach((b) => {
+      b.onclick = () => {
+        const dir = b.getAttribute('data-pager') === 'next' ? 1 : -1;
+        const section = b.getAttribute('data-section');
+        if (section === 'users') renderAdmin({ pageU: pageU + dir, pageG, pageM });
+        else if (section === 'galleries') renderAdmin({ pageU, pageG: pageG + dir, pageM });
+        else renderAdmin({ pageU, pageG, pageM: pageM + dir });
+      };
+    });
+    body.querySelectorAll('[data-admin-del]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(t('adm_confirm_del_gallery'))) return;
+        try {
+          const del = await api('/api/admin/galleries/' + b.getAttribute('data-admin-del'), { method: 'DELETE' });
+          if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_gallery'));
+          else toast(t('adm_toast_gallery_deleted'));
+          renderAdmin({ pageU, pageG, pageM });
+        } catch (err) { toast(err.message); }
+      };
+    });
   }
 
   // ---- gallery detail ----
@@ -1873,6 +2074,8 @@
       await renderGalleryDetail(parts[1]);
     } else if (parts[0] === 'settings') {
       renderSettings();
+    } else if (parts[0] === 'admin') {
+      await renderAdmin();
     } else {
       await renderDashboard();
     }
