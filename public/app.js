@@ -1318,7 +1318,7 @@
     return '<div class="ex-strip">' + out + '</div>';
   }
   function renderExamples() {
-    view.innerHTML =
+    contentEl().innerHTML =
       '<div class="page-head"><div><h1>' + esc(t('ex_title')) + '</h1><p>' + esc(t('ex_sub')) + '</p></div></div>' +
       '<div class="ex-grid">' + EX_DEMOS.map((d, i) =>
         '<a class="ex-demo" href="#/examples/' + d.slug + '">' +
@@ -1390,56 +1390,126 @@
     };
   }
 
-  // ---- dashboard ----
-  // Pixells-style layout: a thin left sidebar (logo, nav, user chip)
-  // next to a main column with its own top bar (search, activity bell,
-  // profile), a welcome heading, quick-action cards and a performance
-  // summary built from data already on the page. Below that, the
-  // create-gallery form, the gallery cards and the activity feed work
-  // exactly as before. No storage block: the storage numbers live only
-  // in the admin panel, so a plain photographer sees none here.
-  async function renderDashboard() {
-    // Pixells-style shell: the dashboard has its own top bar, so the
-    // global site nav is hidden while this page is shown (route()
-    // removes the class again on the next navigation).
-    document.body.classList.add('dash-page');
+  // ---- persistent app shell (signed-in photographer pages) ----
+  // The sidebar + dashboard top bar render once and survive
+  // navigation between the photographer's pages; only the main
+  // content swaps. route() enters the shell for signed-in pages
+  // (#/dashboard, #/gallery/:id, #/examples, #/settings, #/admin)
+  // and exits it for public pages (landing, client gallery, auth,
+  // static pages, contact), where the global site nav shows again.
+  // The sidebar sits on the inline-start side (right in Arabic,
+  // left in English); the top bar holds the search, the activity
+  // bell and the profile chip — exactly as the dashboard had them.
+  let shellOn = false;
+  let shellLang = null;
+  let shellDocBound = false;
+  let shellGalleryCount = null;
+  let shellNavOverride = null;
+  let pendingDashSearch = '';
+  let pendingScrollActivity = false;
+  let pendingScrollGrid = false;
+
+  function shellAvatarHtml() {
     const who = me.name || me.email || '';
     const initial = (who || '?').trim().charAt(0).toUpperCase();
-    const avatarHtml = me.logo_url
+    return me.logo_url
       ? '<img class="dash-avatar-img" src="' + esc(me.logo_url) + '" alt="">'
       : '<span class="dash-avatar">' + esc(initial) + '</span>';
-    view.innerHTML =
-      '<div class="dash-shell">' +
-        '<aside class="dash-side" id="dash-side">' +
-          '<a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' +
-          '<nav class="dash-nav">' +
-            '<a href="#/dashboard" class="active">' + esc(t('dash_side_dash')) + '</a>' +
-            '<a href="#/dashboard" id="dash-nav-galleries">' + esc(t('nav_galleries')) + '<span class="dash-nav-count" id="dash-nav-count" hidden></span></a>' +
-            '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
-            '<a href="#/settings">' + esc(t('nav_settings')) + '</a>' +
-            (me.isAdmin ? '<a href="#/admin">' + esc(t('nav_admin')) + '</a>' : '') +
-          '</nav>' +
-          '<a class="dash-user" href="#/settings">' + avatarHtml +
-            '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span></a>' +
-        '</aside>' +
-        '<div class="dash-main">' +
-          '<div class="dash-topbar">' +
-            '<button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button>' +
-            '<div class="dash-search"><input id="dash-search" type="search" placeholder="' + esc(t('dash_search_ph')) + '" aria-label="' + esc(t('dash_search_ph')) + '"></div>' +
-            '<button class="dash-bell" id="dash-bell" type="button" aria-label="' + esc(t('dash_bell')) + '">🔔</button>' +
-            '<a class="dash-profile" href="#/settings">' + avatarHtml + '<span class="dash-profile-name">' + esc(who) + '</span></a>' +
-          '</div>' +
-          '<div class="dash-welcome"><h1>' + esc(t('dash_welcome', { name: who })) + '</h1><p>' + esc(t('dash_sub')) + '</p></div>' +
-          '<div id="dash-qa"></div>' +
-          '<div id="dash-perf"></div>' +
-          '<div id="dash-storage"></div>' +
-          '<div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>' +
+  }
+
+  function shellHtml() {
+    const who = me.name || me.email || '';
+    return '<div class="dash-shell">' +
+      '<aside class="dash-side" id="dash-side">' +
+        '<a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' +
+        '<nav class="dash-nav">' +
+          '<a href="#/dashboard" data-shell-nav="dashboard" id="dash-nav-dashboard">' + esc(t('dash_side_dash')) + '</a>' +
+          '<a href="#/dashboard" data-shell-nav="galleries" id="dash-nav-galleries">' + esc(t('nav_galleries')) + '<span class="dash-nav-count" id="dash-nav-count" hidden></span></a>' +
+          '<a href="#/examples" data-shell-nav="examples">' + esc(t('nav_examples')) + '</a>' +
+          '<a href="#/settings" data-shell-nav="settings">' + esc(t('nav_settings')) + '</a>' +
+          (me.isAdmin ? '<a href="#/admin" data-shell-nav="admin">' + esc(t('nav_admin')) + '</a>' : '') +
+        '</nav>' +
+        '<a class="dash-user" href="#/settings">' + shellAvatarHtml() +
+          '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span></a>' +
+      '</aside>' +
+      '<div class="dash-main">' +
+        '<div class="dash-topbar">' +
+          '<button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button>' +
+          '<div class="dash-search"><input id="dash-search" type="search" placeholder="' + esc(t('dash_search_ph')) + '" aria-label="' + esc(t('dash_search_ph')) + '"></div>' +
+          '<button class="dash-bell" id="dash-bell" type="button" aria-label="' + esc(t('dash_bell')) + '">🔔</button>' +
+          '<a class="dash-profile" href="#/settings">' + shellAvatarHtml() + '<span class="dash-profile-name">' + esc(who) + '</span></a>' +
         '</div>' +
-      '</div>';
-    // Sidebar drawer on phones: the toggle button opens it; it closes
-    // on a nav tap, on Escape, or on a tap outside it. The document
-    // listeners are bound once so repeated dashboard renders do not
-    // stack them.
+        '<div id="app-content"></div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  // Where page content goes: the shell's main area while the shell is
+  // up, the plain page container on public pages.
+  function contentEl() {
+    const app = shellOn && document.getElementById('app-content');
+    return app || view;
+  }
+
+  function setShellActive(key) {
+    document.querySelectorAll('[data-shell-nav]').forEach((a) => {
+      a.classList.toggle('active', a.getAttribute('data-shell-nav') === key);
+    });
+  }
+
+  // Keep the sidebar's user chip and the top-bar profile in sync with
+  // the signed-in photographer (name/logo can change in settings).
+  function syncShellUser() {
+    if (!me) return;
+    const who = me.name || me.email || '';
+    const user = document.querySelector('.dash-user');
+    if (user) user.innerHTML = shellAvatarHtml() + '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span>';
+    const prof = document.querySelector('.dash-profile');
+    if (prof) prof.innerHTML = shellAvatarHtml() + '<span class="dash-profile-name">' + esc(who) + '</span>';
+  }
+
+  function updateNavCountBadge() {
+    const navCount = document.getElementById('dash-nav-count');
+    if (!navCount) return;
+    if (shellGalleryCount > 0) {
+      navCount.textContent = String(shellGalleryCount);
+      navCount.hidden = false;
+    } else {
+      navCount.hidden = true;
+    }
+  }
+
+  // Galleries count for the sidebar badge: the dashboard fills it from
+  // the list it already loads; other shell pages fetch it once.
+  async function ensureNavCount() {
+    if (shellGalleryCount != null) { updateNavCountBadge(); return; }
+    try {
+      const d = await api('/api/galleries');
+      shellGalleryCount = d.galleries.length;
+    } catch { shellGalleryCount = 0; }
+    updateNavCountBadge();
+  }
+
+  function isDashboardRoute() {
+    const p = (location.hash || '#/').replace(/^#\/?/, '').split('/')[0];
+    return p === '' || p === 'dashboard';
+  }
+
+  // Filter the dashboard grid by gallery title (case-insensitive).
+  function applyDashFilter(q) {
+    const grid = document.getElementById('dash-grid');
+    if (!grid) return;
+    let visible = 0;
+    grid.querySelectorAll('.gcard').forEach((c) => {
+      const show = !q || (c.getAttribute('data-title') || '').includes(q);
+      c.hidden = !show;
+      if (show) visible++;
+    });
+    const nr = document.getElementById('dash-noresults');
+    if (nr) nr.hidden = visible !== 0;
+  }
+
+  function bindShellElements() {
     const side = document.getElementById('dash-side');
     document.getElementById('dash-side-toggle').onclick = (e) => {
       e.stopPropagation();
@@ -1447,34 +1517,104 @@
     };
     document.getElementById('dash-bell').onclick = () => {
       const w = document.getElementById('activity-wrap');
-      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (w) { w.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      pendingScrollActivity = true;
+      location.hash = '#/dashboard';
+    };
+    document.getElementById('dash-nav-dashboard').onclick = () => {
+      shellNavOverride = null;
+      setShellActive('dashboard');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     document.getElementById('dash-nav-galleries').onclick = () => {
+      shellNavOverride = 'galleries';
+      setShellActive('galleries');
       const grid = document.getElementById('dash-grid');
       if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else pendingScrollGrid = true;
       side.classList.remove('open');
     };
+    document.getElementById('dash-search').oninput = (e) => {
+      if (isDashboardRoute()) { applyDashFilter(e.target.value.trim().toLowerCase()); return; }
+      pendingDashSearch = e.target.value;
+      location.hash = '#/dashboard';
+    };
     side.querySelectorAll('a').forEach((a) => { a.addEventListener('click', () => side.classList.remove('open')); });
-    if (!renderDashboard._drawerBound) {
-      renderDashboard._drawerBound = true;
-      document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        const s = document.getElementById('dash-side');
-        if (s) s.classList.remove('open');
-      });
-      document.addEventListener('click', (e) => {
-        const s = document.getElementById('dash-side');
-        if (!s || !s.classList.contains('open')) return;
-        if (e.target.closest('.dash-side, .dash-side-toggle')) return;
-        s.classList.remove('open');
-      });
+  }
+
+  // Sidebar drawer on phones: it closes on Escape or on a tap outside
+  // it. The document listeners are bound once so repeated shell builds
+  // (language switches) do not stack them.
+  function bindShellDocumentOnce() {
+    if (shellDocBound) return;
+    shellDocBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const s = document.getElementById('dash-side');
+      if (s) s.classList.remove('open');
+    });
+    document.addEventListener('click', (e) => {
+      const s = document.getElementById('dash-side');
+      if (!s || !s.classList.contains('open')) return;
+      if (e.target.closest('.dash-side, .dash-side-toggle')) return;
+      s.classList.remove('open');
+    });
+  }
+
+  // Enter the shell for a photographer page: build it once (or rebuild
+  // it when the language changed so its strings follow), then only
+  // switch the active nav item — the sidebar and top bar never
+  // re-render or flicker between shell pages.
+  function ensureShell(activeKey) {
+    const oldSearch = document.getElementById('dash-search');
+    const oldQuery = oldSearch ? oldSearch.value : '';
+    if (!shellOn || shellLang !== lang) {
+      view.innerHTML = shellHtml();
+      shellLang = lang;
+      shellOn = true;
+      document.body.classList.add('app-shell');
+      bindShellElements();
+      bindShellDocumentOnce();
+      const search = document.getElementById('dash-search');
+      if (search && oldQuery) search.value = oldQuery;
     }
+    syncShellUser();
+    setShellActive(activeKey === 'dashboard' && shellNavOverride ? shellNavOverride : activeKey);
+    shellNavOverride = null;
+    if (activeKey !== 'dashboard') ensureNavCount();
+  }
+
+  // Leave the shell for a public page: drop the frame and the class
+  // that hides the global nav, so the page renders as before.
+  function exitShell() {
+    if (!shellOn) return;
+    shellOn = false;
+    document.body.classList.remove('app-shell');
+    view.innerHTML = '';
+  }
+
+  // ---- dashboard ----
+  // Welcome heading, quick-action cards and a performance summary
+  // built from data already on the page. Below that, the
+  // create-gallery form, the gallery cards and the activity feed work
+  // exactly as before. The frame around it (sidebar + top bar) is the
+  // persistent app shell above; this function renders content only.
+  async function renderDashboard() {
+    const who = me.name || me.email || '';
+    contentEl().innerHTML =
+      '<div class="dash-welcome"><h1>' + esc(t('dash_welcome', { name: who })) + '</h1><p>' + esc(t('dash_sub')) + '</p></div>' +
+      '<div id="dash-qa"></div>' +
+      '<div id="dash-perf"></div>' +
+      '<div id="dash-storage"></div>' +
+      '<div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
     const body = document.getElementById('dash-body');
     let data;
     try {
       data = await api('/api/galleries');
     } catch (err) {
       body.innerHTML = '<p class="err">' + esc(err.message) + '</p>';
+      pendingScrollActivity = false;
+      pendingScrollGrid = false;
       return;
     }
     // Quick actions: new gallery (focuses the create form), copy the
@@ -1514,11 +1654,8 @@
       '</div></section>';
     // Galleries count badge on the sidebar nav (real number, like
     // the count badge on Pixells' Galleries item).
-    const navCount = document.getElementById('dash-nav-count');
-    if (navCount && data.galleries.length) {
-      navCount.textContent = String(data.galleries.length);
-      navCount.hidden = false;
-    }
+    shellGalleryCount = data.galleries.length;
+    updateNavCountBadge();
     // Storage bar: the admin overview's per-photographer GB — real
     // numbers, but only when the call succeeds for the current user
     // (admins only). Anyone else simply sees no storage block.
@@ -1557,21 +1694,12 @@
         : '<div class="empty">' + esc(t('dash_empty')) + '</div>') +
       '<div id="activity-wrap" style="margin-top:28px"><p class="hint">' + esc(t('loading')) + '</p></div>';
 
-    // Search filters the gallery cards by title (case-insensitive).
+    // The shell search box filters the gallery cards by title
+    // (case-insensitive). A query typed on another shell page rides
+    // along and is applied here once the grid exists.
     const search = document.getElementById('dash-search');
-    search.oninput = () => {
-      const q = search.value.trim().toLowerCase();
-      const grid = document.getElementById('dash-grid');
-      if (!grid) return;
-      let visible = 0;
-      grid.querySelectorAll('.gcard').forEach((c) => {
-        const show = !q || (c.getAttribute('data-title') || '').includes(q);
-        c.hidden = !show;
-        if (show) visible++;
-      });
-      const nr = document.getElementById('dash-noresults');
-      if (nr) nr.hidden = visible !== 0;
-    };
+    if (search && pendingDashSearch) { search.value = pendingDashSearch; pendingDashSearch = ''; }
+    if (search) applyDashFilter(search.value.trim().toLowerCase());
     document.getElementById('f-new').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -1599,6 +1727,18 @@
       };
     });
     loadActivity();
+    // Rides from other shell pages: the bell scrolls to the activity
+    // feed and the sidebar's galleries link scrolls to the grid.
+    if (pendingScrollActivity) {
+      pendingScrollActivity = false;
+      const w = document.getElementById('activity-wrap');
+      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (pendingScrollGrid) {
+      pendingScrollGrid = false;
+      const grid = document.getElementById('dash-grid');
+      if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // ---- dashboard storage (admins only) ----
@@ -1666,11 +1806,11 @@
     const pageU = o.pageU || 1, pageG = o.pageG || 1, pageM = o.pageM || 1;
     const fresh = !!o.fresh;
     if (!me.isAdmin) {
-      view.innerHTML = '<div class="page-head"><div><h1>' + esc(t('adm_title')) + '</h1></div></div>' +
+      contentEl().innerHTML = '<div class="page-head"><div><h1>' + esc(t('adm_title')) + '</h1></div></div>' +
         '<div class="card"><p class="err">' + esc(t('adm_denied')) + '</p><p class="sub">' + esc(t('adm_denied_sub')) + '</p></div>';
       return;
     }
-    view.innerHTML = '<div class="page-head"><div><h1>' + esc(t('adm_title')) + '</h1><p>' + esc(t('adm_sub')) + '</p></div></div><div id="admin-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
+    contentEl().innerHTML = '<div class="page-head"><div><h1>' + esc(t('adm_title')) + '</h1><p>' + esc(t('adm_sub')) + '</p></div></div><div id="admin-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
     const body = document.getElementById('admin-body');
     let ov, users, galleries, msgs;
     try {
@@ -1790,12 +1930,12 @@
 
   // ---- gallery detail ----
   async function renderGalleryDetail(id) {
-    view.innerHTML = '<p class="hint">' + esc(t('loading')) + '</p>';
+    contentEl().innerHTML = '<p class="hint">' + esc(t('loading')) + '</p>';
     let g;
     try {
       g = await api('/api/galleries/' + id);
     } catch (err) {
-      view.innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>';
+      contentEl().innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>';
       return;
     }
     const expired = Date.now() > new Date(g.expires_at).getTime();
@@ -1808,7 +1948,7 @@
     try { testis = await api('/api/galleries/' + id + '/testimonials'); } catch {}
     const favCounts = {};
     (favSum.byFile || []).forEach((x) => { favCounts[x.file_id] = x.count; });
-    view.innerHTML =
+    contentEl().innerHTML =
       '<p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>' +
       '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + esc(t('dash_photos', { n: g.files.length })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p></div>' +
       '<button class="btn sm" id="copy-link">' + esc(t('copy_client_link')) + '</button></div>' +
@@ -2298,7 +2438,7 @@
 
   // ---- settings ----
   function renderSettings() {
-    view.innerHTML =
+    contentEl().innerHTML =
       '<div class="page-head"><div><h1>' + esc(t('nav_settings')) + '</h1><p>' + esc(t('set_sub')) + '</p></div></div>' +
       '<div class="card" style="max-width:640px;margin-bottom:16px"><h2>' + esc(t('label_name')) + '</h2>' +
         '<form id="f-name"><label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" value="' + esc(me?.name || '') + '"></label>' +
@@ -2919,9 +3059,10 @@
 
   // ---- router ----
   async function route() {
-    // The dashboard hides the global site nav (it has its own top bar);
-    // every other page shows it again.
-    document.body.classList.remove('dash-page');
+    // The app shell (sidebar + top bar) lives on signed-in
+    // photographer pages only; every public page leaves it and shows
+    // the global site nav again. The demo gallery stays public even
+    // when signed in — it is a client preview.
     const hash = location.hash || '#/';
     const parts = hash.replace(/^#\/?/, '').split('/');
     renderNav();
@@ -2932,42 +3073,55 @@
     // once the user navigates inside the app, the hash always wins.
     const pathGal = location.pathname.match(/^\/g\/([^/]+)$/);
     if (pathGal && parts[0] === '') {
+      exitShell();
       await renderPublicGallery(decodeURIComponent(pathGal[1]));
       return;
     }
     if (parts[0] === 'g' && parts[1]) {
+      exitShell();
       await renderPublicGallery(parts[1]);
       return;
     }
     if (parts[0] === 'examples') {
-      if (parts[1]) renderExampleDemo(parts[1]); else renderExamples();
+      if (parts[1]) { exitShell(); renderExampleDemo(parts[1]); }
+      else if (me) { ensureShell('examples'); renderExamples(); }
+      else { exitShell(); renderExamples(); }
       return;
     }
     if (parts[0] === 'contact') {
+      exitShell();
       renderContact();
       return;
     }
     if (parts[0] === 'signup') {
+      exitShell();
       renderLanding('signup');
       return;
     }
     if (parts[0] === 'signin') {
+      exitShell();
       renderLanding('signin');
       return;
     }
     if (!me) {
+      exitShell();
       renderLanding();
       return;
     }
     if (parts[0] === 'dashboard' || parts[0] === '') {
+      ensureShell('dashboard');
       await renderDashboard();
     } else if (parts[0] === 'gallery' && parts[1]) {
+      ensureShell('galleries');
       await renderGalleryDetail(parts[1]);
     } else if (parts[0] === 'settings') {
+      ensureShell('settings');
       renderSettings();
     } else if (parts[0] === 'admin') {
+      ensureShell('admin');
       await renderAdmin();
     } else {
+      ensureShell('dashboard');
       await renderDashboard();
     }
   }

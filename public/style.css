@@ -297,11 +297,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
    bell, profile), a welcome heading, quick-action cards and a
    performance summary. The shell breaks out of the page wrap so the
    rail sits flush at the viewport edge, and the global site nav is
-   hidden while the dashboard is shown (body.dash-page). All colors
+   hidden while the photographer shell is shown (body.app-shell). All colors
    come from the light-cream theme tokens; the bronze accent marks
    the active nav item. On phones the sidebar hides behind a toggle
    and slides in as a drawer from the inline-start side. */
-body.dash-page .topbar { display: none; }
+body.app-shell .topbar { display: none; }
 .dash-shell { display: flex; gap: 28px; align-items: flex-start; width: 100vw; margin-inline: calc(50% - 50vw); margin-top: -36px; margin-bottom: -64px; }
 .dash-side {
   flex: 0 0 208px;
