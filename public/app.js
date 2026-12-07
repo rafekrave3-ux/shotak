@@ -1291,8 +1291,8 @@
     const avgStars = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg));
     view.innerHTML =
       '<div class="pub">' +
-        '<p><span class="badge">' + esc(t('ex_demo_badge')) + '</span></p>' +
-        '<section class="pub-hero">' +
+        '<section class="pub-hero pub-hero-demo">' +
+          '<span class="badge ex-demo-badge">' + esc(t('ex_demo_badge')) + '</span>' +
           '<div class="pub-hero-photo"><div class="ex-cover-ph">' + sessionImg(d.cover, 1200, d.bride + ' & ' + d.groom) + '</div></div>' +
           '<div class="pub-hero-panel"><div class="pub-hero-frame">' +
             '<div class="pub-hero-eyebrow latin">SHOTAK</div>' +

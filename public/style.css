@@ -461,10 +461,28 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
   .pub-hero-title { font-size: 30px; }
 }
 
+/* Demo gallery cover: the framed names panel is bigger (presence like
+   the photo side), and the whole cover fits one desktop viewport with
+   no scrolling — the demo badge overlays the hero corner instead of
+   sitting above it and pushing the hero down. Scoped to
+   .pub-hero-demo so the public big-names cover is untouched. */
+.pub-hero-demo { height: calc(100vh - 60px); }
+.pub-hero-demo .pub-hero-photo { min-height: 0; }
+.pub-hero-demo .pub-hero-frame { max-width: 660px; padding: 64px 48px; }
+.pub-hero-demo .pub-hero-eyebrow { font-size: 14px; margin-bottom: 20px; }
+.pub-hero-demo .pub-hero-title { font-size: clamp(36px, 5.5vw, 68px); }
+.pub-hero-demo .ex-demo-badge { position: absolute; top: 14px; inset-inline-end: 14px; z-index: 3; }
+@media (max-width: 720px) {
+  .pub-hero-demo { height: auto; }
+  .pub-hero-demo .pub-hero-photo { min-height: 240px; }
+  .pub-hero-demo .pub-hero-frame { padding: 40px 24px; }
+}
+
 /* Public gallery cover, big-names style (the photographer's pick):
-   full-bleed cover photo, dimmed, with huge centered white couple names
-   stacked over it. Scoped to .pub-hero-bignames so the example demo
-   galleries keep the split hero above. */
+   full-bleed cover photo with huge white couple names stacked at the
+   bottom over a black shadow rising from below. Scoped to
+   .pub-hero-bignames so the example demo galleries keep the split
+   hero above. */
 .pub-hero.pub-hero-bignames {
   display: block; min-height: calc(100vh - 60px);
   direction: inherit; text-align: center;
@@ -473,10 +491,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
   position: absolute; inset: 0; overflow: hidden; display: block;
   min-height: 0; padding: 0; background: var(--bg);
 }
-/* dimming overlay over the photo so the white names always pop */
+/* bottom scrim: a black shadow rising from the bottom where the text
+   sits, fading to clear so the couple's photo stays visible up top */
 .pub-hero-bignames .pub-hero-bg::after {
   content: ''; position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(23, 19, 16, .45) 0%, rgba(23, 19, 16, .58) 45%, rgba(23, 19, 16, .85) 100%);
+  background: linear-gradient(180deg, rgba(23, 19, 16, 0) 0%, rgba(23, 19, 16, 0) 25%, rgba(23, 19, 16, .35) 50%, rgba(23, 19, 16, .75) 75%, rgba(23, 19, 16, .92) 100%);
 }
 .pub-hero-bignames .pub-hero-bg img {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -484,7 +503,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 }
 .pub-hero-bignames .pub-hero-content {
   position: relative; z-index: 1; min-height: calc(100vh - 60px);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   padding: 72px 24px 110px;
 }
 .pub-hero-bignames .pub-hero-eyebrow {
