@@ -430,10 +430,12 @@ try {
   check('empty gallery cover (404)', r.status === 404, `got ${r.status}`);
   r = await fetch(`${BASE}/api/g/NOPE1234/cover`);
   check('unknown gallery cover (404)', r.status === 404, `got ${r.status}`);
-  // Locked hero uses cover_url; logo fallback is contained, never cover.
+  // Locked hero uses cover_url; a failed cover is removed, never replaced by a blown-up logo.
   const clientJsCover = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   const clientCssCover = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
-  check('locked hero uses meta.cover_url with contained logo fallback on error', clientJsCover.includes('meta.cover_url') && clientJsCover.includes("this.className=\\'pub-hero-mark\\'") && clientJsCover.includes('<img class="pub-hero-mark" src="'));
+  check('locked hero uses meta.cover_url and removes a failed cover photo (no logo fallback)', clientJsCover.includes('meta.cover_url') && clientJsCover.includes('onerror="this.remove()"'));
+  const pubHeroJs = clientJsCover.slice(clientJsCover.indexOf('async function renderPublicGallery'), clientJsCover.indexOf('function renderPubFiles'));
+  check('public gallery hero has no photographer logo markup (logo never object-fit cover)', pubHeroJs.length > 0 && !pubHeroJs.includes('logo_url') && !pubHeroJs.includes('pub-hero-logo') && !pubHeroJs.includes('pub-hero-mark'));
   check('hero mark rule is object-fit contain (logo never blown up)', clientCssCover.includes('.pub-hero-photo img.pub-hero-mark { object-fit: contain;'));
 
   // Deleting the photo removes its thumb too (verified cloud delete).
@@ -1139,6 +1141,9 @@ try {
   check('client has join banner on example demo galleries (heading + signup link)', clientJs.includes('انضم إلى أفضل المصورين') && clientJs.includes('join-banner') && clientJs.includes('#/signup'));
   const pubGalJs = clientJs.slice(clientJs.indexOf('async function renderPublicGallery'), clientJs.indexOf('function renderPubFiles'));
   check('client gallery page has no join banner (clients never see photographer marketing)', pubGalJs.length > 0 && !pubGalJs.includes('pubBannerHtml') && !pubGalJs.includes('join-banner'));
+  check('public gallery cover is the big-names style (full-bleed dimmed photo, huge stacked names, password CTA)', pubGalJs.length > 0 && pubGalJs.includes('pub-hero-bignames') && pubGalJs.includes('pub-hero-bg') && pubGalJs.includes('pub-hero-content') && pubGalJs.includes("t('pub_cover_label')") && pubGalJs.includes("t('pub_cover_cta')") && pubGalJs.includes('pub-hero-cta') && pubGalJs.includes('heroTitleLines'));
+  check('public gallery cover has no split-hero panel markup', pubGalJs.length > 0 && !pubGalJs.includes('pub-hero-panel') && !pubGalJs.includes('pub-hero-frame') && !pubGalJs.includes('pub-hero-scroll'));
+  check('big-names cover css: dimming overlay + huge clamp title + password CTA', clientCss.includes('.pub-hero-bignames .pub-hero-bg::after') && clientCss.includes('.pub-hero-bignames .pub-hero-title') && clientCss.includes('clamp(44px, 16vw, 120px)') && clientCss.includes('.pub-hero-bignames .pub-hero-cta'));
   check('css has join banner with animated icons', clientCss.includes('join-banner') && clientCss.includes('join-float') && clientCss.includes('@keyframes join-float'));
   check('client has i18n dictionary (ar + en) + persisted toggle + RTL flip', clientJs.includes('I18N') && clientJs.includes('shotak_lang') && clientJs.includes('lang-toggle') && clientJs.includes('document.documentElement.dir') && clientJs.includes('Deliver your photos') && clientJs.includes('Join the best photographers'));
   check('client has top bar links (home, examples, contact) + new routes', clientJs.includes("t('nav_examples')") && clientJs.includes("t('nav_contact')") && clientJs.includes('#/examples') && clientJs.includes('#/contact') && clientJs.includes('renderExamples') && clientJs.includes('renderContact'));

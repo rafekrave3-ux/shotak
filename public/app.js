@@ -60,6 +60,15 @@
     if (b && g) return b + ' & ' + g;
     return b || g || meta.title;
   }
+  // The big-names cover stacks the couple on separate lines: "Sara" /
+  // "&" / "Ahmed" (the "&" is always the separator — see coupleNames).
+  // A plain gallery title has no separator and stays on one line.
+  function heroTitleLines(title) {
+    const s = String(title || '');
+    const i = s.indexOf(' & ');
+    if (i < 0) return [s];
+    return [s.slice(0, i), '&', s.slice(i + 3)];
+  }
   // Wide letter-spacing suits Latin serif names (like the Pixells cover);
   // Arabic script must never be letter-spaced (it breaks the joining).
   function isLatinTitle(s) { return /^[\x00-\x7F\s&'’.,-]+$/.test(String(s || '')); }
@@ -181,6 +190,7 @@
       pub_join_sub: 'ابدأ مجانًا وإلى الأبد — رقّ فقط عندما تحتاج المزيد',
       pub_join_btn: 'ابدأ الآن',
       pub_hero_sub: '{n} صورة · متاح لحد {date}',
+      pub_cover_label: 'معرض الزفاف', pub_cover_cta: 'ادخل الباسوورد',
       ex_title: 'أمثلة', ex_sub: 'شوف شكل معرض Shotak عند العميل — غلاف، شبكة صور، مفضلة، وآراء.',
       ex_wedding: 'فرح', ex_wedding_d: 'معرض فرح كامل: غلاف بصورة العرسان، شبكة صور متعرجة، والضيوف يعلّموا على صورهم المفضلة بالقلب.',
       ex_portrait: 'بورتريه', ex_portrait_d: 'جلسة بورتريه: صور بجودتها الكاملة، تحميل فردي أو ZIP، ورأي العميل بيظهر تحت المعرض.',
@@ -421,6 +431,7 @@
       pub_join_sub: 'Start free, forever — upgrade only when you need more.',
       pub_join_btn: 'Start now',
       pub_hero_sub: '{n} photos · available until {date}',
+      pub_cover_label: 'Wedding Gallery', pub_cover_cta: 'Enter password',
       ex_title: 'Examples', ex_sub: 'See what a Shotak gallery looks like for the client — cover, photo grid, favorites and reviews.',
       ex_wedding: 'Wedding', ex_wedding_d: 'A full wedding gallery: a cover with the couple, a masonry photo grid, and guests hearting their favorite photos.',
       ex_portrait: 'Portrait', ex_portrait_d: 'A portrait session: full-quality photos, single or ZIP download, and the client review right under the gallery.',
@@ -2212,23 +2223,22 @@
     const heroSub = t('pub_hero_sub', { n: meta.fileCount, date: fmtDate(meta.expires_at) });
     const titleLatin = isLatinTitle(coupleTitle);
     const eyebrowLatin = isLatinTitle(meta.photographer_name || t('brand'));
+    const coverLabel = t('pub_cover_label');
+    const titleHtml = heroTitleLines(coupleTitle).map((line) =>
+      '<span class="pub-hero-name' + (line === '&' ? ' pub-hero-amp' : '') + '">' + esc(line) + '</span>').join('');
     view.innerHTML =
       '<div class="pub">' +
-        '<section class="pub-hero">' +
-          '<div class="pub-hero-photo" id="pub-hero-photo">' +
-            (meta.cover_url
-              ? '<img src="' + esc(meta.cover_url) + '" alt="" onerror="this.onerror=null;this.className=\'pub-hero-mark\';this.src=\'' + esc(meta.logo_url || '/api/site-logo.png') + '\'">'
-              : (meta.logo_url ? '<img class="pub-hero-mark" src="' + esc(meta.logo_url) + '" alt="">' : '<img class="pub-hero-mark" src="/api/site-logo.png" alt="Shotak">')) +
+        '<section class="pub-hero pub-hero-bignames">' +
+          '<div class="pub-hero-bg" id="pub-hero-photo">' +
+            (meta.cover_url ? '<img src="' + esc(meta.cover_url) + '" alt="" onerror="this.remove()">' : '') +
           '</div>' +
-          '<div class="pub-hero-panel">' +
-            '<div class="pub-hero-frame">' +
-              (meta.logo_url ? '<img class="pub-hero-logo" src="' + esc(meta.logo_url) + '" alt="' + esc(t('pub_logo_alt', { name: meta.photographer_name })) + '">' : '') +
-              '<div class="pub-hero-eyebrow' + (eyebrowLatin ? ' latin' : '') + '">' + esc(meta.photographer_name || t('brand')) + '</div>' +
-              '<h1 class="pub-hero-title' + (titleLatin ? ' pub-hero-title-latin' : '') + '" style="font-family:' + esc(coverFontFamily(meta.cover_font)) + '">' + esc(coupleTitle) + '</h1>' +
-              '<p class="pub-hero-sub">' + esc(heroSub) + '</p>' +
-            '</div>' +
+          '<div class="pub-hero-content">' +
+            '<div class="pub-hero-eyebrow' + (eyebrowLatin ? ' latin' : '') + '">' + esc(meta.photographer_name || t('brand')) + '</div>' +
+            '<h1 class="pub-hero-title' + (titleLatin ? ' pub-hero-title-latin' : '') + '" style="font-family:' + esc(coverFontFamily(meta.cover_font)) + '">' + titleHtml + '</h1>' +
+            '<p class="pub-hero-label' + (isLatinTitle(coverLabel) ? ' latin' : '') + '">' + esc(coverLabel) + '</p>' +
+            '<p class="pub-hero-sub">' + esc(heroSub) + '</p>' +
           '</div>' +
-          '<button class="pub-hero-scroll" type="button" aria-label="' + esc(t('scroll_photos')) + '">⌄</button>' +
+          '<button class="pub-hero-cta" type="button">' + esc(t('pub_cover_cta')) + '</button>' +
         '</section>' +
         '<div class="card lock" id="pub-lock"><h2>' + esc(t('pub_unlock_title')) + '</h2><p class="sub">' + esc(t('pub_unlock_sub')) + '</p>' +
           '<form id="f-unlock"><label>' + esc(t('pub_unlock_label')) + '<input type="password" name="password" required></label>' +
@@ -2239,9 +2249,13 @@
         '<div id="pub-social">' + pubSocialHtml(meta) + '</div>' +
       '</div>';
 
-    // Scroll-down arrow at the bottom of the cover hero.
-    const scrollBtn = document.querySelector('.pub-hero-scroll');
-    if (scrollBtn) scrollBtn.onclick = () => { const el = document.getElementById('pub-files'); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
+    // Cover button scrolls down to the password form (or the photos once unlocked).
+    const coverBtn = document.querySelector('.pub-hero-cta');
+    if (coverBtn) coverBtn.onclick = () => {
+      const lock = document.getElementById('pub-lock');
+      const el = (lock && lock.style.display !== 'none') ? lock : document.getElementById('pub-files');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    };
 
     // An unlocked session survives a language switch (route re-render).
     if (pub && pub.code === code) showUnlockedPub();
