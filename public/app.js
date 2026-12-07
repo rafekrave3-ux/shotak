@@ -247,6 +247,10 @@
       dash_qa_examples_d: 'معارض تجريبية جاهزة',
       dash_qa_admin: 'لوحة الإدارة',
       dash_qa_admin_d: 'إحصائيات وتخزين وكل المعارض',
+      dash_qa_settings: 'الإعدادات',
+      dash_qa_settings_d: 'عدّل ملفك وشعارك',
+      dash_storage_title: 'التخزين',
+      dash_storage_used: 'مستخدم {used} من {total}',
       dash_perf_title: 'ملخص الأداء',
       dash_stat_galleries: 'كل المعارض',
       dash_stat_active: 'معارض شغالة',
@@ -511,6 +515,10 @@
       dash_qa_examples_d: 'Ready-made demo galleries',
       dash_qa_admin: 'Admin panel',
       dash_qa_admin_d: 'Stats, storage and all galleries',
+      dash_qa_settings: 'Settings',
+      dash_qa_settings_d: 'Edit your profile and logo',
+      dash_storage_title: 'Storage',
+      dash_storage_used: 'Used {used} of {total}',
       dash_perf_title: 'Performance Summary',
       dash_stat_galleries: 'Total galleries',
       dash_stat_active: 'Active galleries',
@@ -1391,6 +1399,10 @@
   // exactly as before. No storage block: the storage numbers live only
   // in the admin panel, so a plain photographer sees none here.
   async function renderDashboard() {
+    // Pixells-style shell: the dashboard has its own top bar, so the
+    // global site nav is hidden while this page is shown (route()
+    // removes the class again on the next navigation).
+    document.body.classList.add('dash-page');
     const who = me.name || me.email || '';
     const initial = (who || '?').trim().charAt(0).toUpperCase();
     const avatarHtml = me.logo_url
@@ -1402,7 +1414,7 @@
           '<a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' +
           '<nav class="dash-nav">' +
             '<a href="#/dashboard" class="active">' + esc(t('dash_side_dash')) + '</a>' +
-            '<a href="#/dashboard" id="dash-nav-galleries">' + esc(t('nav_galleries')) + '</a>' +
+            '<a href="#/dashboard" id="dash-nav-galleries">' + esc(t('nav_galleries')) + '<span class="dash-nav-count" id="dash-nav-count" hidden></span></a>' +
             '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
             '<a href="#/settings">' + esc(t('nav_settings')) + '</a>' +
             (me.isAdmin ? '<a href="#/admin">' + esc(t('nav_admin')) + '</a>' : '') +
@@ -1420,6 +1432,7 @@
           '<div class="dash-welcome"><h1>' + esc(t('dash_welcome', { name: who })) + '</h1><p>' + esc(t('dash_sub')) + '</p></div>' +
           '<div id="dash-qa"></div>' +
           '<div id="dash-perf"></div>' +
+          '<div id="dash-storage"></div>' +
           '<div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>' +
         '</div>' +
       '</div>';
@@ -1466,14 +1479,16 @@
     }
     // Quick actions: new gallery (focuses the create form), copy the
     // newest gallery link (galleries arrive newest first), examples,
-    // and the admin panel for admins only.
+    // and settings for photographers / the admin panel for admins.
     const qa = document.getElementById('dash-qa');
     qa.innerHTML =
       '<section class="dash-section"><h2>' + esc(t('dash_qa_title')) + '</h2><div class="dash-qa-row">' +
         '<button class="dash-qa-card" id="qa-new" type="button"><span class="qa-ic">➕</span><b>' + esc(t('dash_qa_new')) + '</b><span>' + esc(t('dash_qa_new_d')) + '</span></button>' +
         (data.galleries.length ? '<button class="dash-qa-card" id="qa-copy" type="button"><span class="qa-ic">🔗</span><b>' + esc(t('dash_qa_copy')) + '</b><span>' + esc(t('dash_qa_copy_d')) + '</span></button>' : '') +
         '<a class="dash-qa-card" href="#/examples"><span class="qa-ic">🖼️</span><b>' + esc(t('dash_qa_examples')) + '</b><span>' + esc(t('dash_qa_examples_d')) + '</span></a>' +
-        (me.isAdmin ? '<a class="dash-qa-card" href="#/admin"><span class="qa-ic">🛡️</span><b>' + esc(t('dash_qa_admin')) + '</b><span>' + esc(t('dash_qa_admin_d')) + '</span></a>' : '') +
+        (me.isAdmin
+          ? '<a class="dash-qa-card" href="#/admin"><span class="qa-ic">🛡️</span><b>' + esc(t('dash_qa_admin')) + '</b><span>' + esc(t('dash_qa_admin_d')) + '</span></a>'
+          : '<a class="dash-qa-card" href="#/settings"><span class="qa-ic">⚙️</span><b>' + esc(t('dash_qa_settings')) + '</b><span>' + esc(t('dash_qa_settings_d')) + '</span></a>') +
       '</div></section>';
     document.getElementById('qa-new').onclick = () => {
       const f = document.getElementById('f-new');
@@ -1486,19 +1501,38 @@
     if (qaCopy) qaCopy.onclick = () => copyText(data.galleries[0].link, t('toast_link_copied'));
     // Performance summary: real numbers from the galleries already
     // loaded; today's activity is filled in by loadActivity below.
+    // Pixells style: the small-caps label sits above the big number.
     const activeCount = data.galleries.filter((g) => Date.now() <= new Date(g.expires_at).getTime()).length;
     const photoCount = data.galleries.reduce((n, g) => n + (g.file_count || 0), 0);
     const perf = document.getElementById('dash-perf');
     perf.innerHTML =
       '<section class="dash-section"><h2>' + esc(t('dash_perf_title')) + '</h2><div class="dash-perf-row">' +
-        '<div class="dash-stat"><span class="dash-stat-num">' + data.galleries.length + '</span><span class="dash-stat-label">' + esc(t('dash_stat_galleries')) + '</span></div>' +
-        '<div class="dash-stat"><span class="dash-stat-num">' + activeCount + '</span><span class="dash-stat-label">' + esc(t('dash_stat_active')) + '</span></div>' +
-        '<div class="dash-stat"><span class="dash-stat-num">' + photoCount + '</span><span class="dash-stat-label">' + esc(t('dash_stat_photos')) + '</span></div>' +
-        '<div class="dash-stat"><span class="dash-stat-num" id="dash-stat-today">0</span><span class="dash-stat-label">' + esc(t('dash_stat_today')) + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_galleries')) + '</span><span class="dash-stat-num">' + data.galleries.length + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_active')) + '</span><span class="dash-stat-num">' + activeCount + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_photos')) + '</span><span class="dash-stat-num">' + photoCount + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_today')) + '</span><span class="dash-stat-num" id="dash-stat-today">0</span></div>' +
       '</div></section>';
+    // Galleries count badge on the sidebar nav (real number, like
+    // the count badge on Pixells' Galleries item).
+    const navCount = document.getElementById('dash-nav-count');
+    if (navCount && data.galleries.length) {
+      navCount.textContent = String(data.galleries.length);
+      navCount.hidden = false;
+    }
+    // Storage bar: the admin overview's per-photographer GB — real
+    // numbers, but only when the call succeeds for the current user
+    // (admins only). Anyone else simply sees no storage block.
+    if (me.isAdmin) loadDashboardStorage();
     const cards = data.galleries.map((g) => {
       const expired = Date.now() > new Date(g.expires_at).getTime();
+      // Sample image at the top of the card: the gallery's cover photo
+      // when one is set, else the first photo's thumbnail (same owner
+      // thumb path the grids use); a neutral block when empty.
+      const thumb = g.thumb_file_id
+        ? '<img class="gcard-thumb" loading="lazy" src="' + esc(ownerThumbUrl(g.id, g.thumb_file_id)) + '" alt="" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, g.thumb_file_id, false)) + '">'
+        : '<div class="gcard-thumb gcard-thumb-empty" aria-hidden="true"></div>';
       return '<article class="gcard" data-title="' + esc(g.title.toLowerCase()) + '">' +
+        thumb +
         '<h3>' + esc(g.title) + '</h3>' +
         '<p class="meta">' + esc(t('dash_photos', { n: g.file_count })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + ' ' +
           (expired ? '<span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '<span class="badge">' + esc(t('badge_active')) + '</span>') + '</p>' +
@@ -1565,6 +1599,30 @@
       };
     });
     loadActivity();
+  }
+
+  // ---- dashboard storage (admins only) ----
+  // The admin overview already computes per-photographer GB from the
+  // bucket (or the DB fallback); the dashboard reuses that real number
+  // for the current user only. Any failure (non-admin, no entry)
+  // leaves the block empty — no invented number, ever.
+  async function loadDashboardStorage() {
+    const wrap = document.getElementById('dash-storage');
+    if (!wrap) return;
+    let ov;
+    try { ov = await api('/api/admin/overview'); } catch { return; }
+    const mine = (ov.storage?.byUser || []).find((u) => Number(u.userId) === Number(me.id));
+    if (!mine) return;
+    const usedGB = Number(mine.gb) || 0;
+    const totalGB = 10;
+    const pct = Math.max(0, Math.min(100, (usedGB / totalGB) * 100));
+    wrap.innerHTML =
+      '<section class="dash-section"><h2>' + esc(t('dash_storage_title')) + '</h2><div class="card dash-storage-card">' +
+        '<div class="storage-big">' + esc(fmtGB(usedGB)) + ' <span class="storage-of">/ ' + esc(fmtGB(totalGB)) + '</span></div>' +
+        '<p class="sub">' + esc(t('dash_storage_used', { used: fmtGB(usedGB), total: fmtGB(totalGB) })) + '</p>' +
+        '<div class="dash-storage-bar" role="img" aria-label="' + esc(t('dash_storage_used', { used: fmtGB(usedGB), total: fmtGB(totalGB) })) + '">' +
+          '<div class="dash-storage-fill" style="width:' + pct.toFixed(1) + '%"></div>' +
+        '</div></div></section>';
   }
 
   // ---- activity (in-app notifications: opens / downloads / zips) ----
@@ -2861,6 +2919,9 @@
 
   // ---- router ----
   async function route() {
+    // The dashboard hides the global site nav (it has its own top bar);
+    // every other page shows it again.
+    document.body.classList.remove('dash-page');
     const hash = location.hash || '#/';
     const parts = hash.replace(/^#\/?/, '').split('/');
     renderNav();

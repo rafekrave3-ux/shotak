@@ -291,31 +291,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .page-head h1 { font-size: 26px; margin: 0; font-family: "Playfair Display", "Amiri", serif; background: var(--bronze-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .page-head p { color: var(--muted); margin: 0; }
 
-/* Dashboard shell (Pixells-style): a thin left sidebar with the logo,
-   nav and user chip, next to a main column with its own top bar
-   (search, activity bell, profile), a welcome heading, quick-action
-   cards and a performance summary. All colors come from the
-   light-cream theme tokens; the bronze accent marks the active nav
-   item. On phones the sidebar hides behind a toggle and slides in
-   as a drawer from the left. */
-.dash-shell { display: flex; gap: 28px; align-items: flex-start; }
+/* Dashboard shell (Pixells-style): a thin rail on the inline-start
+   side (right in Arabic, left in English) with the logo, nav and user
+   chip, next to a main column with its own top bar (search, activity
+   bell, profile), a welcome heading, quick-action cards and a
+   performance summary. The shell breaks out of the page wrap so the
+   rail sits flush at the viewport edge, and the global site nav is
+   hidden while the dashboard is shown (body.dash-page). All colors
+   come from the light-cream theme tokens; the bronze accent marks
+   the active nav item. On phones the sidebar hides behind a toggle
+   and slides in as a drawer from the inline-start side. */
+body.dash-page .topbar { display: none; }
+.dash-shell { display: flex; gap: 28px; align-items: flex-start; width: 100vw; margin-inline: calc(50% - 50vw); margin-top: -36px; margin-bottom: -64px; }
 .dash-side {
-  flex: 0 0 232px; order: 2;
-  position: sticky; top: 76px;
-  background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--radius); box-shadow: var(--shadow);
+  flex: 0 0 208px;
+  position: sticky; top: 0; height: 100vh;
+  background: var(--surface); border-inline-end: 1px solid var(--line);
   padding: 20px 14px; display: flex; flex-direction: column; gap: 18px;
-  max-height: calc(100vh - 96px); overflow: auto;
+  overflow: auto;
 }
-.dash-main { flex: 1 1 auto; order: 1; min-width: 0; }
+.dash-main { flex: 1 1 auto; min-width: 0; padding-block: 24px 28px; padding-inline-end: 24px; }
 .dash-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .dash-brand:hover { text-decoration: none; }
 .dash-brand .brand-mark { width: 36px; height: 36px; }
 .dash-brand .brand-name { font-size: 22px; }
 .dash-nav { display: flex; flex-direction: column; gap: 2px; }
-.dash-nav a { color: var(--ink-soft); padding: 10px 12px; border-radius: 10px; font-size: 15px; }
+.dash-nav a { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); padding: 10px 12px; border-radius: 10px; font-size: 15px; }
 .dash-nav a:hover { background: var(--accent-soft); text-decoration: none; }
 .dash-nav a.active { background: var(--accent-soft); color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--bronze); }
+[dir="rtl"] .dash-nav a.active { box-shadow: inset -3px 0 0 var(--bronze); }
+.dash-nav-count { margin-inline-start: auto; background: var(--accent-soft); color: var(--ink); border-radius: 999px; font-size: 12px; font-weight: 700; padding: 1px 8px; }
 .dash-user { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--ink); margin-top: auto; }
 .dash-user:hover { text-decoration: none; }
 .dash-user-meta { min-width: 0; }
@@ -367,14 +372,19 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .dash-qa-card span { font-size: 13px; color: var(--muted); }
 .dash-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
 .dash-stat-num { display: block; font-family: "Playfair Display", "Amiri", serif; font-size: 28px; font-weight: 900; line-height: 1.2; }
-.dash-stat-label { font-size: 13px; color: var(--muted); }
+.dash-stat-label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 2px; }
+.dash-storage-bar { height: 10px; border-radius: 999px; background: var(--surface-warm); overflow: hidden; margin-top: 12px; }
+.dash-storage-fill { height: 100%; background: var(--bronze-grad); border-radius: 999px; }
+.gcard-thumb { display: block; width: calc(100% + 40px); margin: -20px -20px 12px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface-warm); }
 @media (max-width: 720px) {
-  .dash-shell { flex-direction: column; gap: 0; }
+  .dash-shell { flex-direction: column; gap: 0; margin-top: -24px; }
+  .dash-main { padding-inline: 24px; }
   .dash-side {
-    position: fixed; top: 60px; bottom: 0; left: 0; width: min(280px, 84vw);
+    position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: min(280px, 84vw);
     z-index: 30; border-radius: 0; border: 0; border-inline-end: 1px solid var(--line);
-    transform: translateX(-105%); transition: transform .2s ease; max-height: none;
+    transform: translateX(-105%); transition: transform .2s ease; max-height: none; height: auto;
   }
+  [dir="rtl"] .dash-side { transform: translateX(105%); }
   .dash-side.open { transform: none; }
   .dash-side-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .dash-qa-row, .dash-perf-row { grid-template-columns: repeat(2, 1fr); }

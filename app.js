@@ -879,11 +879,15 @@ app.post('/api/me/logo', requireAuth, (req, res, next) => {
 // ---- galleries (owner) ----
 app.get('/api/galleries', requireAuth, ah(async (req, res) => {
   const galleries = await db.listGalleriesByPhotographer(req.photographer.id);
-  const withSlugs = await Promise.all(galleries.map(async (g) => ({ ...g, slug: g.slug || (await ensureGallerySlug(g)) })));
+  const withSlugs = await Promise.all(galleries.map(async (g) => {
+    const files = await db.listGalleryFiles(g.id);
+    const cover = coverFileFor(g, files);
+    return { ...g, slug: g.slug || (await ensureGallerySlug(g)), thumb_file_id: cover ? cover.id : null };
+  }));
   res.json({ galleries: withSlugs.map((g) => ({
     id: g.id, code: g.code, title: g.title, expires_at: g.expires_at,
     created_at: g.created_at, file_count: g.file_count,
-    slug: g.slug ?? null,
+    slug: g.slug ?? null, thumb_file_id: g.thumb_file_id ?? null,
     link: publicGalleryLink(g),
   })) });
 }));

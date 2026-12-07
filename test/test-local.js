@@ -219,7 +219,7 @@ try {
   const code = gallery.code;
   r = await json('GET', '/api/galleries', undefined, token1);
   const list = await r.json();
-  check('list shows the gallery with file_count 0', list.galleries.length === 1 && list.galleries[0].file_count === 0);
+  check('list shows the gallery with file_count 0 and no thumb yet', list.galleries.length === 1 && list.galleries[0].file_count === 0 && list.galleries[0].thumb_file_id === null);
   r = await json('GET', `/api/galleries/${gid}`, undefined, token2);
   check('cross-owner gallery read rejected (403)', r.status === 403);
   r = await json('GET', `/api/galleries/${gid}`, undefined, token1);
@@ -260,6 +260,9 @@ try {
   const up = await uploadPhotos(gid, token1, [pic('photo-a.jpg', 3), pic('photo-b.jpg', 4), pic('photo-c.jpg', 2)]);
   check('upload 3 photos via presigned flow (201, added 3)', up.status === 201 && up.body.added.length === 3, `got ${up.body.added?.length}`);
   const fileIds = up.body.added.map((f) => f.id);
+  r = await json('GET', '/api/galleries', undefined, token1);
+  const listedAfterUpload = (await r.json()).galleries.find((g) => g.id === gid);
+  check('list thumb_file_id is the first uploaded photo', listedAfterUpload?.thumb_file_id === fileIds[0], `thumb=${listedAfterUpload?.thumb_file_id} first=${fileIds[0]}`);
   // non-image rejected at URL issuance
   r = await json('POST', `/api/galleries/${gid}/upload-urls`, { files: [{ name: 'notes.txt', size: 5, type: 'text/plain' }] }, token1);
   check('non-image upload rejected (415)', r.status === 415);
@@ -414,6 +417,9 @@ try {
   const coverFileIds = upC.body.added.map((a) => a.id);
   r = await json('PATCH', `/api/galleries/${coverG.id}/cover`, { cover_file_id: coverFileIds[1] }, token1);
   check('cover pick set (200)', r.status === 200, `status=${r.status}`);
+  r = await json('GET', '/api/galleries', undefined, token1);
+  const coverListed = (await r.json()).galleries.find((g) => g.id === coverG.id);
+  check('list thumb_file_id follows the picked cover (not the first photo)', coverListed?.thumb_file_id === coverFileIds[1], `thumb=${coverListed?.thumb_file_id} picked=${coverFileIds[1]}`);
   r = await fetch(`${BASE}/api/g/${coverG.code}/cover`);
   const coverBuf2 = Buffer.from(await r.arrayBuffer());
   r = await fetch(`${BASE}/api/galleries/${coverG.id}/file/${coverFileIds[1]}?thumb=1&token=${encodeURIComponent(token1)}`);
@@ -1157,7 +1163,22 @@ try {
   check('dashboard has sidebar layout (shell, side nav, user chip)', clientJs.includes('dash-shell') && clientJs.includes('dash-side') && clientJs.includes('dash-nav') && clientJs.includes('dash-user') && clientJs.includes('dash-brand'));
   check('dashboard sidebar links only real routes (dashboard, examples, settings, admin)', clientJs.includes('dash-nav') && clientJs.includes('href="#/dashboard"') && clientJs.includes('href="#/examples"') && clientJs.includes('href="#/settings"') && clientJs.includes('href="#/admin"'));
   check('dashboard sidebar has no faked sections (no store/bookings/website builder)', !clientJs.includes('Store') && !clientJs.includes('Bookings') && !clientJs.includes('Website Builder'));
+  // The sidebar sits on the inline-start side (right in Arabic, left in
+  // English): no physical order/left in the dash CSS, logical
+  // inset-inline-start for the mobile drawer, and an RTL flip for the
+  // active-nav accent and the drawer slide direction.
+  const dashCss = clientCss.slice(clientCss.indexOf('.dash-shell'), clientCss.indexOf('#dash-body'));
+  check('dashboard sidebar is on the inline-start side (logical properties, RTL flip)', !dashCss.includes(' order:') && !dashCss.includes('left: 0') && dashCss.includes('inset-inline-start: 0') && dashCss.includes('[dir="rtl"] .dash-side') && dashCss.includes('[dir="rtl"] .dash-nav a.active'));
+  check('dashboard sidebar is a thin flush rail (no standalone card)', dashCss.includes('flex: 0 0 208px') && dashCss.includes('border-inline-end: 1px solid var(--line)') && !dashCss.includes('flex: 0 0 232px'));
+  check('dashboard hides the global nav (single top bar)', clientJs.includes("classList.add('dash-page')") && clientJs.includes("classList.remove('dash-page')") && clientCss.includes('body.dash-page .topbar'));
+  check('dashboard sidebar shows a real galleries count badge', clientJs.includes('dash-nav-count') && clientJs.includes("t('nav_galleries')"));
   check('dashboard welcome + quick actions + performance summary', clientJs.includes("t('dash_welcome'") && clientJs.includes("t('dash_qa_title')") && clientJs.includes("t('dash_perf_title')") && clientJs.includes("t('dash_stat_galleries')") && clientJs.includes("t('dash_stat_active')") && clientJs.includes("t('dash_stat_photos')") && clientJs.includes("t('dash_stat_today')"));
+  check('dashboard quick actions are four cards incl settings/admin', clientJs.includes("t('dash_qa_settings')") && clientJs.includes("t('dash_qa_admin')"));
+  check('dashboard performance stats have the label above the big number', clientJs.includes('dash-stat"><span class="dash-stat-label">'));
+  check('dashboard storage bar uses the admin overview per-user GB (hidden otherwise)', clientJs.includes("api('/api/admin/overview')") && clientJs.includes('byUser') && clientJs.includes("t('dash_storage_title')") && clientJs.includes('dash-storage-bar'));
+  check('dashboard gallery cards show a cover thumbnail or a neutral placeholder', clientJs.includes('gcard-thumb') && clientJs.includes('thumb_file_id') && clientJs.includes('ownerThumbUrl') && clientJs.includes('gcard-thumb-empty'));
+  const serverJsDash = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  check('server gallery list carries thumb_file_id (cover or first photo)', serverJsDash.includes('thumb_file_id: cover ? cover.id : null'));
   check('dashboard search filters gallery cards by title', clientJs.includes('dash-search') && clientJs.includes('data-title') && clientJs.includes("t('dash_no_results')"));
   check('dashboard create form + gallery cards + activity still rendered', clientJs.includes('id="f-new"') && clientJs.includes('data-copy-link') && clientJs.includes('data-del') && clientJs.includes('activity-wrap') && clientJs.includes("t('act_title')"));
   check('dashboard sidebar collapses on mobile (toggle + drawer css)', clientCss.includes('.dash-side-toggle') && clientCss.includes('.dash-side.open') && clientCss.includes('.dash-shell'));
@@ -1301,6 +1322,8 @@ try {
   check('overview storage: free tier is 10 GB, totals are real numbers', ov.storage && ov.storage.freeTierGB === 10 && typeof ov.storage.bucketTotalGB === 'number' && ov.storage.bucketTotalGB >= 0 && typeof ov.storage.shotakGB === 'number' && typeof ov.storage.mirsalGB === 'number' && Array.isArray(ov.storage.byUser), `total=${ov.storage?.bucketTotalGB} shotak=${ov.storage?.shotakGB} mirsal=${ov.storage?.mirsalGB}`);
   const byUserSum = (ov.storage?.byUser || []).reduce((s, u) => s + (Number(u.gb) || 0), 0);
   check('overview byUser GB sums to Shotak GB (logos included on both sides)', Math.abs(byUserSum - (ov.storage?.shotakGB || 0)) < 0.001, `sum=${byUserSum} shotak=${ov.storage?.shotakGB}`);
+  const photo1Row = (ov.storage?.byUser || []).find((u) => Number(u.userId) === Number(s1.body.photographer?.id));
+  check('overview byUser has the photographer row the dashboard storage bar uses (numeric gb)', !!photo1Row && typeof photo1Row.gb === 'number' && photo1Row.gb >= 0 && photo1Row.photos > 0, `gb=${photo1Row?.gb} photos=${photo1Row?.photos}`);
   check('overview mirsal GB is 0 in the local test bucket (no non-shotak keys)', ov.storage?.mirsalGB === 0);
   // Storage split unit test with a fake listing: shotak/ vs other keys,
   // DB size fallback for a key missing from the bucket, logo attribution.
