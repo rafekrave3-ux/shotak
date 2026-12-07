@@ -118,11 +118,14 @@
       how_1_t: 'ارفع الصور', how_1_d: 'ارفع لحد ٢٠٠ صورة في المرة، بجودتها الأصلية كاملة.',
       how_2_t: 'ابعت اللينك والباسورد', how_2_d: 'كل معرض ليه لينك خاص وباسورد — ابعته لعميلك على واتساب.',
       how_3_t: 'عميلك يحمّل بجودة كاملة', how_3_d: 'العميل يشوف الصور ويحمّلها كلها ZIP، من غير ما يعمل حساب.',
-      why_title: 'ليه مش واتساب وجوجل درايف؟', why_sub: 'كل طريقة قديمة ليها مشكلة — شوتك حلّها.',
-      why_wa_t: 'واتساب', why_wa_d: 'بيضغط الصور وبيقلل جودتها.', why_wa_fix: 'الصور الأصلية بجودتها الكاملة',
-      why_dr_t: 'جوجل درايف', why_dr_d: 'محتاج حساب ومساحة، والعميل بيتوه فيه.', why_dr_fix: 'لينك واحد وباسورد — من غير حساب',
-      why_usb_t: 'فلاشة', why_usb_d: 'بتضيع وبتتنسي، ومفيش طريقة تعرف العميل شاف صوره ولا لأ.', why_usb_fix: 'معرض أونلاين محفوظ — مفيش حاجة تضيع',
-      why_fix: 'شوتك: جودة كاملة + باسورد + لينك واحد',
+      why_title: 'ليه شوتك؟', why_sub: 'تطوّر تسليم الصور عبر السنين.',
+      why_t1_t: 'أقراص DVD', why_t1_d: 'تستلم صورك على أسطوانة',
+      why_t2_t: 'فلاشة USB', why_t2_d: 'تنقلها على فلاشة',
+      why_t3_t: 'Dropbox', why_t3_d: 'ترفعها على السحابة',
+      why_t4_t: 'WeTransfer', why_t4_d: 'تبعتها بلينك بينتهي',
+      why_t5_t: 'Google Drive', why_t5_d: 'مجلدات وأذونات',
+      why_t6_t: 'Shotak', why_t6_d: 'التسليم الرقمي: لينك وباسورد، جودة كاملة، من غير حساب',
+      why_today: 'اليوم',
       testi_title: 'قالوا عن شوتك', testi_anon: 'عميل',
       faq_title: 'أسئلة شائعة',
       faq_free_q: 'هل شوتك مجاني؟', faq_free_a: 'أيوه، شوتك مجاني — اعمل حساب وارفع معارضك من غير أي اشتراك.',
@@ -355,11 +358,14 @@
       how_1_t: 'Upload the photos', how_1_d: 'Upload up to 200 photos at once, in full original quality.',
       how_2_t: 'Send the link and password', how_2_d: 'Every gallery has its own link and password — send it to your client on WhatsApp.',
       how_3_t: 'Your client downloads in full quality', how_3_d: 'Your client views the photos and downloads them all as a ZIP — no account needed.',
-      why_title: 'Why not WhatsApp or Google Drive?', why_sub: 'Every old way has a catch — Shotak fixes it.',
-      why_wa_t: 'WhatsApp', why_wa_d: 'Compresses photos and ruins their quality.', why_wa_fix: 'Originals in full quality',
-      why_dr_t: 'Google Drive', why_dr_d: 'Needs an account and storage space, and clients get lost in it.', why_dr_fix: 'One link and a password — no account',
-      why_usb_t: 'USB stick', why_usb_d: 'Gets lost or forgotten — and you never know if your client saw the photos.', why_usb_fix: 'An online gallery that stays put — nothing gets lost',
-      why_fix: 'Shotak: full quality + password + one link',
+      why_title: 'Why Shotak?', why_sub: 'How photo delivery evolved over the years.',
+      why_t1_t: 'DVD discs', why_t1_d: 'Get your photos on a disc',
+      why_t2_t: 'USB flash drive', why_t2_d: 'Carry them on a flash drive',
+      why_t3_t: 'Dropbox', why_t3_d: 'Upload them to the cloud',
+      why_t4_t: 'WeTransfer', why_t4_d: 'Send them with a link that expires',
+      why_t5_t: 'Google Drive', why_t5_d: 'Folders and permissions',
+      why_t6_t: 'Shotak', why_t6_d: 'Digital delivery: link + password, full quality, no account needed',
+      why_today: 'Today',
       testi_title: 'What clients say about Shotak', testi_anon: 'Client',
       faq_title: 'Frequently asked questions',
       faq_free_q: 'Is Shotak free?', faq_free_a: 'Yes, Shotak is free — create an account and upload your galleries with no subscription.',
@@ -823,14 +829,11 @@
       '<section class="showcase reveal" id="showcase">' +
         '<h2>' + esc(t('show_title')) + '</h2>' +
         '<div class="laptop">' +
-          '<div class="laptop-screen">' +
-            '<div class="laptop-bar"><span class="lb-dot"></span><span class="lb-dot"></span><span class="lb-dot"></span><span class="lb-url">shotak.codersapp.site/g/sara-omar</span></div>' +
-            '<div class="laptop-view"><div class="laptop-strip" id="laptop-strip">' +
-              '<div class="laptop-strip-head"><span class="ls-names">Sara &amp; Omar</span><span class="ls-count">12 ' + esc(t('pub_photos')) + '</span></div>' +
-              SHOW_PHOTOS.map((id) => sessionImg(id, 900, 'Sara & Omar')).join('') +
-            '</div></div>' +
-          '</div>' +
-          '<div class="laptop-base"><span class="laptop-notch"></span></div>' +
+          '<img class="laptop-photo" src="/api/laptop.png" alt="" width="1000" height="661">' +
+          '<div class="laptop-view"><div class="laptop-strip" id="laptop-strip">' +
+            '<div class="laptop-strip-head"><span class="ls-names">Sara &amp; Omar</span><span class="ls-count">12 ' + esc(t('pub_photos')) + '</span></div>' +
+            SHOW_PHOTOS.map((id) => sessionImg(id, 900, 'Sara & Omar')).join('') +
+          '</div></div>' +
         '</div>' +
       '</section>' +
       '<div class="deck reveal" id="deck">' +
@@ -850,12 +853,14 @@
         '</div>' +
       '</section>' +
       '<section class="why deck-slide"><h2>' + esc(t('why_title')) + '</h2><p class="sec-sub">' + esc(t('why_sub')) + '</p>' +
-        '<div class="why-grid">' +
-          '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_wa_t')) + '</b><span>' + esc(t('why_wa_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_wa_fix')) + '</span></div></div>' +
-          '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_dr_t')) + '</b><span>' + esc(t('why_dr_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_dr_fix')) + '</span></div></div>' +
-          '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_usb_t')) + '</b><span>' + esc(t('why_usb_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_usb_fix')) + '</span></div></div>' +
+        '<div class="why-timeline">' +
+          '<div class="why-step"><span class="why-year">1995</span><h3>' + esc(t('why_t1_t')) + '</h3><p>' + esc(t('why_t1_d')) + '</p></div>' +
+          '<div class="why-step"><span class="why-year">2000</span><h3>' + esc(t('why_t2_t')) + '</h3><p>' + esc(t('why_t2_d')) + '</p></div>' +
+          '<div class="why-step"><span class="why-year">2007</span><h3>' + esc(t('why_t3_t')) + '</h3><p>' + esc(t('why_t3_d')) + '</p></div>' +
+          '<div class="why-step"><span class="why-year">2009</span><h3>' + esc(t('why_t4_t')) + '</h3><p>' + esc(t('why_t4_d')) + '</p></div>' +
+          '<div class="why-step"><span class="why-year">2011</span><h3>' + esc(t('why_t5_t')) + '</h3><p>' + esc(t('why_t5_d')) + '</p></div>' +
+          '<div class="why-step now"><span class="why-year">' + esc(t('why_today')) + '</span><h3>' + esc(t('why_t6_t')) + '</h3><p>' + esc(t('why_t6_d')) + '</p></div>' +
         '</div>' +
-        '<p class="why-fix">' + esc(t('why_fix')) + '</p>' +
       '</section>' +
       '<section class="testi deck-slide" id="testi-sec" hidden></section>' +
       '<section class="faq deck-slide"><h2>' + esc(t('faq_title')) + '</h2>' +
@@ -972,6 +977,12 @@
       im.addEventListener('load', measure);
       im.addEventListener('error', measure);
     });
+    // The photo sets the overlay height: re-measure once it loads.
+    const photo = document.querySelector('.laptop-photo');
+    if (photo) {
+      photo.addEventListener('load', () => { measure(); kick(); });
+      if (photo.complete) { measure(); kick(); }
+    }
     new IntersectionObserver((entries) => {
       inView = entries[0].isIntersecting;
       if (inView) { measure(); kick(); }
@@ -1018,7 +1029,6 @@
     let slides = [];
     let idx = 0;
     let timer = 0;
-    let hoverPause = false;
     let touchPause = false;
     const alive = () => !!document.getElementById('deck-track');
     const collect = () => {
@@ -1051,20 +1061,21 @@
       idx = ((i % slides.length) + slides.length) % slides.length;
       apply();
     };
+    // Auto-advance runs every 6s whenever the visitor leaves the deck
+    // alone. It pauses ONLY while dragging (pointer down), while the page
+    // is hidden, or with reduced motion — never on hover or focus: after
+    // a click the pointer/focus stay on the deck, and pausing on them
+    // stalled the timer forever. Every interaction restarts it.
     const stopAuto = () => { if (timer) { clearInterval(timer); timer = 0; } };
     const startAuto = () => {
       stopAuto();
-      if (reduced || !alive() || slides.length < 2 || hoverPause || touchPause || document.hidden) return;
+      if (reduced || !alive() || slides.length < 2 || touchPause || document.hidden) return;
       timer = setInterval(() => go(idx + 1), 6000);
     };
     const restartAuto = () => { startAuto(); };
     refreshDeck = () => { if (!alive()) return; render(); startAuto(); };
     if (prevBtn) prevBtn.addEventListener('click', () => { go(idx - 1); restartAuto(); });
     if (nextBtn) nextBtn.addEventListener('click', () => { go(idx + 1); restartAuto(); });
-    deck.addEventListener('mouseenter', () => { hoverPause = true; stopAuto(); });
-    deck.addEventListener('mouseleave', () => { hoverPause = false; startAuto(); });
-    deck.addEventListener('focusin', () => { stopAuto(); });
-    deck.addEventListener('focusout', (e) => { if (!deck.contains(e.relatedTarget)) startAuto(); });
     // swipe: a horizontal pointer drag moves slides; vertical scrolling
     // is untouched (no preventDefault anywhere here).
     let startX = 0, startY = 0, tracking = false;

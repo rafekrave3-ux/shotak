@@ -135,26 +135,22 @@ img { max-width: 100%; }
 .reveal { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
 .reveal.in-view { opacity: 1; transform: none; }
 
-/* landing: laptop showcase — pure-CSS laptop, the gallery inside the
-   screen scrolls as the visitor scrolls the page (JS translates
+/* landing: laptop showcase — the user's own white laptop photo
+   (/api/laptop.png, transparent PNG); the gallery sits absolutely over
+   the photo's screen (measured bounds: left 11%, top 3.4%, 77.9% x 71.4%)
+   and scrolls as the visitor scrolls the page (JS translates
    .laptop-strip). Photos keep a fixed aspect ratio so the strip height
    is known before the images load. */
 .showcase { text-align: center; padding: 56px 0 8px; }
-.laptop { max-width: 620px; margin: 30px auto 0; }
-.laptop-screen { background: #ffffff; border: 1px solid #e3ddd2; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
-.laptop-bar { display: flex; align-items: center; gap: 6px; padding: 2px 4px 10px; }
-.lb-dot { width: 10px; height: 10px; border-radius: 50%; background: #4a3f33; }
-.lb-dot:first-child { background: #b08d57; }
-.lb-url { flex: 1; margin-inline-start: 8px; background: #f0ece5; color: var(--muted); border-radius: 999px; font-size: 12px; padding: 4px 12px; text-align: center; direction: ltr; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.laptop-view { overflow: hidden; border-radius: 10px 10px 0 0; aspect-ratio: 16/10; background: #171310; }
+.laptop { position: relative; max-width: 620px; margin: 30px auto 0; }
+.laptop-photo { display: block; width: 100%; height: auto; }
+.laptop-view { position: absolute; left: 11%; top: 3.4%; width: 77.9%; height: 71.4%; overflow: hidden; border-radius: 2px; background: #171310; }
 .laptop-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; will-change: transform; }
 .laptop-strip-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 8px 4px; }
 .ls-names { font-family: "Playfair Display", "Amiri", serif; font-size: 22px; font-weight: 700; color: var(--ink); }
 .ls-count { color: var(--bronze); font-size: 13px; }
 .laptop-strip img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; display: block; background: var(--surface); }
-.laptop-base { height: 14px; background: linear-gradient(#ffffff, #e8e2d8); border-radius: 0 0 16px 16px; width: 112%; margin-left: -6%; position: relative; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
-.laptop-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 120px; height: 6px; background: #d8d2c8; border-radius: 0 0 10px 10px; }
-@media (max-width: 720px) { .laptop-view { aspect-ratio: 16/11; } .ls-names { font-size: 17px; } }
+@media (max-width: 720px) { .ls-names { font-size: 17px; } }
 
 /* landing: presentation deck — the sections below the laptop become
    slides (one section per slide) with arrows, dots, a counter, swipe
@@ -191,15 +187,23 @@ img { max-width: 100%; }
 
 /* landing: why not WhatsApp / Drive / USB */
 .why { padding: 56px 0 8px; text-align: center; }
-.why-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 28px 0 0; text-align: start; }
-.why-card { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 20px; }
-.why-bad { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
-.why-bad b { display: block; color: var(--ink); font-size: 16px; }
-.why-bad span { color: var(--muted); font-size: 14px; display: block; }
-.why-x { color: var(--danger); font-weight: 900; font-size: 18px; line-height: 1.4; }
-.why-good { display: flex; gap: 8px; align-items: center; color: var(--bronze-bright); font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); padding-top: 12px; }
-.why-check { color: var(--ok); font-weight: 900; }
-.why-fix { margin: 24px 0 0; font-size: 19px; font-weight: 800; color: var(--ink); }
+/* delivery-evolution timeline: horizontal on desktop, vertical on phones */
+.why-timeline { display: flex; gap: 12px; margin: 28px 0 0; position: relative; }
+.why-timeline::before { content: ""; position: absolute; top: 8px; left: 4%; right: 4%; border-top: 2px dashed var(--bronze-line); }
+.why-step { flex: 1; text-align: center; position: relative; padding: 26px 4px 0; }
+.why-step::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 16px; height: 16px; border-radius: 50%; background: var(--surface-warm); border: 2px solid var(--bronze); }
+.why-year { display: block; font-weight: 900; color: var(--bronze-bright); font-size: 14px; }
+.why-step h3 { font-size: 15px; margin: 4px 0 2px; color: var(--ink); }
+.why-step p { font-size: 13px; color: var(--muted); margin: 0; }
+.why-step.now { background: var(--accent-soft); border: 1px solid var(--bronze); border-radius: 12px; padding-bottom: 10px; }
+.why-step.now::before { background: var(--bronze); box-shadow: 0 0 0 4px rgba(176, 141, 87, .3); }
+.why-step.now h3 { color: var(--bronze-bright); }
+@media (max-width: 720px) {
+  .why-timeline { flex-direction: column; gap: 0; }
+  .why-timeline::before { top: 0; bottom: 0; left: auto; right: auto; inset-inline-start: 8px; border-top: 0; border-inline-start: 2px dashed var(--bronze-line); }
+  .why-step { text-align: start; padding: 0 0 18px; padding-inline-start: 30px; }
+  .why-step::before { left: auto; right: auto; inset-inline-start: 0; top: 2px; transform: none; }
+}
 
 /* landing: real client opinions (rendered only when /api/testimonials returns rows) */
 .testi { padding: 56px 0 8px; text-align: center; }

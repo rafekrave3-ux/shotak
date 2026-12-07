@@ -32,6 +32,7 @@ import {
   resolveIdentity as resolveFacebookIdentity,
 } from './lib/facebook.js';
 import SITE_LOGO_PNG from './lib/logo-png.js';
+import LAPTOP_PNG from './lib/laptop-png.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -539,6 +540,14 @@ app.get('/api/site-logo.png', (req, res) => {
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.end(Buffer.from(SITE_LOGO_PNG, 'base64'));
+});
+
+// Landing showcase laptop photo (transparent PNG, the user's own laptop).
+// Served from base64 text like the logo; only the landing page loads it.
+app.get('/api/laptop.png', (req, res) => {
+  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.end(Buffer.from(LAPTOP_PNG, 'base64'));
 });
 
 // Gallery share preview: Vercel rewrites /g/:code here (see vercel.json).
