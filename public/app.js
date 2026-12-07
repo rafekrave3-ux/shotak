@@ -111,7 +111,7 @@
       feat_lock: 'لينك وباسوورد', feat_lock_d: 'كل معرض ليه لينك خاص وباسوورد — العميل بس اللي يقدر يشوف صوره.',
       feat_logo: 'شعارك على الصفحة', feat_logo_d: 'صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.',
       feat_expiry: 'مدة تناسبك', feat_expiry_d: 'اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.',
-      show_title: 'شوف معرضك زي ما عميلك هيشوفه', show_sub: 'قلّب لتحت والصور هتتحرك جوه اللابتوب.',
+      show_title: 'شوف معرضك زي ما عميلك هيشوفه',
       how_title: 'إزاي شوتك بيشتغل؟', how_sub: 'تلات خطوات وبس — من غير وجع دماغ.',
       how_1_t: 'ارفع الصور', how_1_d: 'ارفع لحد ٢٠٠ صورة في المرة، بجودتها الأصلية كاملة.',
       how_2_t: 'ابعت اللينك والباسورد', how_2_d: 'كل معرض ليه لينك خاص وباسورد — ابعته لعميلك على واتساب.',
@@ -346,7 +346,7 @@
       feat_lock: 'Link + password', feat_lock_d: 'Every gallery has its own link and password — only your client can see their photos.',
       feat_logo: 'Your logo on the page', feat_logo_d: 'The download page shows your logo and name — clients feel it is your work.',
       feat_expiry: 'A duration that fits', feat_expiry_d: 'Keep the gallery for 7, 30 or 90 days — whatever you agreed with your client.',
-      show_title: 'See your gallery the way your client will', show_sub: 'Scroll down and watch the photos move inside the laptop.',
+      show_title: 'See your gallery the way your client will',
       how_title: 'How does Shotak work?', how_sub: 'Three steps — no hassle.',
       how_1_t: 'Upload the photos', how_1_d: 'Upload up to 200 photos at once, in full original quality.',
       how_2_t: 'Send the link and password', how_2_d: 'Every gallery has its own link and password — send it to your client on WhatsApp.',
@@ -818,7 +818,6 @@
       '<div class="stats-bar" id="stats-bar" hidden></div>' +
       '<section class="showcase reveal" id="showcase">' +
         '<h2>' + esc(t('show_title')) + '</h2>' +
-        '<p class="sec-sub">' + esc(t('show_sub')) + '</p>' +
         '<div class="laptop">' +
           '<div class="laptop-screen">' +
             '<div class="laptop-bar"><span class="lb-dot"></span><span class="lb-dot"></span><span class="lb-dot"></span><span class="lb-url">shotak.codersapp.site/g/sara-omar</span></div>' +

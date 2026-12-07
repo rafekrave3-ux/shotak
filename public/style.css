@@ -140,20 +140,20 @@ img { max-width: 100%; }
    .laptop-strip). Photos keep a fixed aspect ratio so the strip height
    is known before the images load. */
 .showcase { text-align: center; padding: 56px 0 8px; }
-.laptop { max-width: 880px; margin: 30px auto 0; }
-.laptop-screen { background: #0d0a07; border: 1px solid var(--bronze-line); border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+.laptop { max-width: 620px; margin: 30px auto 0; }
+.laptop-screen { background: #ffffff; border: 1px solid #e3ddd2; border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
 .laptop-bar { display: flex; align-items: center; gap: 6px; padding: 2px 4px 10px; }
 .lb-dot { width: 10px; height: 10px; border-radius: 50%; background: #4a3f33; }
 .lb-dot:first-child { background: #b08d57; }
-.lb-url { flex: 1; margin-inline-start: 8px; background: #241d16; color: var(--muted); border-radius: 999px; font-size: 12px; padding: 4px 12px; text-align: center; direction: ltr; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-url { flex: 1; margin-inline-start: 8px; background: #f0ece5; color: var(--muted); border-radius: 999px; font-size: 12px; padding: 4px 12px; text-align: center; direction: ltr; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .laptop-view { overflow: hidden; border-radius: 10px 10px 0 0; aspect-ratio: 16/10; background: #171310; }
 .laptop-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; will-change: transform; }
 .laptop-strip-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 8px 4px; }
 .ls-names { font-family: "Playfair Display", "Amiri", serif; font-size: 22px; font-weight: 700; color: var(--ink); }
 .ls-count { color: var(--bronze); font-size: 13px; }
 .laptop-strip img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; display: block; background: var(--surface); }
-.laptop-base { height: 14px; background: linear-gradient(#3d3226, #171310); border-radius: 0 0 16px 16px; width: 112%; margin-left: -6%; position: relative; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
-.laptop-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 120px; height: 6px; background: #0d0a07; border-radius: 0 0 10px 10px; }
+.laptop-base { height: 14px; background: linear-gradient(#ffffff, #e8e2d8); border-radius: 0 0 16px 16px; width: 112%; margin-left: -6%; position: relative; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.laptop-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 120px; height: 6px; background: #d8d2c8; border-radius: 0 0 10px 10px; }
 @media (max-width: 720px) { .laptop-view { aspect-ratio: 16/11; } .ls-names { font-size: 17px; } }
 
 /* landing: how it works (3 steps) */
