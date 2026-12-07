@@ -107,11 +107,13 @@
       hero_title: 'سلّم صورك <em>لعملائك</em> بسهولة',
       hero_sub: 'جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ.',
       hero_cta: 'يلا نبدأ',
+      feat_title: 'مميزات شوتك',
       feat_quality: 'جودة كاملة', feat_quality_d: 'الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط يقلل جودتها.',
       feat_lock: 'لينك وباسوورد', feat_lock_d: 'كل معرض ليه لينك خاص وباسوورد — العميل بس اللي يقدر يشوف صوره.',
       feat_logo: 'شعارك على الصفحة', feat_logo_d: 'صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.',
       feat_expiry: 'مدة تناسبك', feat_expiry_d: 'اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.',
       show_title: 'شوف معرضك زي ما عميلك هيشوفه',
+      deck_prev: 'السابق', deck_next: 'التالي', deck_slide: 'الشريحة',
       how_title: 'إزاي شوتك بيشتغل؟', how_sub: 'تلات خطوات وبس — من غير وجع دماغ.',
       how_1_t: 'ارفع الصور', how_1_d: 'ارفع لحد ٢٠٠ صورة في المرة، بجودتها الأصلية كاملة.',
       how_2_t: 'ابعت اللينك والباسورد', how_2_d: 'كل معرض ليه لينك خاص وباسورد — ابعته لعميلك على واتساب.',
@@ -342,11 +344,13 @@
       hero_title: 'Deliver your photos <em>to your clients</em>, easily',
       hero_sub: 'Your photo session reaches your client with a link and a password — fast and hassle-free.',
       hero_cta: "Let's start",
+      feat_title: 'Shotak features',
       feat_quality: 'Full quality', feat_quality_d: 'Originals are kept exactly as they are, with no compression.',
       feat_lock: 'Link + password', feat_lock_d: 'Every gallery has its own link and password — only your client can see their photos.',
       feat_logo: 'Your logo on the page', feat_logo_d: 'The download page shows your logo and name — clients feel it is your work.',
       feat_expiry: 'A duration that fits', feat_expiry_d: 'Keep the gallery for 7, 30 or 90 days — whatever you agreed with your client.',
       show_title: 'See your gallery the way your client will',
+      deck_prev: 'Previous', deck_next: 'Next', deck_slide: 'Slide',
       how_title: 'How does Shotak work?', how_sub: 'Three steps — no hassle.',
       how_1_t: 'Upload the photos', how_1_d: 'Upload up to 200 photos at once, in full original quality.',
       how_2_t: 'Send the link and password', how_2_d: 'Every gallery has its own link and password — send it to your client on WhatsApp.',
@@ -829,20 +833,23 @@
           '<div class="laptop-base"><span class="laptop-notch"></span></div>' +
         '</div>' +
       '</section>' +
-      '<section class="features">' +
+      '<div class="deck reveal" id="deck">' +
+      '<div class="deck-viewport" id="deck-viewport" tabindex="0">' +
+      '<div class="deck-track" id="deck-track">' +
+      '<section class="features deck-slide"><h2>' + esc(t('feat_title')) + '</h2>' +
         '<div class="feature"><div class="ic">📸</div><h3>' + esc(t('feat_quality')) + '</h3><p>' + esc(t('feat_quality_d')) + '</p></div>' +
         '<div class="feature"><div class="ic">🔐</div><h3>' + esc(t('feat_lock')) + '</h3><p>' + esc(t('feat_lock_d')) + '</p></div>' +
         '<div class="feature"><div class="ic">🎨</div><h3>' + esc(t('feat_logo')) + '</h3><p>' + esc(t('feat_logo_d')) + '</p></div>' +
         '<div class="feature"><div class="ic">⏳</div><h3>' + esc(t('feat_expiry')) + '</h3><p>' + esc(t('feat_expiry_d')) + '</p></div>' +
       '</section>' +
-      '<section class="how reveal"><h2>' + esc(t('how_title')) + '</h2><p class="sec-sub">' + esc(t('how_sub')) + '</p>' +
+      '<section class="how deck-slide"><h2>' + esc(t('how_title')) + '</h2><p class="sec-sub">' + esc(t('how_sub')) + '</p>' +
         '<div class="how-steps">' +
           '<div class="how-step"><div class="how-num">1</div><h3>' + esc(t('how_1_t')) + '</h3><p>' + esc(t('how_1_d')) + '</p></div>' +
           '<div class="how-step"><div class="how-num">2</div><h3>' + esc(t('how_2_t')) + '</h3><p>' + esc(t('how_2_d')) + '</p></div>' +
           '<div class="how-step"><div class="how-num">3</div><h3>' + esc(t('how_3_t')) + '</h3><p>' + esc(t('how_3_d')) + '</p></div>' +
         '</div>' +
       '</section>' +
-      '<section class="why reveal"><h2>' + esc(t('why_title')) + '</h2><p class="sec-sub">' + esc(t('why_sub')) + '</p>' +
+      '<section class="why deck-slide"><h2>' + esc(t('why_title')) + '</h2><p class="sec-sub">' + esc(t('why_sub')) + '</p>' +
         '<div class="why-grid">' +
           '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_wa_t')) + '</b><span>' + esc(t('why_wa_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_wa_fix')) + '</span></div></div>' +
           '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_dr_t')) + '</b><span>' + esc(t('why_dr_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_dr_fix')) + '</span></div></div>' +
@@ -850,14 +857,23 @@
         '</div>' +
         '<p class="why-fix">' + esc(t('why_fix')) + '</p>' +
       '</section>' +
-      '<section class="testi reveal" id="testi-sec" hidden></section>' +
-      '<section class="faq reveal"><h2>' + esc(t('faq_title')) + '</h2>' +
+      '<section class="testi deck-slide" id="testi-sec" hidden></section>' +
+      '<section class="faq deck-slide"><h2>' + esc(t('faq_title')) + '</h2>' +
         '<details><summary>' + esc(t('faq_free_q')) + '</summary><p>' + esc(t('faq_free_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_long_q')) + '</summary><p>' + esc(t('faq_long_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_qual_q')) + '</summary><p>' + esc(t('faq_qual_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_pass_q')) + '</summary><p>' + esc(t('faq_pass_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_up_q')) + '</summary><p>' + esc(t('faq_up_a')) + '</p></details>' +
       '</section>' +
+      '</div>' +
+      '</div>' +
+      '<div class="deck-nav">' +
+        '<button class="deck-arrow deck-prev" id="deck-prev" type="button" aria-label="' + esc(t('deck_prev')) + '"></button>' +
+        '<div class="deck-dots" id="deck-dots"></div>' +
+        '<span class="deck-counter" id="deck-counter" dir="ltr">1 / 4</span>' +
+        '<button class="deck-arrow deck-next" id="deck-next" type="button" aria-label="' + esc(t('deck_next')) + '"></button>' +
+      '</div>' +
+      '</div>' +
       '<section class="final-cta reveal"><h2>' + esc(t('cta_title')) + '</h2><p>' + esc(t('cta_sub')) + '</p>' +
         '<a class="btn hero-cta" href="#/signup">' + esc(t('cta_btn')) + '</a>' +
       '</section>' +
@@ -904,6 +920,7 @@
     loadSocialButtons();
     initShowcase();
     initReveal();
+    initDeck();
     loadLandingExtras();
     if (scrollToAuth) {
       const auth = document.getElementById('auth');
@@ -980,6 +997,101 @@
     els.forEach((el) => io.observe(el));
   }
 
+  // Presentation deck: the landing sections below the laptop become
+  // slides (one section per slide) with arrows, dots, a counter, swipe
+  // and auto-advance. Hidden slides (testimonials at 0 reviews) are
+  // skipped; refreshDeck() re-collects slides when testimonials load.
+  // RTL: the track moves right for the next slide and the arrow glyphs
+  // flip with direction. Reduced motion: no auto-advance, no transition.
+  let refreshDeck = null;
+  function initDeck() {
+    const deck = document.getElementById('deck');
+    const track = document.getElementById('deck-track');
+    const viewport = document.getElementById('deck-viewport');
+    if (!deck || !track || !viewport) { refreshDeck = null; return; }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rtl = document.documentElement.dir === 'rtl';
+    const dotsEl = document.getElementById('deck-dots');
+    const counterEl = document.getElementById('deck-counter');
+    const prevBtn = document.getElementById('deck-prev');
+    const nextBtn = document.getElementById('deck-next');
+    let slides = [];
+    let idx = 0;
+    let timer = 0;
+    let hoverPause = false;
+    let touchPause = false;
+    const alive = () => !!document.getElementById('deck-track');
+    const collect = () => {
+      slides = Array.from(track.children).filter((s) => !s.hidden);
+      if (idx >= slides.length) idx = Math.max(0, slides.length - 1);
+    };
+    const apply = () => {
+      track.style.transform = 'translateX(' + ((rtl ? 1 : -1) * idx * 100) + '%)';
+      if (counterEl) counterEl.textContent = (idx + 1) + ' / ' + slides.length;
+      if (dotsEl) Array.from(dotsEl.children).forEach((d, i) => {
+        d.classList.toggle('on', i === idx);
+        d.setAttribute('aria-current', i === idx ? 'true' : 'false');
+      });
+    };
+    const buildDots = () => {
+      if (!dotsEl) return;
+      dotsEl.innerHTML = '';
+      slides.forEach((s, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'deck-dot';
+        b.setAttribute('aria-label', t('deck_slide') + ' ' + (i + 1));
+        b.addEventListener('click', () => { go(i); restartAuto(); });
+        dotsEl.appendChild(b);
+      });
+    };
+    const render = () => { collect(); buildDots(); apply(); };
+    const go = (i) => {
+      if (!alive() || !slides.length) return;
+      idx = ((i % slides.length) + slides.length) % slides.length;
+      apply();
+    };
+    const stopAuto = () => { if (timer) { clearInterval(timer); timer = 0; } };
+    const startAuto = () => {
+      stopAuto();
+      if (reduced || !alive() || slides.length < 2 || hoverPause || touchPause || document.hidden) return;
+      timer = setInterval(() => go(idx + 1), 6000);
+    };
+    const restartAuto = () => { startAuto(); };
+    refreshDeck = () => { if (!alive()) return; render(); startAuto(); };
+    if (prevBtn) prevBtn.addEventListener('click', () => { go(idx - 1); restartAuto(); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { go(idx + 1); restartAuto(); });
+    deck.addEventListener('mouseenter', () => { hoverPause = true; stopAuto(); });
+    deck.addEventListener('mouseleave', () => { hoverPause = false; startAuto(); });
+    deck.addEventListener('focusin', () => { stopAuto(); });
+    deck.addEventListener('focusout', (e) => { if (!deck.contains(e.relatedTarget)) startAuto(); });
+    // swipe: a horizontal pointer drag moves slides; vertical scrolling
+    // is untouched (no preventDefault anywhere here).
+    let startX = 0, startY = 0, tracking = false;
+    viewport.addEventListener('pointerdown', (e) => { startX = e.clientX; startY = e.clientY; tracking = true; touchPause = true; stopAuto(); });
+    viewport.addEventListener('pointerup', (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(idx + (dx < 0 ? 1 : -1));
+      touchPause = false;
+      setTimeout(startAuto, 3000);
+    });
+    viewport.addEventListener('pointercancel', () => { tracking = false; touchPause = false; startAuto(); });
+    // keyboard: arrows move slides (mirrored in RTL), Home/End jump.
+    viewport.addEventListener('keydown', (e) => {
+      const nextKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+      const prevKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+      if (e.key === nextKey) { go(idx + 1); restartAuto(); e.preventDefault(); }
+      else if (e.key === prevKey) { go(idx - 1); restartAuto(); e.preventDefault(); }
+      else if (e.key === 'Home') { go(0); restartAuto(); e.preventDefault(); }
+      else if (e.key === 'End') { go(slides.length - 1); restartAuto(); e.preventDefault(); }
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopAuto(); else startAuto(); });
+    render();
+    startAuto();
+  }
+
   // Landing extras from public aggregate endpoints: the stats bar (real
   // counts only) and the testimonials section (real client opinions
   // only). Either fetch failing — or returning nothing — leaves its
@@ -1009,6 +1121,7 @@
           }).join('') +
           '</div>';
         sec.hidden = false;
+        if (typeof refreshDeck === 'function') refreshDeck();
       }
     } catch { /* testimonials stay hidden */ }
   }
