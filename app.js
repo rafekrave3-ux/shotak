@@ -13,6 +13,7 @@
 import express from 'express';
 import multer from 'multer';
 import archiver from 'archiver';
+import sharp from 'sharp';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -410,6 +411,48 @@ async function streamStoredFile(req, res, file, disposition) {
   obj.stream.pipe(res);
 }
 
+// Thumbnails: small JPEGs (~800px wide) served in every grid so a
+// 100-photo gallery loads in seconds instead of downloading full
+// originals (up to 25MB each). Deterministic key under the gallery
+// prefix, so prefix deletes and expiry cleanup cover it with no DB
+// migration — and old photos get thumbs lazily on first view.
+const THUMB_WIDTH = 800;
+const THUMB_QUALITY = 80;
+function thumbKeyFor(file) {
+  return `shotak/galleries/${file.gallery_id}/thumbs/${file.id}.jpg`;
+}
+async function streamThumbnail(req, res, file) {
+  const key = thumbKeyFor(file);
+  const head = await storage.headObject(key).catch(() => ({ exists: false, size: 0 }));
+  if (head.exists) {
+    const obj = await storage.getObject(key);
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Length', obj.size);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Content-Disposition', `inline; filename="thumb-${file.id}.jpg"`);
+    return obj.stream.pipe(res);
+  }
+  // Lazy generation: first view of an old photo is slow once, then fast
+  // forever (the thumb is cached in R2). Any failure falls back to the
+  // original — a thumb problem must never break the grid.
+  try {
+    const orig = await storage.getObject(file.r2_key);
+    const chunks = [];
+    for await (const chunk of orig.stream) chunks.push(chunk);
+    const buf = Buffer.concat(chunks);
+    const thumb = await sharp(buf).rotate().resize({ width: THUMB_WIDTH, withoutEnlargement: true }).jpeg({ quality: THUMB_QUALITY }).toBuffer();
+    await storage.putObject(key, thumb, 'image/jpeg').catch(() => {});
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Length', thumb.length);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Content-Disposition', `inline; filename="thumb-${file.id}.jpg"`);
+    return res.end(thumb);
+  } catch (err) {
+    console.error('thumbnail failed, serving original', file.id, err?.message || err);
+    return streamStoredFile(req, res, file, `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
+  }
+}
+
 // Public gallery lookup: 404 unknown or expired. Never leaks the
 // file list or the password hash. An expired gallery is deleted
 // in the background (files verified gone from the cloud first, then
@@ -449,6 +492,18 @@ async function deletePhotoFromCloud(r2Key) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try { await storage.deleteObject(r2Key); } catch { /* verify below */ }
     const head = await storage.headObject(r2Key).catch(() => null);
+    if (head && !head.exists) return { cloudDeleted: true };
+  }
+  return { cloudDeleted: false };
+}
+
+// Same pattern for a photo's cached thumbnail (no-op when no thumb was
+// ever generated: deleting a missing key is fine and HEAD confirms it).
+async function deleteThumbFromCloud(file) {
+  const key = thumbKeyFor(file);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { await storage.deleteObject(key); } catch { /* verify below */ }
+    const head = await storage.headObject(key).catch(() => null);
     if (head && !head.exists) return { cloudDeleted: true };
   }
   return { cloudDeleted: false };
@@ -1061,8 +1116,9 @@ app.delete('/api/galleries/:id/photos/:fileId', requireAuth, ah(async (req, res)
     return res.status(404).json({ error: 'photo not found' });
   }
   const cloud = await deletePhotoFromCloud(file.r2_key);
+  const thumbCloud = await deleteThumbFromCloud(file);
   await db.deleteGalleryFile(file.id);
-  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted });
+  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted && thumbCloud.cloudDeleted });
 }));
 
 // Owner preview of one of their own photos (drives the file grid in the
@@ -1079,6 +1135,7 @@ app.get('/api/galleries/:id/file/:fileId', requireAuthOrQueryToken, ah(async (re
     return res.status(404).json({ error: 'photo not found' });
   }
   const inline = `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+  if (req.query.thumb === '1') return streamThumbnail(req, res, file);
   if (req.query.direct === '1') return streamStoredFile(req, res, file, inline);
   const url = await storage.presignedUrl(file.r2_key, 900).catch(() => null);
   if (url) return res.redirect(url);
@@ -1136,6 +1193,11 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
     return res.status(404).json({ error: 'photo not found' });
   }
   const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
+  // ?thumb=1 is the grid path: small cached JPEG, inline, and — like
+  // ?direct=1 — no download event (a preview is not a download).
+  if (req.query.thumb === '1') {
+    return streamThumbnail(req, res, file);
+  }
   // ?direct=1 is the thumbnail/preview path: stream inline through the
   // server (no redirect, no download event — a preview is not a download).
   if (req.query.direct === '1') {

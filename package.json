@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "Shotak — client-delivery photo site for photographers. Accounts, private galleries, password-protected client links, photographer logo on the download page. Full-quality originals.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -15,6 +17,7 @@
     "@supabase/supabase-js": "^2.45.0",
     "archiver": "^7.0.1",
     "express": "^4.21.2",
-    "multer": "^1.4.5-lts.1"
+    "multer": "^1.4.5-lts.1",
+    "sharp": "^0.35.6"
   }
 }

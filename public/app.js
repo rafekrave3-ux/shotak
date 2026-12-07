@@ -87,6 +87,12 @@
   function ownerFileUrl(gid, fid, direct) {
     return '/api/galleries/' + gid + '/file/' + fid + '?direct=' + (direct ? '1' : '0') + '&token=' + encodeURIComponent(getToken() || '');
   }
+  // Grid thumbnails: the same file endpoint with ?thumb=1 serves a small
+  // cached JPEG (~800px) instead of the full original, so grids load in
+  // seconds. Full originals are still used for open/download.
+  function ownerThumbUrl(gid, fid) {
+    return '/api/galleries/' + gid + '/file/' + fid + '?thumb=1&token=' + encodeURIComponent(getToken() || '');
+  }
 
   // Icon-only overlay buttons: inline SVG glyphs, no text labels —
   // download is a small circle with a down-arrow, delete a circle
@@ -1764,7 +1770,7 @@
     const rows = byClient.map((c, i) => {
       const thumbs = c.file_ids.map((fid) => {
         const f = g.files.find((x) => x.id === fid);
-        return f ? '<img class="fav-thumb" loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
+        return f ? '<img class="fav-thumb" loading="lazy" src="' + esc(ownerThumbUrl(g.id, f.id)) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
       }).join('');
       return '<div class="fav-client"><div class="fav-client-name">' + esc(t('fav_client', { i: i + 1, n: c.file_ids.length })) + '</div><div class="fav-thumbs">' + thumbs + '</div></div>';
     }).join('');
@@ -1783,7 +1789,7 @@
     const rows = byClient.map((c, i) => {
       const thumbs = c.file_ids.map((fid) => {
         const f = g.files.find((x) => x.id === fid);
-        return f ? '<img class="fav-thumb" loading="lazy" src="/api/galleries/' + g.id + '/file/' + f.id + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
+        return f ? '<img class="fav-thumb" loading="lazy" src="' + esc(ownerThumbUrl(g.id, f.id)) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '">' : '';
       }).join('');
       return '<div class="fav-client"><div class="fav-client-name">' + esc(t('pub_album_client', { i: i + 1, n: c.file_ids.length })) + '</div><div class="fav-thumbs">' + thumbs + '</div></div>';
     }).join('');
@@ -1943,7 +1949,7 @@
     // top-right, delete bottom-left (physical sides, same in RTL/LTR).
     return '<div class="files">' + g.files.map((f) => {
       return '<div class="file"><div class="ph">' +
-      '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
+      '<img loading="lazy" src="' + esc(ownerThumbUrl(g.id, f.id)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
       '<a class="corner-btn tr" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
       '<button class="corner-btn bl danger" data-delfile="' + f.id + '" type="button" aria-label="' + esc(t('aria_del_photo')) + '">' + ICO_TRASH + '</button>' +
       '</div></div>';
@@ -2372,7 +2378,7 @@
         if (!pub || pub.code !== code || pub.faceCancel) return;
         const f = pub.files[i];
         try {
-          const res = await fetch(f.url + '&direct=1');
+          const res = await fetch(f.url + '&thumb=1');
           if (!res.ok) continue;
           const img = await loadImageEl(await res.blob());
           const canvas = downscaleImage(img, 480);
@@ -2435,7 +2441,7 @@
           const picked = pub.picks.has(f.id);
           const directUrl = f.url + '&direct=1';
           return '<div class="file"><div class="ph">' +
-            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
+            '<img loading="lazy" src="' + esc(f.url) + '&thumb=1" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
             '<a class="corner-btn tr" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
             '<button class="corner-btn tl pick-btn' + (picked ? ' on' : '') + '" data-pick="' + f.id + '" type="button" aria-label="' + esc(t('aria_pick_album')) + '">✓</button>' +
             '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="' + esc(t('aria_fav')) + '">' + (on ? '❤️' : '🤍') + '</button>' +

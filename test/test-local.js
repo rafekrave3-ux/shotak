@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
+import sharp from 'sharp';
 import { createState, verifyState, getRedirectUri } from '../lib/oauth.js';
 import {
   buildAuthUrl as buildGoogleAuthUrl,
@@ -359,6 +360,49 @@ try {
   check('public file direct=1 streams inline + cached (200, image/jpeg)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && (r.headers.get('content-disposition') || '').startsWith('inline') && (r.headers.get('cache-control') || '').includes('max-age=86400') && pubDirectBuf.length === jpeg(3).length, `status=${r.status} bytes=${pubDirectBuf.length}`);
   r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?direct=1`);
   check('public file direct=1 without gallery token rejected (401)', r.status === 401, `got ${r.status}`);
+
+  // --- thumbnails (?thumb=1): small cached JPEGs for grids ---
+  // A real 2000x1200 photo so the thumb is measurably smaller than the
+  // original. Dedicated gallery so the storeFiles counts above are
+  // untouched (thumbs live under shotak/galleries/<id>/thumbs/).
+  const bigPhoto = await sharp({ create: { width: 2000, height: 1200, channels: 3, background: { r: 180, g: 90, b: 40 } } }).jpeg({ quality: 90 }).toBuffer();
+  r = await json('POST', '/api/galleries', { title: 'صور مصغرة', password: 'abcd', expiresInDays: 30 }, token1);
+  const thumbG = await r.json();
+  check('thumb-test gallery created (201)', r.status === 201, `id=${thumbG.id}`);
+  const upT = await uploadPhotos(thumbG.id, token1, [{ name: 'big.jpg', type: 'image/jpeg', buf: bigPhoto }]);
+  check('thumb-test photo uploaded (201, added 1)', upT.status === 201 && upT.body.added.length === 1, JSON.stringify(upT.body));
+  const thumbFileId = upT.body.added[0].id;
+  const thumbPath = path.join(storeDir(thumbG.id), 'thumbs', `${thumbFileId}.jpg`);
+  // First request generates the thumb (lazy) and caches it in storage.
+  r = await fetch(`${BASE}/api/galleries/${thumbG.id}/file/${thumbFileId}?thumb=1&token=${encodeURIComponent(token1)}`);
+  const thumbBuf1 = Buffer.from(await r.arrayBuffer());
+  const thumbMeta = await sharp(thumbBuf1).metadata();
+  check('owner thumb (200, image/jpeg, 800px wide, smaller than original)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && thumbMeta.width === 800 && thumbBuf1.length < bigPhoto.length, `status=${r.status} bytes=${thumbBuf1.length} orig=${bigPhoto.length} w=${thumbMeta.width}`);
+  check('thumb cached in storage after first request', fs.existsSync(thumbPath), thumbPath);
+  // Second request serves the cached thumb (same bytes, no regeneration).
+  r = await fetch(`${BASE}/api/galleries/${thumbG.id}/file/${thumbFileId}?thumb=1&token=${encodeURIComponent(token1)}`);
+  const thumbBuf2 = Buffer.from(await r.arrayBuffer());
+  check('second thumb request serves cached thumb (same bytes)', r.status === 200 && thumbBuf2.equals(thumbBuf1), `bytes=${thumbBuf2.length}`);
+  // Public thumb with the gallery token (unlock first).
+  r = await json('POST', `/api/g/${thumbG.code}/unlock`, { password: 'abcd' });
+  const unT = await r.json();
+  r = await fetch(`${BASE}/api/g/${thumbG.code}/file/${thumbFileId}?thumb=1&token=${encodeURIComponent(unT.token)}`);
+  const pubThumbBuf = Buffer.from(await r.arrayBuffer());
+  check('public thumb with gallery token (200, image/jpeg, same cached bytes)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && pubThumbBuf.equals(thumbBuf1), `bytes=${pubThumbBuf.length}`);
+  // Thumbs without auth are rejected, same as the full file.
+  r = await fetch(`${BASE}/api/galleries/${thumbG.id}/file/${thumbFileId}?thumb=1`);
+  check('owner thumb without auth rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${thumbG.code}/file/${thumbFileId}?thumb=1`);
+  check('public thumb without token rejected (401)', r.status === 401, `got ${r.status}`);
+  // Deleting the photo removes its thumb too (verified cloud delete).
+  r = await json('DELETE', `/api/galleries/${thumbG.id}/photos/${thumbFileId}`, undefined, token1);
+  const delThumb = await r.json();
+  check('delete photo with thumb (200, cloud verified)', r.status === 200 && delThumb.ok === true && delThumb.cloudDeleted === true, JSON.stringify(delThumb));
+  check('thumb gone from storage with its photo', !fs.existsSync(thumbPath));
+  // Grid HTML requests thumb URLs, never full originals (static check).
+  const clientJsThumb = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  check('owner grid + fav/picks use ownerThumbUrl', clientJsThumb.includes('ownerThumbUrl(g.id, f.id)') && !clientJsThumb.includes('ownerFileUrl(g.id, f.id, true)'));
+  check('public grid + faces use &thumb=1', clientJsThumb.includes("esc(f.url) + '&thumb=1") && clientJsThumb.includes("fetch(f.url + '&thumb=1')"));
 
   // --- ZIP ---
   r = await fetch(`${BASE}/api/g/${code}/zip?token=${encodeURIComponent(gToken)}`);
