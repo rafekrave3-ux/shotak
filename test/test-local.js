@@ -599,8 +599,8 @@ try {
   check('server ZIP fetches originals in parallel batches of 4', zipServerJs.includes('for (let i = 0; i < files.length; i += 4)') && zipServerJs.includes('Promise.all(batch.map') && zipServerJs.includes('archive.append(objs[j].stream'));
   check('server ZIP still rejects missing files (409) and logs the zip event', zipServerJs.includes("res.status(409).json({ error: 'some photos are missing") && zipServerJs.includes("fireEvent(gallery.id, 'zip'"));
   check('zipbar has ZIP + no-ZIP buttons (no-ZIP downloads the shown photos)', zipClientJs.includes('id="zip-dl"') && zipClientJs.includes('id="nozip-dl"') && zipClientJs.includes("t('pub_nozip'") && zipClientJs.includes('downloadShownPhotos') && zipClientJs.includes('function pubShownFiles'));
-  check('no-ZIP download respects the active filter (face / picks / favorites)', zipClientJs.includes('pub.faceSelected.fileIds.includes(f.id)') && zipClientJs.includes('pub.picks.has(f.id)') && zipClientJs.includes('pub.favs.has(f.id)') && zipClientJs.includes('const files = pubShownFiles()'));
-  check('ZIP click shows a preparing state and ignores further taps', zipClientJs.includes("t('pub_zip_preparing'") && zipClientJs.includes("zipDl.style.pointerEvents = 'none'"));
+  check('no-ZIP download respects the active filter (face / picks / favorites)', zipClientJs.includes('pub.faceSelected.fileIds.includes(f.id)') && zipClientJs.includes('pub.picks.has(f.id)') && zipClientJs.includes('pub.favs.has(f.id)') && /\b(const|let) files = pubShownFiles\(\)/.test(zipClientJs));
+  check('ZIP click shows a preparing state and ignores further taps', zipClientJs.includes("t('pub_zip_preparing'") && zipClientJs.includes("btn.style.pointerEvents = 'none'") && zipClientJs.includes("startZipDownload"));
   check('no-ZIP download shows live progress + a done state, disabled while running', zipClientJs.includes("t('pub_nozip_progress'") && zipClientJs.includes("t('pub_nozip_done'") && zipClientJs.includes('btn.disabled = true'));
   check('no-ZIP + ZIP-preparing strings exist in AR and EN', ['pub_nozip', 'pub_zip_preparing', 'pub_nozip_progress', 'pub_nozip_done'].every((k) => (zipClientJs.match(new RegExp(k + ':', 'g')) || []).length >= 2) && zipClientJs.includes('تحميل بدون ضغط') && zipClientJs.includes('Download without ZIP') && zipClientJs.includes('جارٍ تجهيز الـ ZIP') && zipClientJs.includes('Preparing ZIP') && zipClientJs.includes('بنحمّل صورة') && zipClientJs.includes('Downloading photo'));
   // Live: the parallel HEAD path must still refuse a short ZIP when a
@@ -632,6 +632,200 @@ try {
   check('gallery stats are real counts (opens >= 1, zips >= 1)', r.status === 200 && typeof galStats.opens === 'number' && galStats.opens >= 1 && typeof galStats.zips === 'number' && galStats.zips >= 1 && typeof galStats.downloads === 'number' && typeof galStats.opensMonth === 'number', JSON.stringify(galStats));
   r = await json('GET', `/api/galleries/${gid}/stats`, undefined, token2);
   check('gallery stats for another photographer rejected (403)', r.status === 403);
+
+  // --- gallery rail: sharing + downloads + AI + design + analytics (2026-12-07) ---
+  // Settings round-trip on the main gallery (3 photos, client token gToken).
+  r = await json('PATCH', `/api/galleries/${gid}`, { show_event_date: false, show_snippets: true, allow_downloads: false, cover_style: 'magazine', theme: 'ink', grid_style: { direction: 'horizontal', size: 'large', spacing: 'large' } }, token1);
+  const railPatched = await r.json();
+  check('rail settings PATCH round-trips (200 + settings + cover/theme/grid)', r.status === 200 && railPatched.settings && railPatched.settings.show_snippets === true && railPatched.settings.allow_downloads === false && railPatched.settings.cover_style === 'magazine' && railPatched.settings.theme === 'ink' && railPatched.settings.grid_style.direction === 'horizontal' && railPatched.settings.grid_style.size === 'large', JSON.stringify(railPatched.settings));
+  r = await json('PATCH', `/api/galleries/${gid}`, { cover_style: 'nope' }, token1);
+  check('bad cover style rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gid}`, { theme: 'nope' }, token1);
+  check('bad theme rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gid}`, { download_quality: 'web9999' }, token1);
+  check('bad download quality rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gid}`, { download_pin: '12' }, token1);
+  check('bad download PIN rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${gid}`, { grid_style: { direction: 'diagonal' } }, token1);
+  check('bad grid direction rejected (400)', r.status === 400);
+  // Downloads off: the client token can no longer download.
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?token=` + gToken);
+  check('downloads off: client file download rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + gToken);
+  check('downloads off: client ZIP rejected (403)', r.status === 403, `got ${r.status}`);
+  // Web quality: re-enable downloads, then a real 2000x1200 photo in a
+  // dedicated gallery serves at 1080px wide and smaller than the original.
+  r = await json('PATCH', `/api/galleries/${gid}`, { allow_downloads: true }, token1);
+  check('downloads re-enabled (200)', r.status === 200);
+  r = await json('POST', '/api/galleries', { title: 'web-gallery', password: 'abcd', expiresInDays: 30 }, token1);
+  const webGal = await r.json();
+  const upWeb = await uploadPhotos(webGal.id, token1, [{ name: 'big-web.jpg', type: 'image/jpeg', buf: bigPhoto }]);
+  check('web-quality fixture gallery uploads (201)', upWeb.status === 201 && upWeb.body.added.length === 1);
+  const webFileId = upWeb.body.added[0].id;
+  r = await json('POST', `/api/g/${webGal.code}/unlock`, { password: 'abcd' });
+  const webUn = await r.json();
+  check('web-quality fixture unlocks (200)', r.status === 200 && !!webUn.token);
+  r = await json('PATCH', `/api/galleries/${webGal.id}`, { download_quality: 'web1080' }, token1);
+  check('web quality set (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${webGal.code}/file/${webFileId}?token=` + webUn.token);
+  const webBuf = Buffer.from(await r.arrayBuffer());
+  const webMeta = await sharp(webBuf).metadata();
+  check('web1080 download is a smaller JPEG (200, image/jpeg, 1080px wide)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && webMeta.width === 1080 && webBuf.length < bigPhoto.length, `status=${r.status} bytes=${webBuf.length} orig=${bigPhoto.length} w=${webMeta.width}`);
+  r = await fetch(`${BASE}/api/g/${webGal.code}/zip?token=` + webUn.token);
+  const webZipBuf = Buffer.from(await r.arrayBuffer());
+  check('web-quality ZIP (200, PK magic, 1 file)', r.status === 200 && webZipBuf.subarray(0, 2).toString() === 'PK' && r.headers.get('x-file-count') === '1', `bytes=${webZipBuf.length}`);
+  r = await json('PATCH', `/api/galleries/${webGal.id}`, { download_quality: 'original' }, token1);
+  check('web quality cleared back to original (200)', r.status === 200);
+  // Guest password: a guest unlocks as level guest (view, no downloads).
+  r = await json('PATCH', `/api/galleries/${gid}`, { guest_password: 'guest99' }, token1);
+  check('guest password set (200)', r.status === 200);
+  r = await json('POST', `/api/g/${code}/unlock`, { password: 'guest99' });
+  const guestUn = await r.json();
+  check('guest password unlocks as level guest (200 + level)', r.status === 200 && guestUn.level === 'guest' && !!guestUn.token, `level=${guestUn.level}`);
+  const guestToken = guestUn.token;
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?token=` + guestToken);
+  check('guest cannot download without a PIN (403)', r.status === 403, `got ${r.status}`);
+  // Download PIN: guests need it per kind; clients only when pin_for_client.
+  r = await json('PATCH', `/api/galleries/${gid}`, { download_pin_enabled: true, download_pin: '9416', pin_for_zip: true, pin_for_single: true, pin_for_client: false }, token1);
+  const pinPatched = await r.json();
+  check('download PIN set (200 + PIN returned)', r.status === 200 && pinPatched.download_pin === '9416', `pin=${pinPatched.download_pin}`);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + guestToken);
+  check('guest ZIP without PIN rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + guestToken + '&pin=0000');
+  check('guest ZIP with wrong PIN rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + guestToken + '&pin=9416');
+  const guestZipBuf = Buffer.from(await r.arrayBuffer());
+  check('guest ZIP with the PIN works (200, PK magic)', r.status === 200 && guestZipBuf.subarray(0, 2).toString() === 'PK', `bytes=${guestZipBuf.length}`);
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?token=` + guestToken + '&pin=9416');
+  check('guest single download with the PIN works (200)', r.status === 200, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/download-check?token=` + guestToken + '&kind=zip&pin=0000&ref=rail-check-1');
+  check('download-check with wrong PIN rejected for a guest (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/download-check?token=` + guestToken + '&kind=zip&pin=9416&ref=rail-check-1');
+  const checkOk = await r.json();
+  check('download-check with the right PIN is ok (200 + remaining null when no limit)', r.status === 200 && checkOk.ok === true && checkOk.remaining === null, JSON.stringify(checkOk));
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + gToken);
+  check('client ZIP without PIN works while pin_for_client is off (200)', r.status === 200, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${gid}`, { pin_for_client: true }, token1);
+  check('pin_for_client on (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + gToken);
+  check('client ZIP without PIN rejected once pin_for_client is on (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + gToken + '&pin=9416');
+  check('client ZIP with the PIN works (200)', r.status === 200, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${gid}`, { download_pin_enabled: false, pin_for_client: false }, token1);
+  check('PIN disabled again (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${code}/zip?token=` + gToken);
+  check('client ZIP without PIN works again once the PIN is off (200)', r.status === 200, `got ${r.status}`);
+  // Download limit: 1 download per client ref, then the gate closes.
+  r = await json('PATCH', `/api/galleries/${gid}`, { download_limit_enabled: true, download_limit: 1 }, token1);
+  check('download limit set (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${code}/download-check?token=` + gToken + '&kind=single&ref=rail-limit-1');
+  const limitCheck1 = await r.json();
+  check('download-check before the limit is ok with remaining 1', r.status === 200 && limitCheck1.ok === true && limitCheck1.remaining === 1, JSON.stringify(limitCheck1));
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[0]}?token=` + gToken + '&ref=rail-limit-1');
+  check('first download inside the limit works (200)', r.status === 200, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/download-check?token=` + gToken + '&kind=single&ref=rail-limit-1');
+  check('download-check after the limit is spent is rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/file/${fileIds[1]}?token=` + gToken + '&ref=rail-limit-1');
+  check('second download for the same ref is rejected (403)', r.status === 403, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${code}/download-check?token=` + gToken + '&kind=single&ref=rail-limit-2');
+  const limitCheck2 = await r.json();
+  check('a fresh client ref still has its own allowance (remaining 1)', r.status === 200 && limitCheck2.ok === true && limitCheck2.remaining === 1, JSON.stringify(limitCheck2));
+  r = await json('PATCH', `/api/galleries/${gid}`, { download_limit_enabled: false }, token1);
+  check('download limit disabled again (200)', r.status === 200);
+  // Snippets: pick two photos, the public teaser lists them; max 6.
+  r = await json('PATCH', `/api/galleries/${gid}/photos/${fileIds[0]}/snippet`, { snippet: true }, token1);
+  check('snippet picked (200)', r.status === 200 && (await r.json()).snippet === true);
+  r = await json('PATCH', `/api/galleries/${gid}/photos/${fileIds[1]}/snippet`, { snippet: true }, token1);
+  check('second snippet picked (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${code}/snippets`);
+  const snips = await r.json();
+  check('public snippets list (200, 2 teaser thumbs, no originals)', r.status === 200 && Array.isArray(snips.snippets) && snips.snippets.length === 2 && snips.snippets.every((s) => typeof s.url === 'string' && s.url.includes('/snippet/')), JSON.stringify(snips.snippets));
+  r = await json('PATCH', `/api/galleries/${gid}/photos/${fileIds[0]}/snippet`, { snippet: true }, token2);
+  check('cross-owner snippet change rejected (403)', r.status === 403);
+  r = await json('POST', '/api/galleries', { title: 'فرح مقتطفات', password: 'abcd', expiresInDays: 30 }, token1);
+  const snipGal = await r.json();
+  const upSnip = await uploadPhotos(snipGal.id, token1, [1, 2, 3, 4, 5, 6, 7].map((n) => pic(`snip-${n}.jpg`, 1)));
+  check('snippet fixture gallery uploads 7 photos (201)', upSnip.status === 201 && upSnip.body.added.length === 7);
+  const snipIds = upSnip.body.added.map((f) => f.id);
+  for (let i = 0; i < 6; i++) {
+    r = await json('PATCH', `/api/galleries/${snipGal.id}/photos/${snipIds[i]}/snippet`, { snippet: true }, token1);
+    if (r.status !== 200) break;
+  }
+  check('6 snippets allowed (all 200)', r.status === 200, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${snipGal.id}/photos/${snipIds[6]}/snippet`, { snippet: true }, token1);
+  check('7th snippet rejected (400, max 6)', r.status === 400, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${snipGal.id}`, { show_snippets: true }, token1);
+  check('snippets turned on for the fixture gallery (200)', r.status === 200);
+  r = await fetch(`${BASE}/api/g/${snipGal.code}/snippets`);
+  const snipList = await r.json();
+  check('fixture snippets list (200, 6 teaser thumbs)', r.status === 200 && Array.isArray(snipList.snippets) && snipList.snippets.length === 6, JSON.stringify(snipList.snippets?.length));
+  r = await fetch(`${BASE}/api/g/${snipGal.code}/snippet/${snipIds[0]}`);
+  check('snippet thumb serves (200, image/jpeg)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg'), `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/${snipGal.code}/snippet/${snipIds[6]}`);
+  check('a non-snippet photo is not served as a snippet (404)', r.status === 404, `got ${r.status}`);
+  // AI index: descriptors never leave the server; matching is server-side.
+  const desc128 = Array.from({ length: 128 }, (_, i) => (i % 10) / 10);
+  const farDesc = Array.from({ length: 128 }, () => 0.99);
+  r = await json('PATCH', `/api/galleries/${gid}`, { ai_search_enabled: true, face_login_enabled: true, ai_index: { faces: [{ id: 'p1', descriptor: desc128, fileIds: [fileIds[0]], repThumb: 'data:image/jpeg;base64,/9j/4AAQ', repFileId: fileIds[0] }], colors: { [fileIds[0]]: 'blue', [fileIds[1]]: 'green' } } }, token1);
+  check('AI index saved (200)', r.status === 200);
+  r = await json('GET', `/api/galleries/${gid}`, undefined, token1);
+  const ownerDetail = await r.json();
+  check('owner detail carries the AI index but never the descriptors', r.status === 200 && ownerDetail.ai_index && ownerDetail.ai_index.faces[0].descriptor === undefined && ownerDetail.ai_index.faces[0].repFileId === fileIds[0] && ownerDetail.ai_index.colors[String(fileIds[0])] === 'blue', JSON.stringify(ownerDetail.ai_index?.faces?.[0] || {}));
+  r = await fetch(`${BASE}/api/g/${code}`);
+  const pubMeta2 = await r.json();
+  check('public meta carries the AI index (faces + colors) but never descriptors', r.status === 200 && pubMeta2.ai_index && pubMeta2.ai_index.faces[0].descriptor === undefined && pubMeta2.ai_index.faces[0].thumb === 'data:image/jpeg;base64,/9j/4AAQ' && pubMeta2.ai_index.colors[String(fileIds[1])] === 'green', JSON.stringify(pubMeta2.ai_index?.faces?.[0] || {}));
+  r = await json('POST', `/api/g/${code}/face-search?token=` + gToken, { descriptor: desc128 });
+  const faceHit = await r.json();
+  check('face search matches the same descriptor (200, p1 + file)', r.status === 200 && faceHit.person_id === 'p1' && Array.isArray(faceHit.fileIds) && faceHit.fileIds[0] === fileIds[0], JSON.stringify(faceHit));
+  r = await json('POST', `/api/g/${code}/face-search?token=` + gToken, { descriptor: farDesc });
+  const faceMiss = await r.json();
+  check('face search with a far descriptor finds nobody (empty)', r.status === 200 && faceMiss.person_id === null && faceMiss.fileIds.length === 0, JSON.stringify(faceMiss));
+  r = await json('POST', `/api/g/${code}/unlock`, { face_descriptor: desc128 });
+  const faceUn = await r.json();
+  check('face login unlocks as level guest (200 + level)', r.status === 200 && faceUn.level === 'guest' && !!faceUn.token, `level=${faceUn.level}`);
+  r = await json('POST', `/api/g/${code}/unlock`, { face_descriptor: farDesc });
+  check('face login with an unknown face rejected (401)', r.status === 401, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${gid}`, { ai_search_enabled: false }, token1);
+  check('AI search switched off (200)', r.status === 200);
+  r = await json('POST', `/api/g/${code}/face-search?token=` + gToken, { descriptor: desc128 });
+  const faceOff = await r.json();
+  check('face search is empty while AI search is off', r.status === 200 && faceOff.person_id === null && faceOff.fileIds.length === 0, JSON.stringify(faceOff));
+  r = await json('PATCH', `/api/galleries/${gid}`, { ai_search_enabled: true }, token1);
+  check('AI search switched back on (200)', r.status === 200);
+  // Analytics + share + photographers.
+  r = await json('POST', `/api/g/${code}/share?token=` + gToken, { client_ref: 'rail-share-1' });
+  check('share logs (200 + ok)', r.status === 200 && (await r.json()).ok === true);
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=shares&days=all`, undefined, token1);
+  const anShares = await r.json();
+  check('analytics shares tab counts the share (totals.shares >= 1)', r.status === 200 && anShares.totals.shares >= 1 && anShares.rows.length >= 1, JSON.stringify(anShares.totals));
+  r = await json('POST', `/api/g/${code}/unlock`, { password: 'client99', client_ref: 'rail-visitor-1' });
+  check('unlock with a client ref logs the visitor (200)', r.status === 200 && !!(await r.json()).token);
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=views&days=all`, undefined, token1);
+  const anViews = await r.json();
+  check('analytics views tab has real opens (visitors >= 1, views >= 1)', r.status === 200 && anViews.totals.visitors >= 1 && anViews.totals.views >= 1, JSON.stringify(anViews.totals));
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=downloads&days=all`, undefined, token1);
+  const anDl = await r.json();
+  check('analytics downloads tab has real downloads (downloads >= 1)', r.status === 200 && anDl.totals.downloads >= 1, JSON.stringify(anDl.totals));
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=favorites&days=all`, undefined, token1);
+  const anFav = await r.json();
+  check('analytics favorites tab works (totals.favorites is a number)', r.status === 200 && typeof anFav.totals.favorites === 'number', JSON.stringify(anFav.totals));
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=views&days=7`, undefined, token1);
+  check('analytics days filter works (7d, 200)', r.status === 200 && Array.isArray((await r.json()).rows));
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=nope`, undefined, token1);
+  const anBadTab = await r.json();
+  check('analytics unknown tab falls back to views (200)', r.status === 200 && Array.isArray(anBadTab.rows), JSON.stringify(anBadTab.totals));
+  r = await json('GET', `/api/galleries/${gid}/analytics?tab=views`, undefined, token2);
+  check('analytics for another photographer rejected (403)', r.status === 403);
+  r = await fetch(`${BASE}/api/photographers`);
+  const photogs = await r.json();
+  const mePhotog = (photogs.photographers || []).find((p) => p.name === 'المصور الأول');
+  check('photographers list has the test photographer (real counts, no email)', r.status === 200 && mePhotog && mePhotog.galleries >= 1 && mePhotog.photos >= 1 && !('email' in mePhotog), JSON.stringify(mePhotog));
+  // Restore the main gallery to its defaults so later sections see a
+  // plain gallery (client password unchanged, guest password cleared).
+  r = await json('PATCH', `/api/galleries/${gid}`, { show_event_date: true, show_snippets: false, allow_downloads: true, allow_zip: true, allow_single: true, download_quality: 'original', download_pin_enabled: false, download_limit_enabled: false, ai_search_enabled: false, face_login_enabled: false, guest_password: '', cover_style: 'classic', theme: 'cream', grid_style: { direction: 'vertical', size: 'normal', spacing: 'medium' } }, token1);
+  check('rail settings restored to defaults (200)', r.status === 200 && (await r.json()).settings.cover_style === 'classic');
+  r = await json('POST', `/api/g/${code}/unlock`, { password: 'guest99' });
+  check('guest password is cleared after restore (401)', r.status === 401, `got ${r.status}`);
 
   // --- delete one photo ---
   r = await json('DELETE', `/api/galleries/${gid}/photos/${fileIds[2]}`, undefined, token1);
@@ -1348,10 +1542,10 @@ try {
   check('owner photo grid is uniform tiles (grid, not masonry)', clientCss.includes('.files { display: grid') && clientCss.includes('.files .file') && clientCss.includes('aspect-ratio: 1') && clientCss.includes('.files .ph > img') && clientCss.includes('object-fit: contain') && !clientCss.includes('.files { columns:'));
   check('owner grid tiles carry filter data + a cover badge', clientJs.includes('data-fav=') && clientJs.includes('data-pick=') && clientJs.includes('data-cover=') && clientJs.includes('cover-badge') && clientJs.includes("t('gd_rail_cover_badge')"));
   check('detail page swaps the sidebar for the settings rail (shell rail mode)', clientJs.includes("ensureShell('galleries', 'rail')") && clientJs.includes('function shellHtml(mode)') && clientJs.includes('shellMode !== mode') && clientJs.includes('gd-rail-panel') && clientJs.includes('gd-rail-cover') && clientJs.includes('data-rail-tab') && clientCss.includes('.gd-rail') && clientCss.includes('.gd-rail-tabs'));
-  check('rail has only real features (no store, no AI search)', clientJs.includes("t('gd_rail_sharing')") && clientJs.includes("t('gd_rail_downloads')") && clientJs.includes("t('gd_rail_delete')") && !clientJs.includes('gd_rail_store') && !clientJs.includes('المتجر') && !clientJs.includes('البحث بالذكاء'));
-  check('rail settings has publish switch + password change + owner downloads', clientJs.includes('gd-rail-pub') && clientJs.includes('gd-rail-password') && clientJs.includes('gd-rail-zip') && clientJs.includes('gd-rail-nozip') && clientJs.includes("t('gd_rail_dl_zip')") && clientJs.includes("t('gd_password_changed')"));
-  check('rail design has cover + fonts + details form', clientJs.includes('railDesignHtml') && clientJs.includes('coverSectionHtml(g)') && clientJs.includes('data-font') && clientJs.includes('f-edit-gallery'));
-  check('rail analytics shows real per-gallery stats', clientJs.includes('railAnalyticsHtml') && clientJs.includes("api('/api/galleries/' + id + '/stats')") && clientJs.includes('gd-stat-row'));
+  check('rail has only real features (no store; AI search is real now)', clientJs.includes("'gd_menu_sharing'") && clientJs.includes("'gd_menu_downloads'") && clientJs.includes("'gd_menu_ai'") && clientJs.includes("'gd_menu_cover'") && clientJs.includes("t('gd_menu_gallery')") && !clientJs.includes('gd_rail_store') && !clientJs.includes('المتجر'));
+  check('rail settings has publish switch + password change + owner downloads', clientJs.includes('sh-pub') && clientJs.includes('sh-pw-client') && clientJs.includes('dl-zip-btn') && clientJs.includes('dl-nozip') && clientJs.includes("t('gd_rail_dl_zip')") && clientJs.includes("'sh_pw_saved'"));
+  check('rail design has cover + fonts + details form', clientJs.includes('coverPageHtml') && clientJs.includes('coverSectionHtml') && clientJs.includes('data-font') && clientJs.includes('f-edit-gallery'));
+  check('rail analytics shows real per-gallery stats', clientJs.includes('analyticsPageHtml') && clientJs.includes("/analytics?tab=") && clientJs.includes('an-card') && clientJs.includes('an-table'));
   check('server publish hides the gallery everywhere public (meta, cover, unlock)', serverJsDash.includes('gallery.published === false') && serverJsDash.includes("published: g.published !== false") && serverJsDash.includes("typeof published !== 'boolean'"));
   check('server has the owner ZIP (shared stream helper, no event) + stats endpoint', serverJsDash.includes('async function streamGalleryZip') && serverJsDash.includes("app.get('/api/galleries/:id/zip'") && serverJsDash.includes("app.get('/api/galleries/:id/stats'") && serverJsDash.includes('countGalleryEvents'));
   check('published migration exists (Supabase) and the fresh schema has the column', fs.readFileSync(new URL('../supabase/migration-2026-12-07-gallery-published.sql', import.meta.url), 'utf8').includes('alter table galleries add column if not exists published boolean not null default true') && fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8').includes('published boolean not null default true'));
@@ -1533,7 +1727,7 @@ try {
   check('css positions corner circles top-right and bottom-left (physical sides) + cover section', clientCss.includes('.corner-btn') && clientCss.includes('.corner-btn.tr') && clientCss.includes('top: 10px') && clientCss.includes('right: 10px') && clientCss.includes('.corner-btn.bl') && clientCss.includes('bottom: 10px') && clientCss.includes('left: 10px') && clientCss.includes('border-radius: 50%') && clientCss.includes('.cover-now') && clientCss.includes('.cover-actions'));
   check('client has cover-photo upload in gallery settings (upload-urls -> PUT -> confirm -> PATCH cover)', clientJs.includes('صورة الغلاف') && clientJs.includes('ارفع صورة غلاف') && clientJs.includes('إزالة الغلاف') && clientJs.includes('uploadOnePhoto') && clientJs.includes('cover-file') && clientJs.includes('cover-save') && clientJs.includes('cover-remove') && clientJs.includes('coverSectionHtml') && clientJs.includes('bindCoverUpload') && clientJs.includes('MAX_COVER_BYTES'));
   check('owner grid is uniform Pixells tiles (grid, not masonry) while the public grid stays masonry', clientCss.includes('.files { display: grid') && clientCss.includes('.files .file') && clientCss.includes('aspect-ratio: 1') && clientCss.includes('.pubgrid { columns: 2;'));
-  check('public grid stays masonry with 2-4 columns (no 5-col stretch)', clientCss.includes('.pubgrid { columns: 2;') && clientCss.includes('@media (min-width: 1280px) { .pubgrid { columns: 4; } }') && !clientCss.includes('columns: 5'));
+  check('public grid stays masonry with 2-4 columns by default (5-col only as the explicit very-small choice)', clientCss.includes('.pubgrid { columns: 2;') && clientCss.includes('@media (min-width: 1280px) { .pubgrid { columns: 4; } }') && !clientCss.includes('.pubgrid { columns: 5') && clientCss.includes('.pubgrid[data-grid-size="very-small"] { columns: 5; }'));
   check('hero stacks at the 720px mobile breakpoint (same as the hamburger)', clientCss.includes('@media (max-width: 720px)') && clientCss.includes('.pub-hero { grid-template-columns: 1fr;'));
 
   // --- upload fallback (R2 without CORS) + Content-Type hardening ---
@@ -1661,7 +1855,7 @@ try {
   });
   check('no Arabic text outside the I18N dictionary in client js (except the عربي toggle label)', badLines.length === 0, badLines.slice(0, 3).join(' | '));
   // EN dictionary covers the dashboard / forms / toasts / settings strings
-  const i18nKeys = ['pub_zip', 'pub_nozip', 'pub_zip_preparing', 'pub_nozip_progress', 'pub_nozip_done', 'dash_title', 'gal_tab', 'gal_search_ph', 'gal_filter_event', 'gal_filter_status', 'gal_status_all', 'gal_status_active', 'gal_status_expired', 'gal_status_unpublished', 'gal_sort_newest', 'gal_sort_oldest', 'gal_create_card', 'gal_no_results', 'gal_modal_title', 'gal_modal_name', 'gal_modal_name_ph', 'gal_modal_date', 'gal_modal_date_bad', 'gal_cancel', 'gal_clear_date', 'dash_welcome', 'dash_welcome_sub', 'dash_qa_title', 'dash_qa_new', 'dash_qa_new_d', 'dash_qa_copy', 'dash_qa_copy_d', 'dash_qa_examples', 'dash_qa_examples_d', 'dash_qa_admin', 'dash_qa_admin_d', 'dash_perf_title', 'dash_stat_active', 'dash_stat_views', 'dash_upgrade', 'dash_storage_of', 'dash_mb_unit', 'dash_gb_unit', 'dash_load_err', 'dash_side_dash', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing', 'show_title', 'feat_title', 'deck_prev', 'deck_next', 'deck_slide', 'how_title', 'how_sub', 'how_1_t', 'how_1_d', 'how_2_t', 'how_2_d', 'how_3_t', 'how_3_d', 'why_title', 'why_sub', 'why_t1_t', 'why_t1_d', 'why_t2_t', 'why_t2_d', 'why_t3_t', 'why_t3_d', 'why_t4_t', 'why_t4_d', 'why_t5_t', 'why_t5_d', 'why_t6_t', 'why_t6_d', 'why_today', 'testi_title', 'testi_anon', 'faq_title', 'faq_free_q', 'faq_free_a', 'faq_long_q', 'faq_long_a', 'faq_qual_q', 'faq_qual_a', 'faq_pass_q', 'faq_pass_a', 'faq_up_q', 'faq_up_a', 'cta_title', 'cta_sub', 'cta_btn', 'stats_galleries', 'stats_photos', 'nav_cta', 'gd_back', 'gd_preview', 'gd_status_published', 'gd_status_unpublished', 'gd_status_hint_unpub', 'gd_upload_files', 'gd_tile_size', 'gd_filter', 'gd_filter_all', 'gd_filter_fav', 'gd_filter_picks', 'gd_filter_cover', 'gd_add_section', 'gd_section_name', 'gd_section_name_ph', 'gd_section_create', 'gd_section_rename_title', 'gd_section_rename', 'gd_section_delete', 'gd_section_uncategorized', 'gd_section_upload_to', 'gd_section_empty', 'gd_section_delete_confirm', 'gd_section_created', 'gd_section_renamed', 'gd_section_deleted', 'gd_section_name_bad', 'gd_rail_settings', 'gd_rail_design', 'gd_rail_analytics', 'gd_rail_sharing', 'gd_rail_downloads', 'gd_rail_delete', 'gd_rail_password', 'gd_rail_dl_zip', 'gd_rail_dl_nozip', 'gd_rail_stats_photos', 'gd_rail_stats_opens', 'gd_rail_stats_opens_month', 'gd_rail_stats_downloads', 'gd_rail_stats_zips', 'gd_rail_stats_favs', 'gd_rail_stats_picks', 'gd_rail_collapse', 'gd_rail_cover_badge', 'gd_rail_no_cover', 'gd_published_toast', 'gd_unpublished_toast', 'gd_password_changed', 'gd_password_bad'];
+  const i18nKeys = ['pub_zip', 'pub_nozip', 'pub_zip_preparing', 'pub_nozip_progress', 'pub_nozip_done', 'dash_title', 'gal_tab', 'gal_search_ph', 'gal_filter_event', 'gal_filter_status', 'gal_status_all', 'gal_status_active', 'gal_status_expired', 'gal_status_unpublished', 'gal_sort_newest', 'gal_sort_oldest', 'gal_create_card', 'gal_no_results', 'gal_modal_title', 'gal_modal_name', 'gal_modal_name_ph', 'gal_modal_date', 'gal_modal_date_bad', 'gal_cancel', 'gal_clear_date', 'dash_welcome', 'dash_welcome_sub', 'dash_qa_title', 'dash_qa_new', 'dash_qa_new_d', 'dash_qa_copy', 'dash_qa_copy_d', 'dash_qa_examples', 'dash_qa_examples_d', 'dash_qa_admin', 'dash_qa_admin_d', 'dash_perf_title', 'dash_stat_active', 'dash_stat_views', 'dash_upgrade', 'dash_storage_of', 'dash_mb_unit', 'dash_gb_unit', 'dash_load_err', 'dash_side_dash', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing', 'feat_title', 'deck_prev', 'deck_next', 'deck_slide', 'how_title', 'how_sub', 'how_1_t', 'how_1_d', 'how_2_t', 'how_2_d', 'how_3_t', 'how_3_d', 'why_sub', 'why_t1_t', 'why_t1_d', 'why_t2_t', 'why_t2_d', 'why_t3_t', 'why_t3_d', 'why_t4_t', 'why_t4_d', 'why_t5_t', 'why_t5_d', 'why_t6_t', 'why_t6_d', 'testi_title', 'testi_anon', 'faq_title', 'faq_free_q', 'faq_free_a', 'faq_long_q', 'faq_long_a', 'faq_qual_q', 'faq_qual_a', 'faq_pass_q', 'faq_pass_a', 'faq_up_q', 'faq_up_a', 'cta_title', 'cta_sub', 'cta_btn', 'stats_galleries', 'stats_photos', 'nav_cta', 'gd_back', 'gd_preview', 'gd_status_published', 'gd_status_unpublished', 'gd_status_hint_unpub', 'gd_upload_files', 'gd_tile_size', 'gd_filter', 'gd_filter_all', 'gd_filter_fav', 'gd_filter_picks', 'gd_filter_cover', 'gd_add_section', 'gd_section_name', 'gd_section_name_ph', 'gd_section_create', 'gd_section_rename_title', 'gd_section_rename', 'gd_section_delete', 'gd_section_uncategorized', 'gd_section_upload_to', 'gd_section_empty', 'gd_section_delete_confirm', 'gd_section_created', 'gd_section_renamed', 'gd_section_deleted', 'gd_section_name_bad', 'gd_rail_settings', 'gd_rail_design', 'gd_rail_analytics', 'gd_rail_downloads', 'gd_rail_delete', 'gd_rail_dl_zip', 'gd_rail_dl_nozip', 'gd_rail_collapse', 'gd_rail_cover_badge', 'gd_rail_no_cover', 'gd_published_toast', 'gd_unpublished_toast', 'ai_colors_empty', 'ai_colors_title', 'ai_enable', 'ai_enable_hint', 'ai_face_login', 'ai_face_login_hint', 'ai_faces_empty', 'ai_faces_title', 'ai_photos', 'ai_rep_hint', 'ai_rep_saved', 'ai_rep_title', 'ai_scan_btn', 'ai_scan_done', 'ai_scan_hint', 'ai_scan_progress', 'ai_scan_title', 'ai_title', 'an_all', 'an_col_client', 'an_col_count', 'an_col_date', 'an_col_file', 'an_col_what', 'an_csv', 'an_days', 'an_downloads', 'an_empty', 'an_favorites', 'an_shares', 'an_single', 'an_title', 'an_views', 'an_visitors', 'an_zip', 'dl_allow', 'dl_allow_hint', 'dl_limit_enable', 'dl_limit_label', 'dl_limit_title', 'dl_pin_client', 'dl_pin_copy', 'dl_pin_enable', 'dl_pin_regen', 'dl_pin_single', 'dl_pin_title', 'dl_pin_zip', 'dl_quality', 'dl_single', 'dl_title', 'dl_what', 'dl_whole', 'ds_cover_pick', 'ds_cover_title', 'ds_cover_upload_new', 'ds_desktop', 'ds_focal', 'ds_focal_hint', 'ds_font_hint', 'ds_font_title', 'ds_grid_title', 'ds_mobile', 'ds_preview', 'ds_theme_hint', 'ds_theme_more', 'ds_theme_title', 'gd_menu_gallery', 'land_demos_sub', 'land_demos_title', 'land_me_1', 'land_me_2', 'land_me_3', 'land_me_examples', 'land_me_sub', 'land_me_title', 'land_timeline_title', 'land_trusted_galleries', 'land_trusted_photos', 'land_trusted_title', 'pub_dl_disabled', 'pub_dl_limit', 'pub_face_login', 'pub_face_no_face', 'pub_face_no_match', 'pub_face_results', 'pub_face_search', 'pub_guest_note', 'pub_pin_hint', 'pub_pin_ok', 'pub_pin_title', 'pub_pin_wrong', 'pub_share', 'pub_shared', 'pub_snippets_title', 'sh_client_pw', 'sh_client_pw_hint', 'sh_guest_pw', 'sh_guest_pw_hint', 'sh_link_hint', 'sh_link_title', 'sh_passwords_title', 'sh_pw_change', 'sh_pw_new', 'sh_pw_remove', 'sh_pw_short', 'sh_save', 'sh_settings_title', 'sh_show_date', 'sh_show_date_hint', 'sh_show_gallery', 'sh_show_gallery_hint', 'sh_snippets', 'sh_snippets_full', 'sh_snippets_hint', 'sh_snippets_max', 'sh_snippets_pick', 'sh_snippets_title', 'sh_title'];
   const i18nMissing = i18nKeys.filter((k) => !i18nSrc.includes("t('" + k + "'"));
   check('EN dictionary covers dashboard + forms + toasts + settings (keys used via t())', i18nMissing.length === 0, 'missing: ' + i18nMissing.join(', '));
   check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Deliver your photos') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));
@@ -1689,10 +1883,11 @@ try {
 
   // --- landing: laptop showcase + professional sections ---
   check('landing deck: one slide per section in order, final CTA + auth outside the deck', (() => {
-    const order = ['id="deck"', 'class="features deck-slide"', 'class="how deck-slide"', 'class="why deck-slide"', 'id="testi-sec"', 'class="faq deck-slide"', 'class="final-cta reveal"', 'id="auth"'];
+    const order = ['id="deck"', 'class="features deck-slide"', 'class="how deck-slide"', 'id="testi-sec"', 'class="faq deck-slide"', 'class="final-cta reveal"', 'id="auth"'];
     let pos = -1;
     return order.every((m) => { const i = i18nSrc.indexOf(m); if (i === -1 || i < pos) return false; pos = i; return true; });
   })());
+  check('timeline is a standalone section before the deck (not a slide)', i18nSrc.includes('class="timeline reveal"') && i18nSrc.indexOf('class="timeline reveal"') < i18nSrc.indexOf('id="deck"') && !i18nSrc.includes('class="why deck-slide"'));
   check('deck has arrows, dots, counter, swipe and auto-advance', i18nSrc.includes("getElementById('deck-track')") && i18nSrc.includes("getElementById('deck-prev')") && i18nSrc.includes("getElementById('deck-next')") && i18nSrc.includes("getElementById('deck-dots')") && i18nSrc.includes("getElementById('deck-counter')") && i18nSrc.includes('pointerdown') && i18nSrc.includes('setInterval') && i18nSrc.includes('6000') && rebrandCss.includes('.deck-track') && rebrandCss.includes('.deck-dot') && rebrandCss.includes('.deck-arrow') && rebrandCss.includes('.deck-counter'));
   check('deck respects reduced motion (no auto-advance, no transition)', i18nSrc.includes("matchMedia('(prefers-reduced-motion: reduce)')") && rebrandCss.includes('.deck-track { transition: none; }'));
   check('deck skips hidden slides and refreshes when testimonials load', i18nSrc.includes('refreshDeck') && i18nSrc.includes('filter((s) => !s.hidden)') && i18nSrc.includes("typeof refreshDeck === 'function'"));
@@ -1704,7 +1899,7 @@ try {
   const laptopBuf = Buffer.from(laptopB64, 'base64');
   check('landing laptop photo is a transparent PNG (1000x661, RGBA) served by an endpoint', laptopBuf.length > 50000 && laptopBuf.readUInt32BE(0) === 0x89504e47 && laptopBuf.readUInt32BE(16) === 1000 && laptopBuf.readUInt32BE(20) === 661 && laptopBuf[25] === 6 && rebrandServerJs.includes("import LAPTOP_PNG from './lib/laptop-png.js'") && rebrandServerJs.includes("app.get('/api/laptop.png'"));
   check('deck auto-advance cannot stall on hover/focus (regression)', !i18nSrc.includes('hoverPause') && !i18nSrc.includes("addEventListener('mouseenter'") && !i18nSrc.includes("addEventListener('mouseleave'") && !i18nSrc.includes("addEventListener('focusin'") && !i18nSrc.includes("addEventListener('focusout'") && i18nSrc.includes('timer = setInterval(() => go(idx + 1), 6000)') && i18nSrc.includes("const restartAuto = () => { startAuto(); }"));
-  check('why slide is the delivery-evolution timeline (1995→Today, Shotak last and highlighted)', i18nSrc.includes('class="why-timeline"') && i18nSrc.includes('ليه شوتك؟') && i18nSrc.includes('Why Shotak?') && /1995[\s\S]*2000[\s\S]*2007[\s\S]*2009[\s\S]*2011[\s\S]*why-step now/.test(i18nSrc) && rebrandCss.includes('.why-timeline') && rebrandCss.includes('.why-step.now') && rebrandCss.includes('@media (max-width: 720px)') && !rebrandCss.includes('.why-grid') && !rebrandCss.includes('.why-card') && !i18nSrc.includes('why_wa_t') && !i18nSrc.includes('why_dr_t') && !i18nSrc.includes('why_usb_t') && !i18nSrc.includes("t('why_fix')"));
+  check('timeline is the delivery-evolution timeline (1995→Today, Shotak last and highlighted)', i18nSrc.includes('class="why-timeline"') && i18nSrc.includes('ليه شوتك؟') && i18nSrc.includes('Why Shotak?') && /1995[\s\S]*2005[\s\S]*2015[\s\S]*2020[\s\S]*2024[\s\S]*why-step now/.test(i18nSrc) && rebrandCss.includes('.why-timeline') && rebrandCss.includes('.why-step.now') && rebrandCss.includes('@media (max-width: 720px)') && !rebrandCss.includes('.why-grid') && !rebrandCss.includes('.why-card') && !i18nSrc.includes('why_wa_t') && !i18nSrc.includes('why_dr_t') && !i18nSrc.includes('why_usb_t') && !i18nSrc.includes("t('why_fix')"));
   // Mobile landing fixes (Rafiq: layout broken on phones, 2026-12-07):
   // the deck viewport height follows the active slide (no empty gap on
   // short slides), slides keep their natural height, and the height
@@ -1718,7 +1913,7 @@ try {
   // Phone widths (~360px): hero cards were 336px wide in a 328px content
   // column and got clipped; the single auth card is 520px max and fits
   // narrow phones; hero title min 44px is too big on small screens.
-  check('mobile landing fits 360px (hero cards flex, single auth card, hero title scales)', /\.mini-card\s*\{[^}]*flex:\s*1 1 0/.test(rebrandCss) && /\.auth-card\s*\{[^}]*max-width:\s*520px/.test(rebrandCss) && /\.hero h1\s*\{[^}]*clamp\(34px/.test(rebrandCss));
+  check('mobile landing fits 360px (hero polaroids flex, single auth card, hero title scales)', /\.polaroid\s*\{[^}]*flex:\s*1 1 0/.test(rebrandCss) && /\.auth-card\s*\{[^}]*max-width:\s*520px/.test(rebrandCss) && /\.hero h1\s*\{[^}]*clamp\(34px/.test(rebrandCss));
   // Single auth card, shown on demand (Rafiq, 2026-12-07): no auth form
   // is visible on load; one centered card holds both forms behind tabs,
   // and the CTAs / topbar sign-in choose which form is active.
@@ -1729,6 +1924,28 @@ try {
   check('landing testimonials come only from the public API (no invented quotes)', i18nSrc.includes("api('/api/testimonials')") && i18nSrc.includes('id="testi-sec" hidden') && i18nSrc.includes('d.testimonials.map'));
   check('public stats endpoint returns counts only (no personal data)', rebrandServerJs.includes("app.get('/api/stats'") && rebrandServerJs.includes('res.json({ galleries: galleries.length, photos: files.length })') && rebrandServerJs.includes("app.get('/api/testimonials'") && rebrandServerJs.includes('listRecentTestimonials(6)'));
   check('landing FAQ answers match real site behavior', i18nSrc.includes('٧ أو ٣٠ أو ٩٠ يوم') && i18nSrc.includes('٢٠٠ صورة') && i18nSrc.includes('٢٥ ميجا') && i18nSrc.includes('من غير أي اشتراك'));
+
+  // --- gallery rail + design + analytics + landing rebuild (2026-12-07) ---
+  const railMig = fs.readFileSync(new URL('../supabase/migration-2026-12-07-gallery-rail-design.sql', import.meta.url), 'utf8');
+  check('rail migration exists with the new gallery columns', ['show_event_date', 'guest_password_hash', 'show_snippets', 'allow_downloads', 'download_quality', 'download_pin', 'ai_index', 'cover_style', 'theme', 'grid_style'].every((c) => railMig.includes(c)) && railMig.includes('gallery_files') && railMig.includes('snippet') && railMig.includes("'share'"));
+  check('rail menu + sub-pages exist in the client (sharing/downloads/AI/design/analytics)', i18nSrc.includes('GD_MENU') && i18nSrc.includes('function renderRail') && i18nSrc.includes('function sharingPageHtml') && i18nSrc.includes('function downloadsPageHtml') && i18nSrc.includes('function aiPageHtml') && i18nSrc.includes('function coverPageHtml') && i18nSrc.includes('function fontPageHtml') && i18nSrc.includes('function themePageHtml') && i18nSrc.includes('function gridPageHtml') && i18nSrc.includes('function analyticsPageHtml') && i18nSrc.includes('gd-rail-menu-item'));
+  check('12 cover styles in server + client, CSS rules for every non-classic style', rebrandServerJs.includes("const COVER_STYLES = ['simple', 'middle', 'classic', 'story', 'line', 'frame', 'magazine', 'divider', 'borders', 'print', 'no-cover', 'classic2']") && ['simple', 'middle', 'classic', 'story', 'line', 'frame', 'magazine', 'divider', 'borders', 'print', 'no-cover', 'classic2'].every((s) => i18nSrc.includes("id: '" + s + "'")) && ['simple', 'middle', 'story', 'line', 'frame', 'magazine', 'divider', 'borders', 'print', 'no-cover', 'classic2'].every((s) => rebrandCss.includes('data-cover-style="' + s + '"')));
+  check('12 themes in server + client with matching palettes', ['cream', 'ink', 'sage', 'blush', 'slate', 'sand', 'rose', 'forest', 'ocean', 'plum', 'amber', 'charcoal'].every((t) => rebrandServerJs.includes(t + ': { bg:') && i18nSrc.includes(t + ': { bg:')) && i18nSrc.includes('function themeVars') && i18nSrc.includes('--pub-bg'));
+  check('13 cover fonts (8 original + 5 Pixells fonts) in server + client', rebrandServerJs.includes("'Libre Caslon Text'") && rebrandServerJs.includes("'Bebas Neue'") && rebrandServerJs.includes("'Forum'") && rebrandServerJs.includes("'Poppins'") && i18nSrc.includes('Libre Caslon Text') && i18nSrc.includes('Bebas Neue'));
+  check('grid style options (direction/size/spacing) in client + CSS', i18nSrc.includes('GRID_DIRECTIONS') && i18nSrc.includes('GRID_SIZES') && i18nSrc.includes('GRID_SPACINGS') && i18nSrc.includes('data-grid-dir') && rebrandCss.includes('.pubgrid[data-grid-dir="horizontal"]') && rebrandCss.includes('.pubgrid[data-grid-size="large"]') && rebrandCss.includes('.pubgrid[data-grid-size="very-small"]') && rebrandCss.includes('--pub-gap'));
+  check('AI search page: scan + faces + colors + rep picker in the client', i18nSrc.includes('function aiPageHtml') && i18nSrc.includes('function startAiScan') && i18nSrc.includes('function clusterFacesSmart') && i18nSrc.includes('function openRepPicker') && i18nSrc.includes('ai-faces') && i18nSrc.includes('ai-colors') && i18nSrc.includes('rep-modal') && rebrandCss.includes('.ai-face') && rebrandCss.includes('.ai-dot-') && rebrandCss.includes('.rep-grid'));
+  check('analytics page: 4 tabs + days filter + CSV in the client', i18nSrc.includes('function analyticsPageHtml') && i18nSrc.includes('function analyticsCsv') && i18nSrc.includes('an-csv') && i18nSrc.includes('an-days') && rebrandCss.includes('.an-cards') && rebrandCss.includes('.an-table'));
+  check('public gallery: face bar with selfie search + color chips, PIN modal, share, snippets', i18nSrc.includes('pub_face_search') && i18nSrc.includes('face-selfie') && i18nSrc.includes('face-colors') && i18nSrc.includes('function openPinModal') && i18nSrc.includes('function startZipDownload') && i18nSrc.includes('function downloadSinglePhoto') && i18nSrc.includes('id="share-btn"') && i18nSrc.includes('function loadSnippets') && rebrandCss.includes('.pub-snip-grid') && rebrandCss.includes('.face-color-chip'));
+  check('landing rebuild: hero polaroids, Middle East showcase, timeline, trusted photographers', i18nSrc.includes('class="hero-photos"') && i18nSrc.includes('class="polaroid p1"') && i18nSrc.includes("sessionImg(SHOW_PHOTOS[0]") && i18nSrc.includes('class="me-showcase reveal"') && i18nSrc.includes('land_me_title') && i18nSrc.includes('class="timeline reveal"') && i18nSrc.includes('land_timeline_title') && i18nSrc.includes('class="trusted reveal"') && i18nSrc.includes("api('/api/photographers')") && rebrandCss.includes('.polaroid') && rebrandCss.includes('.me-showcase') && rebrandCss.includes('.trusted-row') && rebrandCss.includes('body.landing .topbar'));
+  check('dark landing nav is scoped to body.landing (other pages keep the light nav)', rebrandCss.includes("body.landing .topbar { background: rgba(43, 33, 24, .94)") && i18nSrc.includes("classList.add('landing')") && i18nSrc.includes("classList.remove('landing')"));
+  // Responsive: the rail becomes a drawer, sub-pages and the design
+  // preview stack vertically, tables scroll instead of overflowing.
+  check('responsive: rail drawer on phones (≤720px, translate + .open)', rebrandCss.includes('@media (max-width: 720px)') && /\.dash-side\s*\{[^}]*position:\s*fixed/.test(rebrandCss) && rebrandCss.includes('.dash-side.open'));
+  check('responsive: design layout stacks with the preview on top (order -1)', /\.ds-layout\s*\{[^}]*flex-direction:\s*column/.test(rebrandCss) && /\.ds-preview-col\s*\{[^}]*order:\s*-1/.test(rebrandCss));
+  check('responsive: sub-page cards, analytics toolbar and tables fit phones', rebrandCss.includes('.gd-sub-block { padding: 16px; }') && /\.an-toolbar\s*\{[^}]*flex-direction:\s*column/.test(rebrandCss) && rebrandCss.includes('.an-table-wrap { overflow-x: auto;') && rebrandCss.includes('.polaroid { flex: 1 1 0;'));
+  check('responsive: no fixed pixel widths on the new sub-page rows (flex + min-width 0)', !/\.gd-link-row input\s*\{[^}]*width:\s*\d+px/.test(rebrandCss) && rebrandCss.includes('.gd-link-row input { flex: 1 1 auto; min-width: 0;') && rebrandCss.includes('.gd-pw-form input { flex: 1 1 140px; min-width: 0;'));
+  check('responsive: modals fit the screen with scrolling (max-height + overflow)', /\.gal-modal\s*\{[^}]*max-height:\s*calc\(100vh - 32px\)[^}]*overflow-y:\s*auto/.test(rebrandCss));
+  check('responsive: split cover styles stack on phones (story 1fr, frame/borders inset)', /\.pub-hero\[data-cover-style="story"\]\s*\{[^}]*grid-template-columns:\s*1fr/.test(rebrandCss) && rebrandCss.includes('.pub-hero[data-cover-style="frame"] .pub-hero-bg { inset: 12px; }'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

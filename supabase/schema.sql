@@ -39,6 +39,31 @@ create table if not exists galleries (
   album_pick_limit integer check (album_pick_limit is null or (album_pick_limit between 1 and 500)),
   event_date date,
   published boolean not null default true,
+  -- Sharing & privacy (rail panels).
+  show_event_date boolean not null default true,
+  guest_password_hash text,
+  show_snippets boolean not null default false,
+  -- Downloads.
+  allow_downloads boolean not null default true,
+  allow_zip boolean not null default true,
+  allow_single boolean not null default true,
+  download_quality text not null default 'original',
+  download_pin_enabled boolean not null default false,
+  download_pin text,
+  pin_for_zip boolean not null default true,
+  pin_for_single boolean not null default true,
+  pin_for_client boolean not null default false,
+  download_limit_enabled boolean not null default false,
+  download_limit integer,
+  -- AI search (owner-scanned face index; descriptors stay server-side).
+  ai_search_enabled boolean not null default true,
+  face_login_enabled boolean not null default false,
+  ai_index jsonb,
+  -- Design: cover style, focal point, theme, grid style.
+  cover_style text not null default 'classic',
+  cover_focal text,
+  theme text not null default 'cream',
+  grid_style jsonb,
   created_at timestamptz not null default now()
 );
 
@@ -49,6 +74,7 @@ create table if not exists gallery_files (
   filename text not null,
   size_bytes integer not null,
   section_id bigint references gallery_sections(id) on delete set null,
+  snippet boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -89,11 +115,12 @@ create table if not exists gallery_album_picks (
 );
 
 -- Activity events for the photographer's in-app notifications:
--- 'open' (gallery unlocked), 'download' (single photo), 'zip' (ZIP-all).
+-- 'open' (gallery unlocked), 'download' (single photo), 'zip' (ZIP-all),
+-- 'share' (visitor shared the gallery link).
 create table if not exists gallery_events (
   id bigint generated always as identity primary key,
   gallery_id bigint not null references galleries(id) on delete cascade,
-  type text not null check (type in ('open', 'download', 'zip')),
+  type text not null check (type in ('open', 'download', 'zip', 'share')),
   file_id bigint references gallery_files(id) on delete cascade,
   client_ref text,
   created_at timestamptz not null default now()

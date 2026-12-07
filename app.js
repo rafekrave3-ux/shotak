@@ -69,7 +69,7 @@ const db = createDb();
 const storage = createStorage();
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 
 // ---- tiny in-memory rate limit (200 req / 60 s per IP on /api) ----
@@ -125,9 +125,97 @@ function publicPhotographer(p) {
 // Cover title fonts: curated elegant English fonts for the couple names
 // on the gallery cover. The client picker shows each name in its own font;
 // the server only accepts names from this allowlist.
-const COVER_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Great Vibes', 'Marcellus', 'Cinzel', 'EB Garamond', 'Libre Baskerville', 'Montserrat'];
+const COVER_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Great Vibes', 'Marcellus', 'Cinzel', 'EB Garamond', 'Libre Baskerville', 'Montserrat', 'Libre Caslon Text', 'Archivo Narrow', 'Bebas Neue', 'Forum', 'Poppins'];
 const DEFAULT_COVER_FONT = 'Playfair Display';
 function validCoverFont(v) { return typeof v === 'string' && COVER_FONTS.includes(v); }
+
+// Cover styles (Pixells design tab): 12 styles for the public hero.
+// Validated server-side; the client renders the same list.
+const COVER_STYLES = ['simple', 'middle', 'classic', 'story', 'line', 'frame', 'magazine', 'divider', 'borders', 'print', 'no-cover', 'classic2'];
+const DEFAULT_COVER_STYLE = 'classic';
+function validCoverStyle(v) { return typeof v === 'string' && COVER_STYLES.includes(v); }
+// Gallery themes: named palettes (bg / surface / ink / accent). The
+// public gallery applies them live via CSS vars on the .pub root.
+const THEMES = {
+  cream: { bg: '#f7f2ea', surface: '#fdfaf3', ink: '#2b2118', accent: '#b08d57' },
+  ink: { bg: '#2b2118', surface: '#3a2d20', ink: '#f7f2ea', accent: '#c9a86f' },
+  sage: { bg: '#eef0e6', surface: '#f8f9f2', ink: '#2c3325', accent: '#7d8b6a' },
+  blush: { bg: '#f9efe9', surface: '#fdf8f3', ink: '#3d2723', accent: '#b76e5a' },
+  slate: { bg: '#e9edf1', surface: '#f6f8fa', ink: '#232c33', accent: '#5b7a99' },
+  sand: { bg: '#f1e8d8', surface: '#faf5ea', ink: '#33291c', accent: '#a9803e' },
+  rose: { bg: '#f7ecec', surface: '#fdf6f6', ink: '#3a2326', accent: '#a85d6e' },
+  forest: { bg: '#e9efe7', surface: '#f4f7f2', ink: '#22301f', accent: '#4f7a4a' },
+  ocean: { bg: '#e6eef4', surface: '#f2f7fa', ink: '#1e2c38', accent: '#3f7ea6' },
+  plum: { bg: '#f0e9f0', surface: '#f8f3f8', ink: '#2e2230', accent: '#7a5a8a' },
+  amber: { bg: '#f8f0dd', surface: '#fdf8ec', ink: '#33270f', accent: '#b07d2a' },
+  charcoal: { bg: '#e8e8e8', surface: '#f5f5f5', ink: '#1c1c1c', accent: '#6b6b6b' },
+};
+const DEFAULT_THEME = 'cream';
+function validTheme(v) { return typeof v === 'string' && Object.prototype.hasOwnProperty.call(THEMES, v); }
+// Grid styles (Pixells design tab): direction + tile size + spacing.
+// Validated server-side; stored as JSON in galleries.grid_style.
+const GRID_DIRECTIONS = ['vertical', 'horizontal'];
+const GRID_SIZES = ['large', 'normal', 'very-small'];
+const GRID_SPACINGS = ['small', 'medium', 'large', 'very-large'];
+const DEFAULT_GRID_STYLE = { direction: 'vertical', size: 'normal', spacing: 'medium' };
+function validGridStyle(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+    && GRID_DIRECTIONS.includes(v.direction) && GRID_SIZES.includes(v.size) && GRID_SPACINGS.includes(v.spacing);
+}
+function cleanGridStyle(v) {
+  if (!validGridStyle(v)) return false;
+  return { direction: v.direction, size: v.size, spacing: v.spacing };
+}
+// Download quality (Pixells downloads tab): original, or web sizes.
+const DOWNLOAD_QUALITIES = ['original', 'web1080', 'web2048'];
+const WEB_SIZE = { web1080: 1080, web2048: 2048 };
+function validDownloadQuality(v) { return typeof v === 'string' && DOWNLOAD_QUALITIES.includes(v); }
+function webFileName(name) { return String(name).replace(/\.[^.]+$/, '') + '.jpg'; }
+// Cover focal point: "50% 35%" — where the cover photo centers.
+function cleanCoverFocal(v) {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string') return false;
+  const m = v.trim().match(/^(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/);
+  if (!m || Number(m[1]) > 100 || Number(m[2]) > 100) return false;
+  return `${Number(m[1])}% ${Number(m[2])}%`;
+}
+// The owner's AI face index (scanned on the photographer's device):
+// faces with descriptors + rep photo + per-photo boxes, and a dominant
+// color per photo. Validated shape; the client never sends descriptors
+// it did not compute. Descriptors are NEVER returned to clients.
+function validAiIndex(v) {
+  if (v == null) return true; // null clears the index
+  if (typeof v !== 'object' || Array.isArray(v)) return false;
+  if (!Array.isArray(v.faces) || v.faces.length > 500) return false;
+  for (const f of v.faces) {
+    if (!f || typeof f !== 'object') return false;
+    if (typeof f.id !== 'string' || !f.id) return false;
+    if (!Array.isArray(f.fileIds)) return false;
+    if (f.descriptor !== undefined && (!Array.isArray(f.descriptor) || f.descriptor.length !== 128)) return false;
+    if (f.repThumb !== undefined && typeof f.repThumb !== 'string') return false;
+    if (f.repThumb && f.repThumb.length > 100000) return false;
+  }
+  if (v.colors !== undefined && (typeof v.colors !== 'object' || Array.isArray(v.colors))) return false;
+  return true;
+}
+function cleanAiIndex(v) {
+  if (v == null) return null;
+  return {
+    v: 1,
+    scannedAt: typeof v.scannedAt === 'string' ? v.scannedAt : new Date().toISOString(),
+    photoCount: typeof v.photoCount === 'number' ? v.photoCount : 0,
+    faces: v.faces.map((f) => ({
+      id: String(f.id),
+      repFileId: f.repFileId == null ? null : Number(f.repFileId),
+      repBox: (f.repBox && typeof f.repBox === 'object') ? { x: Number(f.repBox.x) || 0, y: Number(f.repBox.y) || 0, w: Number(f.repBox.w) || 0, h: Number(f.repBox.h) || 0 } : null,
+      repThumb: typeof f.repThumb === 'string' ? f.repThumb : null,
+      descriptor: Array.isArray(f.descriptor) ? f.descriptor.map((n) => Math.round(Number(n) * 1000) / 1000) : null,
+      fileIds: f.fileIds.map((n) => Number(n)).filter((n) => Number.isFinite(n)),
+      boxes: (f.boxes && typeof f.boxes === 'object') ? f.boxes : {},
+    })),
+    colors: (v.colors && typeof v.colors === 'object') ? v.colors : {},
+  };
+}
 
 // Bride / groom name: null = empty/clear, false = invalid (not a string,
 // or longer than 100 chars after trimming), otherwise the trimmed name.
@@ -503,6 +591,123 @@ function coverFileFor(gallery, files) {
   return files.find((f) => f.id === Number(gallery.cover_file_id)) || files[0] || null;
 }
 
+// Gallery settings with defaults: rows created before a migration (or
+// on the local driver) lack the new columns — every read fills the
+// defaults so the public page and the owner rail never see undefined.
+// Never includes secrets (no password hash, no download PIN).
+function gallerySettings(g) {
+  return {
+    show_event_date: g.show_event_date !== false,
+    guest_password_set: !!g.guest_password_hash,
+    show_snippets: g.show_snippets === true,
+    allow_downloads: g.allow_downloads !== false,
+    allow_zip: g.allow_zip !== false,
+    allow_single: g.allow_single !== false,
+    download_quality: validDownloadQuality(g.download_quality) ? g.download_quality : 'original',
+    download_pin_enabled: g.download_pin_enabled === true,
+    pin_for_zip: g.pin_for_zip !== false,
+    pin_for_single: g.pin_for_single !== false,
+    pin_for_client: g.pin_for_client === true,
+    download_limit_enabled: g.download_limit_enabled === true,
+    download_limit: (typeof g.download_limit === 'number' && g.download_limit >= 1 && g.download_limit <= 500) ? g.download_limit : null,
+    ai_search_enabled: g.ai_search_enabled !== false,
+    face_login_enabled: g.face_login_enabled === true,
+    cover_style: validCoverStyle(g.cover_style) ? g.cover_style : DEFAULT_COVER_STYLE,
+    cover_focal: typeof g.cover_focal === 'string' ? g.cover_focal : null,
+    theme: validTheme(g.theme) ? g.theme : DEFAULT_THEME,
+    grid_style: validGridStyle(g.grid_style) ? g.grid_style : DEFAULT_GRID_STYLE,
+  };
+}
+// The public-safe AI index: faces with rep thumb + counts + file ids,
+// colors per file — NEVER the descriptors (those stay server-side).
+function publicAiIndex(g) {
+  const idx = g.ai_index;
+  if (!idx || typeof idx !== 'object' || !Array.isArray(idx.faces)) return null;
+  return {
+    scannedAt: idx.scannedAt || null,
+    photoCount: idx.photoCount || 0,
+    faces: idx.faces.map((f) => ({ id: f.id, thumb: f.repThumb || null, count: (f.fileIds || []).length, fileIds: (f.fileIds || []).map(Number) })),
+    colors: (idx.colors && typeof idx.colors === 'object') ? idx.colors : {},
+  };
+}
+// The owner-safe AI index: everything the rail needs (rep photo, boxes
+// per photo, colors) — still no descriptors; matching happens server-side.
+function ownerAiIndex(g) {
+  const pub = publicAiIndex(g);
+  if (!pub) return null;
+  const idx = g.ai_index;
+  return {
+    ...pub,
+    faces: idx.faces.map((f, i) => ({
+      ...pub.faces[i],
+      repFileId: f.repFileId ?? null,
+      repBox: f.repBox || null,
+      boxes: (f.boxes && typeof f.boxes === 'object') ? f.boxes : {},
+    })),
+  };
+}
+// Face matching (selfie search + face login): Euclidean distance
+// between 128-d descriptors; < 0.6 is the same person (the same
+// threshold the on-device clustering uses).
+function faceDistance(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return Infinity;
+  let s = 0;
+  for (let i = 0; i < a.length; i++) {
+    const d = Number(a[i]) - Number(b[i]);
+    if (!Number.isFinite(d)) return Infinity;
+    s += d * d;
+  }
+  return Math.sqrt(s);
+}
+function matchFaceDescriptor(gallery, descriptor) {
+  const idx = gallery.ai_index;
+  if (!idx || !Array.isArray(idx.faces)) return null;
+  if (!Array.isArray(descriptor) || descriptor.length !== 128) return null;
+  for (const f of idx.faces) {
+    if (!Array.isArray(f.descriptor) || f.descriptor.length !== 128) continue;
+    if (faceDistance(descriptor, f.descriptor) < 0.6) return f;
+  }
+  return null;
+}
+
+// Web-size downloads (Pixells downloads tab): 1080px / 2048px JPEGs,
+// generated lazily from the original and cached in R2 like thumbs
+// (same prefix, so expiry cleanup and prefix deletes cover them).
+const WEB_QUALITY = 82;
+function webKeyFor(file, size) {
+  return `shotak/galleries/${file.gallery_id}/web/${size}/${file.id}.jpg`;
+}
+async function webSizeBuffer(file, size) {
+  const key = webKeyFor(file, size);
+  const head = await storage.headObject(key).catch(() => ({ exists: false, size: 0 }));
+  if (head.exists) {
+    const obj = await storage.getObject(key);
+    const chunks = [];
+    for await (const chunk of obj.stream) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  }
+  const orig = await storage.getObject(file.r2_key);
+  const chunks = [];
+  for await (const chunk of orig.stream) chunks.push(chunk);
+  const buf = Buffer.concat(chunks);
+  const out = await sharp(buf).rotate().resize({ width: size, withoutEnlargement: true }).jpeg({ quality: WEB_QUALITY }).toBuffer();
+  await storage.putObject(key, out, 'image/jpeg').catch(() => {});
+  return out;
+}
+async function streamWebSize(req, res, file, size) {
+  try {
+    const buf = await webSizeBuffer(file, size);
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Length', buf.length);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(webFileName(file.filename))}`);
+    return res.end(buf);
+  } catch (err) {
+    console.error('web size failed, serving original', file.id, err?.message || err);
+    return streamStoredFile(req, res, file, `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
+  }
+}
+
 // Public gallery lookup: 404 unknown, expired, or unpublished. Never
 // leaks the file list or the password hash. An expired gallery is
 // deleted in the background (files verified gone from the cloud
@@ -618,6 +823,41 @@ async function loadTokenGallery(req, res) {
     return null;
   }
   return gallery;
+}
+// The access level of the caller's gallery token ('client' | 'guest'),
+// or false when the token is missing/invalid.
+function tokenLevelFor(gallery, req) {
+  return verifyGalleryToken(gallery.code, galleryTokenFrom(req), SECRET);
+}
+
+// Download gate (Pixells downloads tab): who may download, in what
+// quality, behind which PIN, within which limit. Returns null when the
+// download is allowed, or {status, error} to send. `kind` is 'zip' or
+// 'single'. `fileCount` is the gallery's photo count — a ZIP consumes
+// the whole allowance at once. The PIN: guests may download only with
+// the PIN (when enabled for that kind); clients download freely unless
+// pin_for_client is on, in which case they need the PIN too.
+async function downloadGate(gallery, level, kind, pin, clientRef, fileCount) {
+  const s = gallerySettings(gallery);
+  if (!s.allow_downloads) return { status: 403, error: 'downloads are disabled for this gallery' };
+  if (kind === 'zip' && !s.allow_zip) return { status: 403, error: 'whole-gallery downloads are disabled' };
+  if (kind === 'single' && !s.allow_single) return { status: 403, error: 'single-photo downloads are disabled' };
+  const pinNeeded = s.download_pin_enabled && ((kind === 'zip' && s.pin_for_zip) || (kind === 'single' && s.pin_for_single));
+  if (pinNeeded) {
+    const needPin = level === 'guest' || s.pin_for_client;
+    if (needPin && (!pin || String(pin) !== String(gallery.download_pin || ''))) {
+      return { status: 403, error: 'download PIN required' };
+    }
+  } else if (level !== 'client') {
+    return { status: 403, error: 'downloads need the client password' };
+  }
+  if (s.download_limit_enabled && s.download_limit != null) {
+    if (!validClientRef(clientRef)) return { status: 403, error: 'client reference required' };
+    const used = await db.countDownloadsByClient(gallery.id, clientRef, fileCount);
+    const cost = kind === 'zip' ? Math.max(1, Number(fileCount) || 0) : 1;
+    if (used + cost > s.download_limit) return { status: 403, error: 'download limit reached' };
+  }
+  return null;
 }
 
 // Fire-and-forget activity log — a logging failure must never break the
@@ -989,8 +1229,11 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     album_pick_limit: gallery.album_pick_limit ?? null,
     slug: slug ?? null,
     link: publicGalleryLink({ ...gallery, slug }),
+    settings: gallerySettings(gallery),
+    download_pin: gallery.download_pin ?? null,
+    ai_index: ownerAiIndex(gallery),
     sections: sections.map((s) => ({ id: s.id, title: s.title, sort_order: s.sort_order })),
-    files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at, section_id: f.section_id ?? null })),
+    files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at, section_id: f.section_id ?? null, snippet: f.snippet === true })),
   });
 }));
 
@@ -1003,7 +1246,13 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
 app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  const { title, bride_name, groom_name, album_pick_limit, event_date, published, password } = req.body || {};
+  const { title, bride_name, groom_name, album_pick_limit, event_date, published, password,
+    show_event_date, guest_password, show_snippets,
+    allow_downloads, allow_zip, allow_single, download_quality,
+    download_pin_enabled, download_pin, pin_for_zip, pin_for_single, pin_for_client,
+    download_limit_enabled, download_limit,
+    ai_search_enabled, face_login_enabled, ai_index,
+    cover_style, cover_focal, theme, grid_style } = req.body || {};
   const patch = {};
   if (title !== undefined) {
     if (!title || String(title).trim().length < 1 || String(title).length > 100) {
@@ -1041,6 +1290,90 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     }
     patch.password_hash = hashPassword(String(password));
   }
+  // ---- Sharing & privacy (rail) ----
+  if (show_event_date !== undefined) {
+    if (typeof show_event_date !== 'boolean') return res.status(400).json({ error: 'show_event_date must be a boolean' });
+    patch.show_event_date = show_event_date;
+  }
+  if (guest_password !== undefined) {
+    if (guest_password == null || guest_password === '') {
+      patch.guest_password_hash = null;
+    } else if (String(guest_password).length < 4 || String(guest_password).length > 32) {
+      return res.status(400).json({ error: 'guest password must be 4-32 characters' });
+    } else {
+      patch.guest_password_hash = hashPassword(String(guest_password));
+    }
+  }
+  if (show_snippets !== undefined) {
+    if (typeof show_snippets !== 'boolean') return res.status(400).json({ error: 'show_snippets must be a boolean' });
+    patch.show_snippets = show_snippets;
+  }
+  // ---- Downloads (rail) ----
+  for (const [key, val] of [['allow_downloads', allow_downloads], ['allow_zip', allow_zip], ['allow_single', allow_single], ['download_pin_enabled', download_pin_enabled], ['pin_for_zip', pin_for_zip], ['pin_for_single', pin_for_single], ['pin_for_client', pin_for_client], ['download_limit_enabled', download_limit_enabled]]) {
+    if (val !== undefined) {
+      if (typeof val !== 'boolean') return res.status(400).json({ error: `${key} must be a boolean` });
+      patch[key] = val;
+    }
+  }
+  if (download_quality !== undefined) {
+    if (!validDownloadQuality(download_quality)) return res.status(400).json({ error: 'download_quality must be original, web1080 or web2048' });
+    patch.download_quality = download_quality;
+  }
+  if (download_pin !== undefined) {
+    if (download_pin == null || download_pin === '') {
+      patch.download_pin = null;
+    } else if (!/^\d{4}$/.test(String(download_pin))) {
+      return res.status(400).json({ error: 'download PIN must be 4 digits' });
+    } else {
+      patch.download_pin = String(download_pin);
+    }
+  }
+  if (download_limit !== undefined) {
+    if (download_limit == null || download_limit === '') {
+      patch.download_limit = null;
+    } else if (!Number.isInteger(download_limit) || download_limit < 1 || download_limit > 500) {
+      return res.status(400).json({ error: 'download_limit must be 1-500 (or empty for unlimited)' });
+    } else {
+      patch.download_limit = download_limit;
+    }
+  }
+  // Enabling the PIN without providing one generates a random 4-digit
+  // PIN and returns it — the owner is the only one who ever sees it.
+  if (download_pin_enabled === true && download_pin === undefined && !gallery.download_pin) {
+    patch.download_pin = String(1000 + Math.floor(Math.random() * 9000));
+  }
+  // ---- AI search (rail) ----
+  if (ai_search_enabled !== undefined) {
+    if (typeof ai_search_enabled !== 'boolean') return res.status(400).json({ error: 'ai_search_enabled must be a boolean' });
+    patch.ai_search_enabled = ai_search_enabled;
+  }
+  if (face_login_enabled !== undefined) {
+    if (typeof face_login_enabled !== 'boolean') return res.status(400).json({ error: 'face_login_enabled must be a boolean' });
+    patch.face_login_enabled = face_login_enabled;
+  }
+  if (ai_index !== undefined) {
+    if (!validAiIndex(ai_index)) return res.status(400).json({ error: 'ai_index is not a valid face index' });
+    patch.ai_index = cleanAiIndex(ai_index);
+  }
+  // ---- Design (rail) ----
+  if (cover_style !== undefined) {
+    if (!validCoverStyle(cover_style)) return res.status(400).json({ error: 'unknown cover style' });
+    patch.cover_style = cover_style;
+  }
+  if (cover_focal !== undefined) {
+    const v = cleanCoverFocal(cover_focal);
+    if (v === false) return res.status(400).json({ error: 'cover_focal must be "X% Y%"' });
+    patch.cover_focal = v;
+  }
+  if (theme !== undefined) {
+    if (!validTheme(theme)) return res.status(400).json({ error: 'unknown theme' });
+    patch.theme = theme;
+  }
+  if (grid_style !== undefined) {
+    const v = cleanGridStyle(grid_style);
+    if (v === false) return res.status(400).json({ error: 'grid_style is not valid' });
+    patch.grid_style = v;
+  }
   if (!Object.keys(patch).length) {
     return res.status(400).json({ error: 'nothing to update' });
   }
@@ -1056,6 +1389,9 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     cover_font: updated.cover_font || DEFAULT_COVER_FONT,
     album_pick_limit: updated.album_pick_limit ?? null,
     slug: slug ?? null,
+    settings: gallerySettings(updated),
+    download_pin: updated.download_pin ?? null,
+    ai_index: ownerAiIndex(updated),
   });
 }));
 
@@ -1160,6 +1496,30 @@ app.patch('/api/galleries/:id/photos/:fileId/section', requireAuth, ah(async (re
     throw err;
   }
   res.json({ id: updated.id, section_id: updated.section_id ?? null });
+}));
+
+// Snippet photos: the few photos shown before the password when
+// show_snippets is on (max 6 — a teaser, not the gallery). Owner only.
+app.patch('/api/galleries/:id/photos/:fileId/snippet', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const file = await db.getGalleryFile(req.params.fileId);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(404).json({ error: 'photo not found' });
+  }
+  const snippet = req.body?.snippet === true;
+  if (snippet && !file.snippet) {
+    const count = await db.countSnippets(gallery.id);
+    if (count >= 6) return res.status(400).json({ error: 'at most 6 snippet photos' });
+  }
+  let updated;
+  try {
+    updated = await db.setGalleryFileSnippet(file.id, snippet);
+  } catch (err) {
+    if (/missing \(run the migration\)/.test(err.message)) return res.status(503).json({ error: 'snippets are not available yet' });
+    throw err;
+  }
+  res.json({ id: updated.id, snippet: updated.snippet === true });
 }));
 
 app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
@@ -1328,6 +1688,9 @@ app.get('/api/g/:code', ah(async (req, res) => {
     cover_file_id: gallery.cover_file_id ?? null,
     cover_url: cover ? `/api/g/${gallery.slug || gallery.code}/cover` : null,
     expires_at: gallery.expires_at, fileCount: files.length,
+    event_date: gallery.event_date ?? null,
+    settings: gallerySettings(gallery),
+    ai_index: publicAiIndex(gallery),
   });
 }));
 
@@ -1344,17 +1707,52 @@ app.get('/api/g/:code/cover', ah(async (req, res) => {
   return streamThumbnail(req, res, cover, { noOriginalFallback: true });
 }));
 
+// Snippet photos: the teaser shown before the password when the
+// photographer turned show_snippets on. Public, no token — only the
+// flagged photos' thumbnails, never the originals.
+app.get('/api/g/:code/snippets', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  if (!gallerySettings(gallery).show_snippets) return res.json({ snippets: [] });
+  const files = await db.listSnippetFiles(gallery.id);
+  res.json({ snippets: files.map((f) => ({ id: f.id, url: `/api/g/${gallery.slug || gallery.code}/snippet/${f.id}` })) });
+}));
+app.get('/api/g/:code/snippet/:fileId', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  if (!gallerySettings(gallery).show_snippets) return res.status(404).json({ error: 'snippets are disabled' });
+  const file = await db.getGalleryFile(req.params.fileId);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id) || !file.snippet) {
+    return res.status(404).json({ error: 'photo not found' });
+  }
+  return streamThumbnail(req, res, file, { noOriginalFallback: true });
+}));
+
 app.post('/api/g/:code/unlock', ah(async (req, res) => {
   const gallery = await loadPublicGallery(req.params.code, res);
   if (!gallery) return;
-  if (!checkPassword(String(req.body?.password || ''), gallery.password_hash)) {
+  const settings = gallerySettings(gallery);
+  const pw = String(req.body?.password || '');
+  let level = null;
+  if (pw && checkPassword(pw, gallery.password_hash)) {
+    level = 'client';
+  } else if (pw && gallery.guest_password_hash && checkPassword(pw, gallery.guest_password_hash)) {
+    level = 'guest';
+  } else if (settings.face_login_enabled && req.body?.face_descriptor) {
+    // Face login: a selfie whose descriptor matches a scanned person
+    // unlocks as a guest (view + favorites, no downloads).
+    if (matchFaceDescriptor(gallery, req.body.face_descriptor)) level = 'guest';
+  }
+  if (!level) {
     return res.status(401).json({ error: 'wrong password' });
   }
-  const token = issueGalleryToken(gallery.code, SECRET);
+  const token = issueGalleryToken(gallery.code, SECRET, level);
   fireEvent(gallery.id, 'open', null, validClientRef(req.body?.client_ref) ? req.body.client_ref : null);
   const files = await db.listGalleryFiles(gallery.id);
   res.json({
-    token,
+    token, level,
+    settings,
+    ai_index: publicAiIndex(gallery),
     cover_file_id: gallery.cover_file_id ?? null,
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     album_pick_limit: gallery.album_pick_limit ?? null,
@@ -1369,7 +1767,8 @@ app.post('/api/g/:code/unlock', ah(async (req, res) => {
 app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   const gallery = await loadPublicGallery(req.params.code, res);
   if (!gallery) return;
-  if (!verifyGalleryToken(gallery.code, req.query.token, SECRET)) {
+  const level = tokenLevelFor(gallery, req);
+  if (!level) {
     return res.status(401).json({ error: 'access token required' });
   }
   const file = await db.getGalleryFile(req.params.fileId);
@@ -1387,7 +1786,17 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   if (req.query.direct === '1') {
     return streamStoredFile(req, res, file, `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
   }
-  fireEvent(gallery.id, 'download', file.id, null);
+  // A real download: the downloads tab decides who may download, in
+  // what quality, behind which PIN, within which limit.
+  const clientRef = validClientRef(req.query.ref) ? req.query.ref : null;
+  const files = await db.listGalleryFiles(gallery.id);
+  const gate = await downloadGate(gallery, level, 'single', req.query.pin, clientRef, files.length);
+  if (gate) return res.status(gate.status).json({ error: gate.error });
+  fireEvent(gallery.id, 'download', file.id, clientRef);
+  const quality = gallerySettings(gallery).download_quality;
+  if (quality !== 'original' && WEB_SIZE[quality]) {
+    return streamWebSize(req, res, file, WEB_SIZE[quality]);
+  }
   const url = await storage.presignedUrl(file.r2_key, 900, { ResponseContentDisposition: disposition }).catch(() => null);
   if (url) return res.redirect(url);
   return streamStoredFile(req, res, file, disposition);
@@ -1399,8 +1808,10 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
 // batches and append them as they land. Shared by the public
 // download (gallery token) and the owner download (signed in).
 // `log` fires the 'zip' activity event — only for client downloads;
-// the owner's own download is not client activity.
-async function streamGalleryZip(res, gallery, log) {
+// the owner's own download is not client activity. `quality` is the
+// downloads-tab quality: 'original' or a web size (the ZIP then holds
+// web-size JPEGs instead of originals).
+async function streamGalleryZip(res, gallery, log, { quality = 'original', clientRef = null } = {}) {
   const files = await db.listGalleryFiles(gallery.id);
   // HEAD checks run 8 at a time (was: one by one, a round-trip per
   // photo before the ZIP even started).
@@ -1412,21 +1823,28 @@ async function streamGalleryZip(res, gallery, log) {
     res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
     return;
   }
-  if (log) fireEvent(gallery.id, 'zip', null, null);
+  if (log) fireEvent(gallery.id, 'zip', null, clientRef);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="shotak-${gallery.code}.zip"`);
-  res.setHeader('X-Total-Bytes', String(totalBytes));
+  if (quality === 'original') res.setHeader('X-Total-Bytes', String(totalBytes));
   res.setHeader('X-File-Count', String(files.length));
   const archive = archiver('zip', { zlib: { level: 1 } }); // store-ish: photos are already compressed
   archive.on('error', (err) => { console.error(err); if (!res.headersSent) res.status(500).end(); else res.end(); });
   archive.pipe(res);
   // Originals are fetched in small parallel batches of 4 and appended
   // as each batch lands (was: one fetch at a time). Streams are lazy —
-  // only the batch in flight holds open R2 streams.
+  // only the batch in flight holds open R2 streams. Web quality
+  // fetches the cached web-size JPEGs instead (buffers, not streams).
+  const webSize = quality !== 'original' ? WEB_SIZE[quality] : null;
   for (let i = 0; i < files.length; i += 4) {
     const batch = files.slice(i, i + 4);
-    const objs = await Promise.all(batch.map((f) => storage.getObject(f.r2_key)));
-    for (let j = 0; j < batch.length; j++) archive.append(objs[j].stream, { name: batch[j].filename });
+    if (webSize) {
+      const bufs = await Promise.all(batch.map((f) => webSizeBuffer(f, webSize)));
+      for (let j = 0; j < batch.length; j++) archive.append(bufs[j], { name: webFileName(batch[j].filename) });
+    } else {
+      const objs = await Promise.all(batch.map((f) => storage.getObject(f.r2_key)));
+      for (let j = 0; j < batch.length; j++) archive.append(objs[j].stream, { name: batch[j].filename });
+    }
   }
   await archive.finalize();
 }
@@ -1437,10 +1855,59 @@ async function streamGalleryZip(res, gallery, log) {
 app.get('/api/g/:code/zip', ah(async (req, res) => {
   const gallery = await loadPublicGallery(req.params.code, res);
   if (!gallery) return;
-  if (!verifyGalleryToken(gallery.code, req.query.token, SECRET)) {
+  const level = tokenLevelFor(gallery, req);
+  if (!level) {
     return res.status(401).json({ error: 'access token required' });
   }
-  await streamGalleryZip(res, gallery, true);
+  const clientRef = validClientRef(req.query.ref) ? req.query.ref : null;
+  const files = await db.listGalleryFiles(gallery.id);
+  const gate = await downloadGate(gallery, level, 'zip', req.query.pin, clientRef, files.length);
+  if (gate) return res.status(gate.status).json({ error: gate.error });
+  await streamGalleryZip(res, gallery, true, { quality: gallerySettings(gallery).download_quality, clientRef });
+}));
+
+// Check whether a download is allowed (PIN / limits) without starting
+// it — the client verifies the PIN before navigating to the ZIP link,
+// so a wrong PIN shows a friendly error instead of a JSON error page.
+// Returns the remaining download allowance when a limit is set.
+app.get('/api/g/:code/download-check', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  const level = tokenLevelFor(gallery, req);
+  if (!level) return res.status(401).json({ error: 'access token required' });
+  const kind = req.query.kind === 'single' ? 'single' : 'zip';
+  const clientRef = validClientRef(req.query.ref) ? req.query.ref : null;
+  const files = await db.listGalleryFiles(gallery.id);
+  const gate = await downloadGate(gallery, level, kind, req.query.pin, clientRef, files.length);
+  if (gate) return res.status(gate.status).json({ error: gate.error });
+  const s = gallerySettings(gallery);
+  let remaining = null;
+  if (s.download_limit_enabled && s.download_limit != null && clientRef) {
+    const used = await db.countDownloadsByClient(gallery.id, clientRef, files.length);
+    remaining = Math.max(0, s.download_limit - used);
+  }
+  res.json({ ok: true, remaining });
+}));
+
+// Selfie search: the visitor uploads a selfie, the browser computes
+// its face descriptor, and the server matches it against the owner's
+// scanned index — the descriptor never leaves the gallery, and the
+// match returns only the person's photo ids.
+app.post('/api/g/:code/face-search', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  if (!gallerySettings(gallery).ai_search_enabled) return res.json({ person_id: null, fileIds: [] });
+  const person = matchFaceDescriptor(gallery, req.body?.descriptor);
+  if (!person) return res.json({ person_id: null, fileIds: [] });
+  res.json({ person_id: person.id, fileIds: (person.fileIds || []).map(Number) });
+}));
+
+// Instant share: a visitor shared the gallery link (analytics tab).
+app.post('/api/g/:code/share', ah(async (req, res) => {
+  const gallery = await loadTokenGallery(req, res);
+  if (!gallery) return;
+  fireEvent(gallery.id, 'share', null, validClientRef(req.body?.client_ref) ? req.body.client_ref : null);
+  res.json({ ok: true });
 }));
 
 // Owner download-all: the same ZIP as the public one, but for the
@@ -1555,6 +2022,48 @@ app.get('/api/galleries/:id/stats', requireAuth, ah(async (req, res) => {
     db.countGalleryEvents(gallery.id, 'zip'),
   ]);
   res.json({ opens, opensMonth, downloads, zips });
+}));
+
+// Analytics & reports (rail): real rows per tab — views (opens),
+// downloads (single + ZIP), favorites (per photo), instant shares.
+// `days` filters by recency (7/30/90/all). Zero when nothing
+// happened yet — never invented.
+app.get('/api/galleries/:id/analytics', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const tab = ['views', 'downloads', 'favorites', 'shares'].includes(req.query.tab) ? req.query.tab : 'views';
+  const days = ['7', '30', '90', 'all'].includes(String(req.query.days)) ? String(req.query.days) : 'all';
+  const since = days === 'all' ? null : new Date(Date.now() - Number(days) * 24 * 3600 * 1000).toISOString();
+  const files = await db.listGalleryFiles(gallery.id);
+  const nameOf = new Map(files.map((f) => [f.id, f.filename]));
+  const [opens, downloads, shares] = await Promise.all([
+    db.listGalleryEvents(gallery.id, ['open'], { since }),
+    db.listGalleryEvents(gallery.id, ['download', 'zip'], { since }),
+    db.listGalleryEvents(gallery.id, ['share'], { since }),
+  ]);
+  const favSummary = await db.getFavoriteSummary(gallery.id);
+  const visitors = new Set(opens.map((e) => e.client_ref).filter(Boolean)).size;
+  const totals = {
+    visitors,
+    views: opens.length,
+    downloads: downloads.filter((e) => e.type === 'download').length,
+    zips: downloads.filter((e) => e.type === 'zip').length,
+    favorites: favSummary.byFile.reduce((n, x) => n + x.count, 0),
+    shares: shares.length,
+  };
+  let rows = [];
+  if (tab === 'views') {
+    rows = opens.map((e) => ({ at: e.created_at, client_ref: e.client_ref || null }));
+  } else if (tab === 'downloads') {
+    rows = downloads.map((e) => ({ at: e.created_at, type: e.type, file_id: e.file_id ?? null, filename: e.file_id == null ? null : (nameOf.get(Number(e.file_id)) || null), client_ref: e.client_ref || null }));
+  } else if (tab === 'favorites') {
+    rows = favSummary.byFile
+      .map((x) => ({ file_id: x.file_id, filename: nameOf.get(Number(x.file_id)) || null, count: x.count, clients: x.clients.length }))
+      .sort((a, b) => b.count - a.count);
+  } else {
+    rows = shares.map((e) => ({ at: e.created_at, client_ref: e.client_ref || null }));
+  }
+  res.json({ tab, days, totals, rows });
 }));
 
 // ---- owner admin panel (ADMIN_EMAIL only) ----
@@ -1682,6 +2191,12 @@ app.get('/api/stats', ah(async (req, res) => {
   const galleries = await db.listAllGalleries();
   const files = await db.listAllGalleryFiles();
   res.json({ galleries: galleries.length, photos: files.length });
+}));
+
+// Landing "trusted photographers": photographers with at least one
+// published gallery — name + gallery/photo counts, no email.
+app.get('/api/photographers', ah(async (req, res) => {
+  res.json({ photographers: await db.listPublicPhotographers() });
 }));
 
 app.get('/api/testimonials', ah(async (req, res) => {

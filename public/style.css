@@ -115,13 +115,6 @@ img { max-width: 100%; }
 .hero h1 { font-size: clamp(44px, 8vw, 76px); line-height: 1.25; margin: 0 0 12px; font-weight: 900; font-family: "Playfair Display", "Amiri", serif; background: var(--bronze-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero h1 em { font-style: normal; color: var(--bronze-deep); -webkit-text-fill-color: var(--bronze-deep); }
 .hero p { color: var(--ink-soft); font-size: 20px; font-weight: 700; max-width: 720px; margin: 0 auto; }
-.hero-cards { display: flex; justify-content: center; gap: 18px; margin: 26px 0 30px; }
-.mini-card { width: 168px; background: var(--surface); border: 1px solid var(--bronze-line); border-radius: 16px; padding: 8px 8px 10px; box-shadow: 0 14px 32px rgba(0, 0, 0, .18); transform: rotate(var(--r, 0deg)); }
-.mini-card:nth-child(1) { --r: -8deg; }
-.mini-card:nth-child(2) { --r: 0deg; }
-.mini-card:nth-child(3) { --r: 8deg; }
-.mini-card svg { width: 100%; height: 118px; border-radius: 10px; display: block; }
-.mini-card span { display: block; text-align: center; font-weight: 700; color: var(--ink); margin-top: 8px; font-size: 15px; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 40px 0; }
 .feature { background: rgba(176, 141, 87, .06); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 22px; box-shadow: none; }
 .feature .ic { font-size: 26px; }
@@ -1073,12 +1066,389 @@ button.gd-upload-btn { border: 0; font: inherit; }
   .wrap, .pub { padding: 0 16px; }
   .join-mosaic { grid-template-columns: repeat(4, 1fr); }
   .hero { padding-top: 24px; }
-  /* hero cards must fit the phone width: three fixed 104px cards + gaps
-     are 336px, wider than a 360px screen's content width (328px), so the
-     outer cards were clipped. Flexible widths fill the row exactly. */
-  .mini-card { flex: 1 1 0; min-width: 0; width: auto; }
-  .mini-card svg { height: 76px; }
-  .hero-cards { gap: 12px; }
   .hero h1 { font-size: clamp(34px, 9vw, 44px); }
   .hero p { font-size: 17px; }
+}
+
+/* ================================================================
+   Gallery rail sub-pages + landing rebuild (2026-12-07)
+   ================================================================ */
+
+/* Rail menu: the gallery rail lists the real sub-pages (gallery,
+   sharing, downloads, AI search, design, analytics). The active
+   item is a dark-brown filled pill, like the dashboard nav. */
+.gd-rail-menu-item {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  background: none; border: 0; color: #6d6256; padding: 0 14px;
+  height: 46px; border-radius: 10px; font: inherit; font-size: 15px;
+  cursor: pointer; text-align: start;
+}
+.gd-rail-menu-item:hover { background: #f5f1ea; }
+.gd-rail-menu-item svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.gd-rail-menu-item.on { background: var(--bark); color: #fff; font-weight: 700; }
+
+/* Sub-pages: one centered column of white cards under a serif title. */
+.gd-subpage { max-width: 720px; }
+.gd-sub-h { font-family: "Playfair Display", "Amiri", serif; font-size: 26px; margin: 0 0 20px; }
+.gd-sub-block { background: #fff; border: 1px solid #ece6dd; border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.gd-sub-block h2 { font-size: 16px; margin: 0 0 4px; }
+.gd-sub-block h3 { font-size: 14px; margin: 16px 0 4px; }
+.gd-sub-block .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.gd-sub-block.gd-danger { border-color: rgba(220, 38, 38, .35); }
+.gd-sub-block input[type="number"] { width: 100px; }
+.gd-sub-block .gd-rail-btn { width: auto; margin-bottom: 0; }
+.gd-link-row { display: flex; gap: 8px; }
+.gd-link-row input { flex: 1 1 auto; min-width: 0; width: auto; }
+.gd-pw-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+.gd-pw-meta { flex: 1 1 160px; min-width: 0; }
+.gd-pw-meta b { display: block; font-size: 14px; }
+.gd-pw-meta .hint { margin: 2px 0 0; }
+.gd-pw-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.gd-pw-form input { flex: 1 1 140px; min-width: 0; width: auto; }
+.gd-snip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 12px; }
+.gd-snip { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.gd-snip img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; border: 2px solid transparent; }
+.gd-snip.on img { border-color: var(--bronze); }
+.gd-snip-check { position: absolute; top: 4px; inset-inline-start: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--bronze); color: #fff; font-size: 13px; line-height: 22px; text-align: center; }
+.gd-pin-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.gd-pin-value { font-size: 20px; font-weight: 900; letter-spacing: .3em; direction: ltr; background: var(--surface-warm); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+.gd-check-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; font-weight: 700; }
+.gd-check-row input { width: 18px; height: 18px; accent-color: var(--bark); flex: 0 0 auto; }
+.gd-radio-group { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.gd-radio-row { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer; background: #fff; margin: 0; font-weight: 400; color: var(--ink); }
+.gd-radio-row input { accent-color: var(--bark); width: auto; }
+.gd-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.gd-seg-btn { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink-soft); }
+.gd-seg-btn.on { background: var(--bark); color: #fff; border-color: var(--bark); font-weight: 700; }
+
+/* AI search page: discovered faces + colors. */
+.ai-faces { display: flex; gap: 14px; flex-wrap: wrap; }
+.ai-face { background: none; border: 0; cursor: pointer; padding: 0; text-align: center; }
+.ai-face img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid var(--line); display: block; }
+.ai-face:hover img { border-color: var(--bronze); }
+.ai-face span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.ai-face .ai-face-none { width: 72px; height: 72px; border-radius: 50%; background: var(--surface-warm); border: 3px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--muted); }
+.ai-colors { display: flex; gap: 8px; flex-wrap: wrap; }
+.ai-color { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.ai-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+.ai-dot-gray { background: #9a938a; }
+.ai-dot-orange { background: #d97b29; }
+.ai-dot-yellow { background: #d9a521; }
+.ai-dot-green { background: #4c9a52; }
+.ai-dot-blue { background: #4a7fb5; }
+.ai-dot-bw { background: #f5f1ea; border: 1px solid #9a938a; }
+.ai-dot-black { background: #2b2118; }
+
+/* Representative-face picker modal: a grid of face circles. */
+.rep-modal { width: min(560px, 100%); }
+.rep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px; margin-top: 16px; }
+.rep-grid button { background: none; border: 0; padding: 0; cursor: pointer; }
+.rep-circle-ph { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid var(--line); display: block; margin: 0 auto; }
+.rep-circle-ph:hover, .rep-circle-ph.on { border-color: var(--bronze); }
+
+/* Design pages: controls on the inline-start side, live preview on
+   the inline-end side (physical left in RTL, since the layout is
+   DOM-ordered controls-first). The preview stacks above the controls
+   on phones. */
+.gd-subpage.ds-page { max-width: 1080px; }
+.ds-layout { display: flex; gap: 24px; align-items: flex-start; }
+.ds-controls { flex: 0 0 340px; min-width: 0; }
+.ds-preview-col { flex: 1 1 auto; min-width: 0; }
+.design-preview { border: 1px solid #ece6dd; border-radius: var(--radius); overflow: hidden; background: #fff; position: sticky; top: 16px; }
+.dp-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #ece6dd; background: #fff; font-size: 14px; font-weight: 700; }
+.dp-modes { display: flex; gap: 6px; }
+.dp-mode { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink-soft); }
+.dp-mode.on { background: var(--bark); color: #fff; border-color: var(--bark); }
+.dp-frame { background: var(--bg); padding: 16px; }
+.design-preview[data-preview-mode="mobile"] .dp-frame { max-width: 380px; margin: 0 auto; }
+/* Neutralize the full-bleed hero inside the preview frame: it must
+   fit the column, not the viewport. */
+.design-preview .pub { max-width: none; padding: 0; }
+.design-preview .pub-hero { width: 100%; margin: 0; min-height: 0; }
+.design-preview .pub-hero-bignames { min-height: 0; }
+.design-preview .pub-hero-bignames .pub-hero-content { min-height: 420px; padding: 48px 20px 56px; }
+.design-preview .pub-hero-title { font-size: clamp(28px, 5vw, 46px); }
+.design-preview[data-preview-mode="mobile"] .pub-hero-bignames .pub-hero-content { min-height: 340px; }
+/* Light styles inside the preview use fixed heights instead of
+   viewport heights, so the preview stays compact. */
+.design-preview .pub-hero[data-cover-style="simple"] .pub-hero-bg,
+.design-preview .pub-hero[data-cover-style="print"] .pub-hero-bg { height: 320px; }
+.design-preview .pub-hero[data-cover-style="story"] .pub-hero-bg,
+.design-preview .pub-hero[data-cover-style="story"] .pub-hero-content { min-height: 320px; }
+.design-preview .pub-hero[data-cover-style="no-cover"] .pub-hero-content { min-height: 0; padding: 48px 20px; }
+.design-preview .pubgrid { columns: 3; margin-top: 16px; }
+.design-preview .pubgrid[data-grid-size="large"] { columns: 2; }
+.design-preview .pubgrid[data-grid-size="very-small"] { columns: 4; }
+.design-preview .pubgrid[data-grid-dir="horizontal"] { display: flex; }
+.design-preview .pubgrid[data-grid-dir="horizontal"] .file { flex: 1 1 90px; max-width: calc(33.333% - var(--pub-gap, 8px)); }
+
+/* Cover style cards: a mini hero per style + the style name. */
+.ds-style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.ds-style { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 8px; cursor: pointer; font: inherit; text-align: center; color: var(--ink); }
+.ds-style:hover { border-color: var(--bronze); }
+.ds-style.on { border-color: var(--bronze); box-shadow: 0 0 0 1px var(--bronze); background: var(--accent-soft); }
+.ds-style-thumb { display: block; border-radius: 8px; overflow: hidden; }
+.ds-style > span:last-child { display: block; font-size: 13px; font-weight: 700; margin-top: 6px; }
+/* Mini hero inside a style card: a 120px tall classic-layout thumb —
+   photo full-bleed, names small at the bottom. The style-specific
+   layout overrides are reset here so every thumb reads the same way;
+   only no-cover keeps its light look. */
+.ds-thumb-hero.pub-hero-bignames { width: 100%; min-height: 0; height: 120px; margin: 0; display: block; overflow: hidden; position: relative; }
+.ds-thumb-hero.pub-hero-bignames .pub-hero-bg { position: absolute; inset: 0; height: auto; min-height: 0; width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; }
+.ds-thumb-hero.pub-hero-bignames .pub-hero-bg::after { display: block; background: linear-gradient(180deg, rgba(23, 19, 16, 0) 0%, rgba(23, 19, 16, 0) 30%, rgba(23, 19, 16, .55) 65%, rgba(23, 19, 16, .85) 100%); }
+.ds-thumb-hero.pub-hero-bignames .pub-hero-bg img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ds-thumb-hero.pub-hero-bignames .pub-hero-content { position: relative; min-height: 0; height: 100%; padding: 10px 8px 8px; justify-content: flex-end; align-items: center; background: transparent; border: 0; box-shadow: none; margin: 0; }
+.ds-thumb-hero.pub-hero-bignames .pub-hero-title { color: #fff; font-size: 13px; margin: 0; border: 0; padding: 0; background: none; }
+.ds-thumb-hero.pub-hero-bignames .pub-hero-eyebrow, .ds-thumb-hero.pub-hero-bignames .pub-hero-label, .ds-thumb-hero.pub-hero-bignames .pub-hero-sub, .ds-thumb-hero.pub-hero-bignames .pub-hero-date, .ds-thumb-hero.pub-hero-bignames .pub-hero-cta { display: none; }
+.ds-thumb-hero.pub-hero-bignames[data-cover-style="no-cover"] .pub-hero-bg { display: none; }
+.ds-thumb-hero.pub-hero-bignames[data-cover-style="no-cover"] .pub-hero-content { background: var(--pub-bg, var(--bg)); }
+.ds-thumb-hero.pub-hero-bignames[data-cover-style="no-cover"] .pub-hero-title { color: var(--pub-ink, var(--ink)); }
+
+/* Theme palette cards: three dots (bg / ink / accent) + the name. */
+.ds-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.ds-theme { border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 12px; cursor: pointer; font: inherit; text-align: center; color: var(--ink); }
+.ds-theme:hover { border-color: var(--bronze); }
+.ds-theme.on { border-color: var(--bronze); box-shadow: 0 0 0 1px var(--bronze); background: var(--accent-soft); }
+.ds-theme-dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+.ds-theme-dots i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); display: block; }
+.ds-theme > span:last-child { font-size: 13px; font-weight: 700; }
+.ds-theme-more { display: flex; align-items: center; justify-content: center; min-height: 86px; color: var(--bronze-deep); }
+
+/* Cover-photo picker grid on the cover page. */
+.gd-cover-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-top: 12px; }
+.gd-cover-pick { padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; background: none; }
+.gd-cover-pick img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.gd-cover-pick.on { border-color: var(--bronze); }
+
+/* Analytics & reports page. */
+.an-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.an-card { background: #fff; border: 1px solid #ece6dd; border-radius: var(--radius); padding: 16px; text-align: center; box-shadow: var(--shadow); }
+.an-card b { display: block; font-family: "Playfair Display", "Amiri", serif; font-size: 28px; line-height: 1.2; }
+.an-card span { color: var(--muted); font-size: 13px; }
+.an-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.an-days { display: inline-flex; align-items: center; gap: 8px; margin: 0; margin-inline-start: auto; font-size: 14px; }
+.an-days select { width: auto; }
+.an-table-wrap { overflow-x: auto; background: #fff; border: 1px solid #ece6dd; border-radius: var(--radius); }
+.an-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.an-table th, .an-table td { text-align: start; padding: 10px 12px; border-bottom: 1px solid #f0ebe2; white-space: nowrap; }
+.an-table tr:last-child td { border-bottom: 0; }
+.an-table th { color: var(--muted); font-size: 13px; }
+
+/* ---- public gallery: theme + cover styles + grid styles ---- */
+/* The photographer's theme arrives as CSS vars on .pub (set inline
+   by renderPublicGallery); everything below falls back to the site
+   theme when a gallery has no theme yet. */
+.pub { background: var(--pub-bg, var(--bg)); }
+.pub h1 { color: var(--pub-ink, var(--ink)); }
+.pub .by { color: var(--pub-ink, var(--ink)); opacity: .75; }
+.pub a { color: var(--pub-accent, var(--bronze)); }
+.pub .btn.accent { background: var(--pub-accent, var(--bronze)); }
+.pub .btn.ghost { color: var(--pub-ink, var(--ink)); border-color: var(--pub-accent, var(--bronze-line)); background: var(--pub-surface, var(--surface)); }
+.pub .hint { color: var(--pub-ink, var(--ink)); opacity: .65; }
+.pub .empty { background: var(--pub-surface, var(--surface)); color: var(--pub-ink, var(--ink)); }
+.pub .album-counter { color: var(--pub-ink, var(--ink)); }
+.pub .face-circle span { color: var(--pub-ink, var(--ink)); opacity: .75; }
+.pub-hero { background: var(--pub-bg, var(--bg)); }
+.pub-hero-bignames .pub-hero-date { color: rgba(232, 226, 216, .75); font-size: 14px; margin: 0 0 10px; }
+
+/* Cover styles: the base (classic) is the current big-names look —
+   full-bleed photo, huge names at the bottom over a black scrim.
+   Each style below only overrides what changes. */
+.pub-hero[data-cover-style="middle"] .pub-hero-content { justify-content: center; padding-bottom: 72px; }
+.pub-hero[data-cover-style="middle"] .pub-hero-bg::after { background: linear-gradient(180deg, rgba(23, 19, 16, .5) 0%, rgba(23, 19, 16, .5) 100%); }
+.pub-hero[data-cover-style="line"] .pub-hero-content { max-width: 900px; margin: 0 auto; }
+.pub-hero[data-cover-style="line"] .pub-hero-title { border-top: 1px solid rgba(255, 255, 255, .6); padding-top: 24px; font-size: clamp(36px, 10vw, 84px); }
+.pub-hero[data-cover-style="frame"] .pub-hero-bg { inset: 24px; border: 1px solid rgba(255, 255, 255, .65); }
+.pub-hero[data-cover-style="magazine"] .pub-hero-content { justify-content: flex-start; align-items: flex-start; text-align: start; padding: 16vh 48px 40px; }
+.pub-hero[data-cover-style="magazine"] .pub-hero-title { font-size: clamp(40px, 12vw, 96px); text-align: start; }
+.pub-hero[data-cover-style="magazine"] .pub-hero-eyebrow { display: inline-block; background: rgba(23, 19, 16, .55); color: #fff; padding: 6px 14px; border-radius: 999px; }
+.pub-hero[data-cover-style="divider"] .pub-hero-amp { width: 140px; margin: 10px auto; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .55); border-bottom: 1px solid rgba(255, 255, 255, .55); }
+.pub-hero[data-cover-style="borders"] .pub-hero-content { border: 1px solid rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 6px rgba(23, 19, 16, .3), inset 0 0 0 7px rgba(255, 255, 255, .45); margin: 22px; min-height: calc(100vh - 60px - 44px); }
+.pub-hero[data-cover-style="classic2"] .pub-hero-content { justify-content: center; padding-bottom: 72px; }
+.pub-hero[data-cover-style="classic2"] .pub-hero-title { border: 1px solid rgba(255, 255, 255, .55); padding: 26px 34px; }
+/* Simple: the photo becomes a centered card, names below it on the
+   theme background — no scrim, no full-bleed. */
+.pub-hero[data-cover-style="simple"] { display: block; min-height: 0; }
+.pub-hero[data-cover-style="simple"] .pub-hero-bg { position: relative; inset: auto; height: 62vh; max-width: 1100px; margin: 0 auto; border-radius: 16px; }
+.pub-hero[data-cover-style="simple"] .pub-hero-bg::after { display: none; }
+.pub-hero[data-cover-style="simple"] .pub-hero-content { position: static; min-height: 0; padding: 28px 24px 8px; }
+/* Story: photo on one side, names on a panel on the other — the
+   split-hero shape, with the big-names typography. */
+.pub-hero[data-cover-style="story"] { display: grid; grid-template-columns: 1fr 1fr; }
+.pub-hero[data-cover-style="story"] .pub-hero-bg { position: relative; inset: auto; min-height: 70vh; }
+.pub-hero[data-cover-style="story"] .pub-hero-bg::after { display: none; }
+.pub-hero[data-cover-style="story"] .pub-hero-content { position: static; min-height: 70vh; justify-content: center; padding: 48px 32px; background: var(--pub-surface, var(--surface)); }
+.pub-hero[data-cover-style="story"] .pub-hero-title { font-size: clamp(36px, 6vw, 72px); }
+/* Print: a small portrait print on a light page, names below it —
+   like a printed invitation. */
+.pub-hero[data-cover-style="print"] { display: block; min-height: 0; padding: 40px 24px 8px; }
+.pub-hero[data-cover-style="print"] .pub-hero-bg { position: relative; inset: auto; width: min(480px, 90%); height: 58vh; margin: 0 auto; border: 1px solid var(--pub-accent, var(--bronze)); padding: 10px; background: var(--pub-surface, var(--surface)); }
+.pub-hero[data-cover-style="print"] .pub-hero-bg::after { display: none; }
+.pub-hero[data-cover-style="print"] .pub-hero-bg img { inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
+.pub-hero[data-cover-style="print"] .pub-hero-content { position: static; min-height: 0; padding: 28px 24px 8px; }
+/* No cover: no photo at all — just the names on the theme background. */
+.pub-hero[data-cover-style="no-cover"] { display: block; min-height: 0; }
+.pub-hero[data-cover-style="no-cover"] .pub-hero-bg { display: none; }
+.pub-hero[data-cover-style="no-cover"] .pub-hero-content { position: static; min-height: 0; justify-content: center; padding: 80px 24px 64px; }
+/* Light styles: ink names on the theme background (the photo scrim
+   is gone, so white text would be unreadable); the CTA becomes a
+   normal in-flow button instead of floating over the photo. */
+.pub-hero[data-cover-style="simple"] .pub-hero-title,
+.pub-hero[data-cover-style="story"] .pub-hero-title,
+.pub-hero[data-cover-style="print"] .pub-hero-title,
+.pub-hero[data-cover-style="no-cover"] .pub-hero-title { color: var(--pub-ink, var(--ink)); }
+.pub-hero[data-cover-style="simple"] .pub-hero-eyebrow,
+.pub-hero[data-cover-style="story"] .pub-hero-eyebrow,
+.pub-hero[data-cover-style="print"] .pub-hero-eyebrow,
+.pub-hero[data-cover-style="no-cover"] .pub-hero-eyebrow { color: var(--pub-accent, var(--bronze-deep)); }
+.pub-hero[data-cover-style="simple"] .pub-hero-label,
+.pub-hero[data-cover-style="story"] .pub-hero-label,
+.pub-hero[data-cover-style="print"] .pub-hero-label,
+.pub-hero[data-cover-style="no-cover"] .pub-hero-label,
+.pub-hero[data-cover-style="simple"] .pub-hero-sub,
+.pub-hero[data-cover-style="story"] .pub-hero-sub,
+.pub-hero[data-cover-style="print"] .pub-hero-sub,
+.pub-hero[data-cover-style="no-cover"] .pub-hero-sub,
+.pub-hero[data-cover-style="simple"] .pub-hero-date,
+.pub-hero[data-cover-style="story"] .pub-hero-date,
+.pub-hero[data-cover-style="print"] .pub-hero-date,
+.pub-hero[data-cover-style="no-cover"] .pub-hero-date { color: var(--pub-ink, var(--ink)); opacity: .65; }
+.pub-hero[data-cover-style="simple"] .pub-hero-cta,
+.pub-hero[data-cover-style="story"] .pub-hero-cta,
+.pub-hero[data-cover-style="print"] .pub-hero-cta,
+.pub-hero[data-cover-style="no-cover"] .pub-hero-cta { position: static; transform: none; margin-top: 22px; border-color: var(--pub-accent, var(--bronze)); color: var(--pub-ink, var(--ink)); }
+
+/* Grid styles: spacing is the --pub-gap var; size changes the column
+   count; horizontal direction becomes uniform rows instead of the
+   masonry columns. */
+.pubgrid { column-gap: var(--pub-gap, 8px); }
+.pubgrid .file { margin-bottom: var(--pub-gap, 8px); }
+.pubgrid[data-grid-size="large"] { columns: 2; }
+@media (min-width: 640px) { .pubgrid[data-grid-size="large"] { columns: 2; } }
+@media (min-width: 960px) { .pubgrid[data-grid-size="large"] { columns: 3; } }
+.pubgrid[data-grid-size="very-small"] { columns: 3; }
+@media (min-width: 640px) { .pubgrid[data-grid-size="very-small"] { columns: 4; } }
+@media (min-width: 960px) { .pubgrid[data-grid-size="very-small"] { columns: 5; } }
+@media (min-width: 1280px) { .pubgrid[data-grid-size="very-small"] { columns: 6; } }
+.pubgrid[data-grid-dir="horizontal"] { display: flex; flex-wrap: wrap; gap: var(--pub-gap, 8px); columns: auto; }
+.pubgrid[data-grid-dir="horizontal"] .file { flex: 1 1 180px; max-width: calc(50% - var(--pub-gap, 8px)); margin: 0; display: block; }
+.pubgrid[data-grid-dir="horizontal"] .ph > img { aspect-ratio: 1; object-fit: cover; }
+.pubgrid[data-grid-dir="horizontal"][data-grid-size="large"] .file { flex-basis: 260px; }
+.pubgrid[data-grid-dir="horizontal"][data-grid-size="very-small"] .file { flex-basis: 120px; }
+@media (min-width: 640px) { .pubgrid[data-grid-dir="horizontal"] .file { max-width: calc(33.333% - var(--pub-gap, 8px)); } }
+@media (min-width: 960px) { .pubgrid[data-grid-dir="horizontal"] .file { max-width: calc(25% - var(--pub-gap, 8px)); } }
+
+/* PIN modal: the 4-digit input is big, centered, LTR digits. */
+.gal-modal #pin-input { text-align: center; font-size: 28px; letter-spacing: .5em; direction: ltr; }
+
+/* Snippet teaser strip on the public lock screen. */
+#pub-snippets { margin: 24px auto 0; max-width: 720px; }
+#pub-snippets h3 { font-size: 16px; margin: 0 0 10px; color: var(--pub-ink, var(--ink)); }
+.pub-snip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.pub-snip-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }
+
+/* Face color chips under the faces bar (public gallery). */
+.face-colors { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+.face-color-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--pub-surface, var(--surface)); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--pub-ink, var(--ink)); }
+.face-color-chip.on { border-color: var(--pub-accent, var(--bronze)); background: var(--accent-soft); font-weight: 700; }
+
+/* ---- landing rebuild (Pixells-style homepage) ---- */
+/* Hero: real photo polaroids instead of the old SVG mini-cards. */
+.hero-photos { display: flex; justify-content: center; gap: 18px; margin: 26px 0 30px; }
+.polaroid { width: 168px; background: var(--surface); border: 1px solid var(--bronze-line); border-radius: 16px; padding: 8px 8px 10px; box-shadow: 0 14px 32px rgba(0, 0, 0, .18); transform: rotate(var(--r, 0deg)); flex: 0 0 auto; }
+.polaroid.p1 { --r: -8deg; }
+.polaroid.p2 { --r: 0deg; }
+.polaroid.p3 { --r: 8deg; }
+.polaroid img { width: 100%; height: 118px; object-fit: cover; border-radius: 10px; display: block; }
+.polaroid span { display: block; text-align: center; font-weight: 700; color: var(--ink); margin-top: 8px; font-size: 15px; }
+/* Middle East showcase: floating photos at the sides, a short list
+   of what the region gets, and the signup + examples actions. */
+.me-showcase { position: relative; text-align: center; padding: 56px 0 8px; }
+.me-showcase h2, .timeline h2, .trusted h2 { font-size: clamp(28px, 4.5vw, 40px); margin: 0 0 8px; font-weight: 900; font-family: "Playfair Display", "Amiri", serif; background: var(--bronze-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.me-photos { position: absolute; inset: 0; pointer-events: none; }
+.me-photo { position: absolute; top: 40px; width: 150px; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--bronze-line); }
+.me-photo img { width: 100%; height: 190px; object-fit: cover; display: block; }
+.me-p1 { inset-inline-start: 0; transform: rotate(-5deg); }
+.me-p2 { inset-inline-end: 0; top: 130px; transform: rotate(5deg); }
+.me-list { list-style: none; padding: 0; margin: 24px auto 0; max-width: 560px; text-align: start; display: grid; gap: 10px; }
+.me-list li { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: 12px; padding: 12px 16px; }
+.me-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+/* Workflow timeline: the same timeline as the old deck slide, now a
+   standalone section (the .why-timeline rules already handle it,
+   including the vertical layout on phones). */
+.timeline { text-align: center; padding: 56px 0 8px; }
+/* Trusted photographers: a horizontal scrolling row of real
+   photographers (hidden when there are none). */
+.trusted { text-align: center; padding: 56px 0 8px; }
+.trusted-row { display: flex; gap: 14px; overflow-x: auto; padding: 8px 4px 16px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.trusted-card { flex: 0 0 240px; scroll-snap-align: start; background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 20px; text-align: center; box-shadow: var(--shadow); }
+.trusted-avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--bronze-grad); color: #1c130a; font-weight: 900; font-size: 26px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+.trusted-card b { display: block; font-size: 16px; }
+.trusted-card span { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.trusted-nav { display: flex; gap: 10px; justify-content: center; margin-top: 4px; }
+/* Dark nav on the landing (body.landing): dark brown bar, light
+   links — the brand gradient and the bronze CTA stay as they are. */
+body.landing .topbar { background: rgba(43, 33, 24, .94); border-bottom-color: rgba(176, 141, 87, .35); }
+body.landing .brand { color: #f7f2ea; }
+body.landing .topnav a, body.landing .topnav button { color: #f7f2ea; }
+body.landing .topnav a:hover, body.landing .topnav button:hover { background: rgba(176, 141, 87, .25); }
+body.landing .nav-toggle { color: #f7f2ea; border-color: rgba(176, 141, 87, .5); }
+body.landing .lang-toggle { color: #f7f2ea; border-color: rgba(176, 141, 87, .5); }
+@media (max-width: 720px) {
+  body.landing .topnav.open { background: #2b2118; border-bottom-color: rgba(176, 141, 87, .35); }
+}
+
+/* ---- responsive: phones must not break ---- */
+@media (max-width: 960px) {
+  /* The floating showcase photos would collide with the centered
+     text below 960px, so they hide there. */
+  .me-photos { display: none; }
+}
+@media (max-width: 720px) {
+  /* Sub-pages: single column, cards padded for the phone. */
+  .gd-sub-block { padding: 16px; }
+  .gd-sub-h { font-size: 22px; }
+  .gd-link-row { flex-wrap: wrap; }
+  .gd-link-row input { flex-basis: 100%; }
+  .gd-pw-row { flex-direction: column; align-items: stretch; }
+  .gd-pw-form input { flex-basis: 100%; }
+  .gd-pin-row { gap: 8px; }
+  /* Design pages: the preview stacks ABOVE the controls (order -1)
+     so the photographer sees the result first. */
+  .ds-layout { flex-direction: column; }
+  .ds-preview-col { order: -1; width: 100%; }
+  .ds-controls { flex-basis: auto; width: 100%; }
+  .design-preview { position: static; }
+  .ds-style-grid { grid-template-columns: repeat(2, 1fr); }
+  .ds-theme-grid { grid-template-columns: repeat(2, 1fr); }
+  /* Analytics: the toolbar stacks, the table scrolls sideways
+     inside its wrapper instead of overflowing the page. */
+  .an-toolbar { flex-direction: column; align-items: stretch; }
+  .an-days { margin-inline-start: 0; }
+  .an-cards { grid-template-columns: repeat(2, 1fr); }
+  /* Cover styles that split the hero stack vertically. */
+  .pub-hero[data-cover-style="story"] { grid-template-columns: 1fr; }
+  .pub-hero[data-cover-style="story"] .pub-hero-bg { min-height: 50vh; }
+  .pub-hero[data-cover-style="story"] .pub-hero-content { min-height: 0; padding: 32px 20px; }
+  .pub-hero[data-cover-style="magazine"] .pub-hero-content { padding: 12vh 20px 32px; }
+  .pub-hero[data-cover-style="frame"] .pub-hero-bg { inset: 12px; }
+  .pub-hero[data-cover-style="borders"] .pub-hero-content { margin: 12px; min-height: calc(100vh - 60px - 24px); }
+  .pub-hero[data-cover-style="simple"] .pub-hero-bg { height: 46vh; }
+  .pub-hero[data-cover-style="print"] .pub-hero-bg { height: 46vh; }
+  /* Landing: three polaroids share the row exactly (like the old
+     mini-cards), the trusted cards shrink to one-and-a-bit. */
+  .polaroid { flex: 1 1 0; min-width: 0; width: auto; }
+  .polaroid img { height: 76px; }
+  .hero-photos { gap: 12px; }
+  .trusted-card { flex-basis: 200px; }
+}
+@media (max-width: 480px) {
+  .gd-snip-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
+  .gd-cover-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  .ai-face img, .ai-face .ai-face-none { width: 60px; height: 60px; }
+  .rep-circle-ph { width: 60px; height: 60px; }
+  .an-cards { grid-template-columns: repeat(2, 1fr); }
+  .ds-style-grid, .ds-theme-grid { grid-template-columns: repeat(2, 1fr); }
+  .dp-frame { padding: 10px; }
+  .pub-snip-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 }
