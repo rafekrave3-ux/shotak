@@ -1153,6 +1153,11 @@ try {
   const bigContentCss = clientCss.slice(clientCss.indexOf('.pub-hero-bignames .pub-hero-content {'), clientCss.indexOf('.pub-hero-bignames .pub-hero-content {') + 400);
   check('big-names cover text sits at the bottom (not centered over the photo)', bigContentCss.includes('justify-content: flex-end') && !bigContentCss.includes('justify-content: center'));
   check('big-names cover has a bottom shadow (clear on top, black at the bottom)', clientCss.includes('rgba(23, 19, 16, 0) 0%') && clientCss.includes('rgba(23, 19, 16, .92) 100%'));
+  // --- hero CTA: password button while locked, down-arrow after unlock ---
+  check('locked hero CTA says enter password', pubGalJs.includes("t('pub_cover_cta')") && pubGalJs.includes('pub-hero-cta') && clientJs.includes("pub_cover_cta: 'ادخل الباسوورد'"));
+  const unlockJs = clientJs.slice(clientJs.indexOf('function showUnlockedPub'), clientJs.indexOf('function showUnlockedPub') + 900);
+  check('unlock swaps the hero CTA to a down arrow scrolling to the photos', unlockJs.includes('pub-hero-cta') && unlockJs.includes("'⌄'") && unlockJs.includes("t('scroll_photos')") && unlockJs.includes('is-arrow') && !unlockJs.includes("t('pub_cover_cta')"));
+  check('unlocked hero CTA is a round arrow button (css)', clientCss.includes('.pub-hero-bignames .pub-hero-cta.is-arrow') && clientCss.includes('border-radius: 50%'));
   check('css has join banner with animated icons', clientCss.includes('join-banner') && clientCss.includes('join-float') && clientCss.includes('@keyframes join-float'));
   check('client has i18n dictionary (ar + en) + persisted toggle + RTL flip', clientJs.includes('I18N') && clientJs.includes('shotak_lang') && clientJs.includes('lang-toggle') && clientJs.includes('document.documentElement.dir') && clientJs.includes('Deliver your photos') && clientJs.includes('Join the best photographers'));
   check('client has top bar links (home, examples, contact) + new routes', clientJs.includes("t('nav_examples')") && clientJs.includes("t('nav_contact')") && clientJs.includes('#/examples') && clientJs.includes('#/contact') && clientJs.includes('renderExamples') && clientJs.includes('renderContact'));
@@ -1161,11 +1166,14 @@ try {
   check('index.html has footer ids for i18n + sticky topbar', indexHtml.includes('id="ft-tag"') && indexHtml.includes('id="ft-about"') && indexHtml.includes('class="topbar"'));
 
   // --- brown + grey theme (bronze accent) + Pixells-exact cover hero ---
-  check('css uses brown + grey theme variables', clientCss.includes('--bg: #171310') && clientCss.includes('--surface: #262019') && clientCss.includes('--surface-warm: #2e2823') && clientCss.includes('--bronze: #b08d57') && clientCss.includes('--bronze-bright: #c9a86f') && clientCss.includes('--bronze-deep: #8a6a3e') && clientCss.includes('--ink: #e8e2d8') && clientCss.includes('--muted: #a89f94'));
+  check('css uses light cream theme variables', clientCss.includes('--bg: #f7f2ea') && clientCss.includes('--surface: #fdfaf3') && clientCss.includes('--surface-warm: #efe7d8') && clientCss.includes('--bronze: #b08d57') && clientCss.includes('--bronze-bright: #c9a86f') && clientCss.includes('--bronze-deep: #8a6a3e') && clientCss.includes('--ink: #2b2118') && clientCss.includes('--muted: #8a7a68'));
+  check('no dark-espresso background remains on the main surfaces', !clientCss.includes('--bg: #171310') && !clientCss.includes('--surface: #262019') && !clientCss.includes('--surface-warm: #2e2823') && !clientCss.includes('--ink: #e8e2d8') && !clientCss.includes('rgba(23, 19, 16, .88)'));
+  const topnavCss = clientCss.slice(clientCss.indexOf('.topnav a, .topnav button {'), clientCss.indexOf('.topnav a, .topnav button {') + 200);
+  check('topbar is light cream with dark nav text (black logos stay visible)', clientCss.includes('rgba(247, 242, 234, .92)') && topnavCss.includes('color: var(--ink)'));
   check('no gold/violet/pink left in css, client js or index', !/#d4af37|#f5d67b|#9a7b1e|#6b5712|#2b2413/i.test(clientCss) && !/#d4af37|#f5d67b|#9a7b1e|#6b5712|#2b2413/i.test(clientJs) && !/#d4af37|#f5d67b|#9a7b1e/i.test(indexHtml) && !/gold/i.test(clientCss) && !/gold/i.test(clientJs) && !/violet|pink/i.test(clientCss) && !/violet|pink/i.test(clientJs));
   check('bronze gradient text utility exists', clientCss.includes('bronze-text') && clientCss.includes('background-clip: text'));
   check('cover hero matches the Pixells screenshot (single thin bronze frame + eyebrow + latin spacing + full height)', clientCss.includes('.pub-hero-frame') && clientCss.includes('.pub-hero-eyebrow') && clientCss.includes('.pub-hero-title-latin') && clientCss.includes('calc(100vh - 60px)') && clientJs.includes('pub-hero-eyebrow') && clientJs.includes('pub-hero-title-latin') && clientJs.includes('coupleNames'));
-  check('story cards are brown + bronze (css + canvas)', clientCss.includes('.story-card') && clientJs.includes('#171310') && clientJs.includes('bronzeGrad') && clientJs.includes('#c9a86f') && clientJs.includes('#b08d57'));
+  check('story cards are light cream + bronze (css + canvas)', clientCss.includes('.story-card') && clientCss.includes('background: #f7f2ea') && clientJs.includes("ctx.fillStyle = '#f7f2ea'") && clientJs.includes('bronzeGrad') && clientJs.includes('#b08d57'));
 
   // --- mobile hamburger menu (top nav collapses below 720px) ---
   check('header has a hamburger toggle (index.html)', indexHtml.includes('id="nav-toggle"') && indexHtml.includes('nav-toggle') && indexHtml.includes('☰') && indexHtml.includes('aria-expanded') && indexHtml.includes('aria-controls="topnav"'));

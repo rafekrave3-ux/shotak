@@ -1884,8 +1884,8 @@
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
-    // Brown background + thin double bronze frame.
-    ctx.fillStyle = '#171310'; ctx.fillRect(0, 0, W, H);
+    // Light cream background + thin double bronze frame.
+    ctx.fillStyle = '#f7f2ea'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#b08d57'; ctx.lineWidth = 6;
     ctx.strokeRect(28, 28, W - 56, H - 56);
     ctx.strokeStyle = 'rgba(176,141,87,0.55)'; ctx.lineWidth = 2;
@@ -1898,7 +1898,7 @@
     bronzeGrad.addColorStop(0, '#8a6a3e'); bronzeGrad.addColorStop(0.45, '#b08d57'); bronzeGrad.addColorStop(0.55, '#c9a86f'); bronzeGrad.addColorStop(1, '#8a6a3e');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Photographer logo in a dark circle with a bronze ring — skipped if it
+    // Photographer logo in a cream circle with a bronze ring — skipped if it
     // cannot load cross-origin, because a tainted canvas cannot be downloaded.
     let nameY = 300;
     if (me?.logo_url) {
@@ -1906,7 +1906,7 @@
         const img = await loadImageAnon(me.logo_url);
         ctx.save();
         ctx.beginPath(); ctx.arc(W / 2, 260, 110, 0, Math.PI * 2); ctx.clip();
-        ctx.fillStyle = '#262019'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
+        ctx.fillStyle = '#efe7d8'; ctx.fillRect(W / 2 - 110, 150, 220, 220);
         const s = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, W / 2 - 110, 150, 220, 220);
         ctx.restore();
@@ -1919,7 +1919,7 @@
     ctx.font = '900 54px "Playfair Display", "Amiri", serif';
     ctx.fillText(me?.name || t('brand'), W / 2, nameY);
     if (rv.rating) {
-      ctx.fillStyle = '#c9a86f';
+      ctx.fillStyle = '#b08d57';
       ctx.font = '64px Cairo, "Segoe UI", sans-serif';
       ctx.fillText('★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating), W / 2, nameY + 100);
     }
@@ -1932,12 +1932,12 @@
       if (lines.length * fontSize * 1.5 <= 780) break;
       fontSize -= 6;
     }
-    ctx.fillStyle = '#c9a86f';
+    ctx.fillStyle = '#2b2118';
     const lineH = fontSize * 1.5;
     let y = 1080 - ((lines.length - 1) * lineH) / 2;
     for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lineH; }
     ctx.font = '700 48px "Playfair Display", "Amiri", serif';
-    ctx.fillStyle = 'rgba(232,226,216,0.9)';
+    ctx.fillStyle = 'rgba(43, 33, 24, 0.85)';
     ctx.fillText('— ' + (rv.client_name || t('anon_client')), W / 2, H - 300);
     ctx.font = '900 60px "Playfair Display", "Amiri", serif';
     ctx.fillStyle = bronzeGrad;
@@ -2293,6 +2293,15 @@
     if (!pub) return;
     const lock = document.getElementById('pub-lock');
     if (lock) lock.style.display = 'none';
+    // The hero button stops being a password button the moment the
+    // gallery unlocks: it becomes a down-arrow that scrolls to the
+    // photos, so no password wording remains in the cover.
+    const coverBtn = document.querySelector('.pub-hero-cta');
+    if (coverBtn) {
+      coverBtn.textContent = '⌄';
+      coverBtn.setAttribute('aria-label', t('scroll_photos'));
+      coverBtn.classList.add('is-arrow');
+    }
     // Cover hero: the photo the photographer picked, else the first one.
     const hero = document.getElementById('pub-hero-photo');
     if (hero) {
