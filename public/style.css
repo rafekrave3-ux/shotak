@@ -158,9 +158,12 @@ img { max-width: 100%; }
    skipped by the JS. Arrow glyphs flip with direction (see the
    [dir="rtl"] rules below). */
 .deck { padding: 24px 0 8px; }
-.deck-viewport { overflow: hidden; outline: none; }
+.deck-viewport { overflow: hidden; outline: none; transition: height .45s ease; }
 .deck-viewport:focus-visible { outline: 2px solid var(--bronze); outline-offset: 4px; border-radius: var(--radius); }
-.deck-track { display: flex; transition: transform .5s ease; will-change: transform; }
+/* align-items: flex-start so each slide keeps its natural height — the
+   viewport height follows the active slide (JS fitHeight) instead of
+   stretching every slide to the tallest one's height. */
+.deck-track { display: flex; align-items: flex-start; transition: transform .5s ease; will-change: transform; }
 .deck-slide { flex: 0 0 100%; min-width: 0; padding: 8px 4px 20px; box-sizing: border-box; }
 .deck-slide.how, .deck-slide.why, .deck-slide.faq, .deck-slide.testi { padding: 0; }
 .deck-slide.features { margin: 0; }
@@ -230,11 +233,18 @@ img { max-width: 100%; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .laptop-strip { transform: none !important; }
   .deck-track { transition: none; }
+  .deck-viewport { transition: none; }
 }
 
 /* forms */
 .card { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
-.auth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 980px; margin: 0 auto; }
+/* auth: one card, hidden until the visitor asks for it; tabs switch
+   between the signup and sign-in forms in place. */
+.auth-wrap { padding: 8px 0; }
+.auth-card { max-width: 520px; margin: 0 auto; }
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+.auth-tab { flex: 1; padding: 11px 8px; border: 1px solid var(--bronze-line); border-radius: 10px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.auth-tab.on { background: var(--bronze-grad); color: #1c130a; border-color: transparent; }
 .card h2 { margin: 0 0 4px; font-size: 20px; color: var(--ink); }
 .card .sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
 label { display: block; font-size: 14px; font-weight: 700; color: var(--ink-soft); margin: 14px 0 6px; }
@@ -666,7 +676,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
   .wrap, .pub { padding: 0 16px; }
   .join-mosaic { grid-template-columns: repeat(4, 1fr); }
   .hero { padding-top: 24px; }
-  .mini-card { width: 104px; }
+  /* hero cards must fit the phone width: three fixed 104px cards + gaps
+     are 336px, wider than a 360px screen's content width (328px), so the
+     outer cards were clipped. Flexible widths fill the row exactly. */
+  .mini-card { flex: 1 1 0; min-width: 0; width: auto; }
   .mini-card svg { height: 76px; }
   .hero-cards { gap: 12px; }
+  .hero h1 { font-size: clamp(34px, 9vw, 44px); }
+  .hero p { font-size: 17px; }
 }

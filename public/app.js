@@ -767,8 +767,11 @@
         '<a href="#/">' + esc(t('nav_home')) + '</a>' +
         '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
         '<a href="#/contact">' + esc(t('nav_contact')) + '</a>' +
-        '<a href="#/signup" class="nav-cta">' + esc(t('nav_cta')) + '</a>' +
+        '<button type="button" id="nav-signin">' + esc(t('signin_title')) + '</button>' +
+        '<button type="button" class="nav-cta" id="nav-cta">' + esc(t('nav_cta')) + '</button>' +
         langToggleHtml();
+      document.getElementById('nav-signin').onclick = () => showAuth('signin');
+      document.getElementById('nav-cta').onclick = () => showAuth('signup');
     }
     bindLangToggle();
   }
@@ -812,8 +815,38 @@
   // screen; they scroll as the visitor scrolls the page.
   const SHOW_PHOTOS = ['photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf'];
 
+  // ---- landing auth: one card, shown on demand ----
+  // The signup and sign-in forms live in a single card that is hidden
+  // until the visitor asks for it (topbar, hero or final CTA, or a
+  // #/signup / #/signin deep link). Tabs switch the active form in
+  // place; both forms keep their ids, fields and submit handlers.
+  function setAuthTab(mode) {
+    const signup = mode !== 'signin';
+    const tabUp = document.getElementById('tab-signup');
+    const tabIn = document.getElementById('tab-signin');
+    const panelUp = document.getElementById('panel-signup');
+    const panelIn = document.getElementById('panel-signin');
+    if (!tabUp || !tabIn || !panelUp || !panelIn) return;
+    tabUp.classList.toggle('on', signup);
+    tabIn.classList.toggle('on', !signup);
+    tabUp.setAttribute('aria-selected', signup ? 'true' : 'false');
+    tabIn.setAttribute('aria-selected', !signup ? 'true' : 'false');
+    panelUp.hidden = !signup;
+    panelIn.hidden = signup;
+  }
+  function showAuth(mode) {
+    const auth = document.getElementById('auth');
+    if (!auth) { // not on the landing — go there via the hash route
+      location.hash = mode === 'signin' ? '#/signin' : '#/signup';
+      return;
+    }
+    auth.hidden = false;
+    setAuthTab(mode === 'signin' ? 'signin' : 'signup');
+    auth.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   // ---- landing ----
-  function renderLanding(scrollToAuth) {
+  function renderLanding(authMode) {
     view.innerHTML =
       '<section class="hero">' +
         '<h1>' + t('hero_title') + '</h1>' +
@@ -823,7 +856,7 @@
           '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2823"/><stop offset="1" stop-color="#b08d57"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
           '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262019"/><stop offset="1" stop-color="#c9a86f"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk3)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_event')) + '</span></div>' +
         '</div>' +
-        '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">' + esc(t('hero_cta')) + '</button>' +
+        '<button class="btn hero-cta" type="button" id="hero-cta">' + esc(t('hero_cta')) + '</button>' +
       '</section>' +
       '<div class="stats-bar" id="stats-bar" hidden></div>' +
       '<section class="showcase reveal" id="showcase">' +
@@ -880,24 +913,34 @@
       '</div>' +
       '</div>' +
       '<section class="final-cta reveal"><h2>' + esc(t('cta_title')) + '</h2><p>' + esc(t('cta_sub')) + '</p>' +
-        '<a class="btn hero-cta" href="#/signup">' + esc(t('cta_btn')) + '</a>' +
+        '<button class="btn hero-cta" id="cta-start" type="button">' + esc(t('cta_btn')) + '</button>' +
       '</section>' +
-      '<section class="auth-grid" id="auth">' +
-        '<div class="card"><h2>' + esc(t('signup_title')) + '</h2><p class="sub">' + esc(t('signup_sub')) + '</p>' +
-          '<form id="f-signup">' +
-            '<label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" placeholder="' + esc(t('label_name')) + '"></label>' +
-            '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
-            '<label>' + esc(t('label_password')) + '<input type="password" name="password" required minlength="8" placeholder="' + esc(t('ph_password_min')) + '"></label>' +
-            '<p class="err" id="e-signup"></p>' +
-            '<button class="btn accent" type="submit">' + esc(t('signup_btn')) + '</button>' +
-          '</form><div class="social-slot" id="social-signup"></div></div>' +
-        '<div class="card"><h2>' + esc(t('signin_title')) + '</h2><p class="sub">' + esc(t('signin_sub')) + '</p>' +
-          '<form id="f-signin">' +
-            '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
-            '<label>' + esc(t('label_password')) + '<input type="password" name="password" required placeholder="' + esc(t('label_password')) + '"></label>' +
-            '<p class="err" id="e-signin"></p>' +
-            '<button class="btn" type="submit">' + esc(t('signin_btn')) + '</button>' +
-          '</form><div class="social-slot" id="social-signin"></div></div>' +
+      '<section class="auth-wrap" id="auth" hidden>' +
+        '<div class="card auth-card">' +
+          '<div class="auth-tabs" role="tablist">' +
+            '<button type="button" class="auth-tab on" id="tab-signup" role="tab" aria-selected="true">' + esc(t('signup_title')) + '</button>' +
+            '<button type="button" class="auth-tab" id="tab-signin" role="tab" aria-selected="false">' + esc(t('signin_title')) + '</button>' +
+          '</div>' +
+          '<div class="auth-panel" id="panel-signup">' +
+            '<h2>' + esc(t('signup_title')) + '</h2><p class="sub">' + esc(t('signup_sub')) + '</p>' +
+            '<form id="f-signup">' +
+              '<label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" placeholder="' + esc(t('label_name')) + '"></label>' +
+              '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
+              '<label>' + esc(t('label_password')) + '<input type="password" name="password" required minlength="8" placeholder="' + esc(t('ph_password_min')) + '"></label>' +
+              '<p class="err" id="e-signup"></p>' +
+              '<button class="btn accent" type="submit">' + esc(t('signup_btn')) + '</button>' +
+            '</form><div class="social-slot" id="social-signup"></div>' +
+          '</div>' +
+          '<div class="auth-panel" id="panel-signin" hidden>' +
+            '<h2>' + esc(t('signin_title')) + '</h2><p class="sub">' + esc(t('signin_sub')) + '</p>' +
+            '<form id="f-signin">' +
+              '<label>' + esc(t('label_email')) + '<input type="email" name="email" required placeholder="you@example.com"></label>' +
+              '<label>' + esc(t('label_password')) + '<input type="password" name="password" required placeholder="' + esc(t('label_password')) + '"></label>' +
+              '<p class="err" id="e-signin"></p>' +
+              '<button class="btn" type="submit">' + esc(t('signin_btn')) + '</button>' +
+            '</form><div class="social-slot" id="social-signin"></div>' +
+          '</div>' +
+        '</div>' +
       '</section>';
 
     document.getElementById('f-signup').onsubmit = async (e) => {
@@ -922,15 +965,16 @@
         location.hash = '#/dashboard'; route();
       } catch (err) { errEl.textContent = err.message; }
     };
+    document.getElementById('hero-cta').onclick = () => showAuth('signup');
+    document.getElementById('cta-start').onclick = () => showAuth('signup');
+    document.getElementById('tab-signup').onclick = () => setAuthTab('signup');
+    document.getElementById('tab-signin').onclick = () => setAuthTab('signin');
     loadSocialButtons();
     initShowcase();
     initReveal();
     initDeck();
     loadLandingExtras();
-    if (scrollToAuth) {
-      const auth = document.getElementById('auth');
-      if (auth) auth.scrollIntoView({ behavior: 'smooth' });
-    }
+    if (authMode === 'signup' || authMode === 'signin') showAuth(authMode);
   }
 
   // Laptop showcase: the photo strip inside the laptop screen scrolls
@@ -1015,11 +1059,18 @@
   // RTL: the track moves right for the next slide and the arrow glyphs
   // flip with direction. Reduced motion: no auto-advance, no transition.
   let refreshDeck = null;
+  // initDeck runs on every landing render (route() re-renders on hash
+  // change), so the previous deck's timer and listeners must be cleaned
+  // up first: the old interval kept running, and alive() is true for the
+  // NEW deck (same id), so two timers advanced the same deck and the
+  // slides ticked faster than 6s after a manual click.
+  let deckCleanup = null;
   function initDeck() {
     const deck = document.getElementById('deck');
     const track = document.getElementById('deck-track');
     const viewport = document.getElementById('deck-viewport');
     if (!deck || !track || !viewport) { refreshDeck = null; return; }
+    if (deckCleanup) { deckCleanup(); deckCleanup = null; }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const rtl = document.documentElement.dir === 'rtl';
     const dotsEl = document.getElementById('deck-dots');
@@ -1035,6 +1086,17 @@
       slides = Array.from(track.children).filter((s) => !s.hidden);
       if (idx >= slides.length) idx = Math.max(0, slides.length - 1);
     };
+    // The viewport height follows the ACTIVE slide: the flex track
+    // stretches every slide to the tallest one's height, so without this
+    // the shorter slides show a big empty gap below their content —
+    // worst on phones, where the stacked cards make the heights diverge
+    // most. The track uses align-items: flex-start so each slide keeps
+    // its natural height; the viewport clips to the active one.
+    const fitHeight = () => {
+      if (!alive() || !slides.length) return;
+      const active = slides[idx];
+      if (active && active.isConnected) viewport.style.height = active.offsetHeight + 'px';
+    };
     const apply = () => {
       track.style.transform = 'translateX(' + ((rtl ? 1 : -1) * idx * 100) + '%)';
       if (counterEl) counterEl.textContent = (idx + 1) + ' / ' + slides.length;
@@ -1042,6 +1104,7 @@
         d.classList.toggle('on', i === idx);
         d.setAttribute('aria-current', i === idx ? 'true' : 'false');
       });
+      fitHeight();
     };
     const buildDots = () => {
       if (!dotsEl) return;
@@ -1098,7 +1161,24 @@
       else if (e.key === 'Home') { go(0); restartAuto(); e.preventDefault(); }
       else if (e.key === 'End') { go(slides.length - 1); restartAuto(); e.preventDefault(); }
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stopAuto(); else startAuto(); });
+    // Refit when the layout changes: window resize, webfont load (heights
+    // shift when Cairo/Playfair arrive), and an FAQ answer opening or
+    // closing inside its slide (toggle does not bubble, so listen in the
+    // capture phase). All listeners are removed by deckCleanup so a
+    // re-render cannot leave stale handlers behind.
+    const onResize = () => fitHeight();
+    window.addEventListener('resize', onResize);
+    const onToggle = () => requestAnimationFrame(fitHeight);
+    viewport.addEventListener('toggle', onToggle, true);
+    const onVis = () => { if (document.hidden) stopAuto(); else startAuto(); };
+    document.addEventListener('visibilitychange', onVis);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitHeight());
+    deckCleanup = () => {
+      stopAuto();
+      window.removeEventListener('resize', onResize);
+      viewport.removeEventListener('toggle', onToggle, true);
+      document.removeEventListener('visibilitychange', onVis);
+    };
     render();
     startAuto();
   }
@@ -2558,7 +2638,11 @@
       return;
     }
     if (parts[0] === 'signup') {
-      renderLanding(true);
+      renderLanding('signup');
+      return;
+    }
+    if (parts[0] === 'signin') {
+      renderLanding('signin');
       return;
     }
     if (!me) {
