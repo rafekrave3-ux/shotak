@@ -2216,7 +2216,9 @@
       '<div class="pub">' +
         '<section class="pub-hero">' +
           '<div class="pub-hero-photo" id="pub-hero-photo">' +
-            (meta.logo_url ? '<img src="' + esc(meta.logo_url) + '" alt="">' : '<img class="pub-hero-mark" src="/api/site-logo.png" alt="Shotak">') +
+            (meta.cover_url
+              ? '<img src="' + esc(meta.cover_url) + '" alt="" onerror="this.onerror=null;this.className=\'pub-hero-mark\';this.src=\'' + esc(meta.logo_url || '/api/site-logo.png') + '\'">'
+              : (meta.logo_url ? '<img class="pub-hero-mark" src="' + esc(meta.logo_url) + '" alt="">' : '<img class="pub-hero-mark" src="/api/site-logo.png" alt="Shotak">')) +
           '</div>' +
           '<div class="pub-hero-panel">' +
             '<div class="pub-hero-frame">' +

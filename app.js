@@ -421,7 +421,7 @@ const THUMB_QUALITY = 80;
 function thumbKeyFor(file) {
   return `shotak/galleries/${file.gallery_id}/thumbs/${file.id}.jpg`;
 }
-async function streamThumbnail(req, res, file) {
+async function streamThumbnail(req, res, file, opts = {}) {
   const key = thumbKeyFor(file);
   const head = await storage.headObject(key).catch(() => ({ exists: false, size: 0 }));
   if (head.exists) {
@@ -449,8 +449,19 @@ async function streamThumbnail(req, res, file) {
     return res.end(thumb);
   } catch (err) {
     console.error('thumbnail failed, serving original', file.id, err?.message || err);
+    if (opts.noOriginalFallback) {
+      // Public cover: a failed thumb must NOT expose the full original.
+      return res.status(503).json({ error: 'thumbnail unavailable' });
+    }
     return streamStoredFile(req, res, file, `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
   }
+}
+
+// The gallery's cover photo: the photographer's pick, else the first
+// photo. Only ever used for the public cover thumbnail — never the
+// full list.
+function coverFileFor(gallery, files) {
+  return files.find((f) => f.id === Number(gallery.cover_file_id)) || files[0] || null;
 }
 
 // Public gallery lookup: 404 unknown or expired. Never leaks the
@@ -1148,6 +1159,7 @@ app.get('/api/g/:code', ah(async (req, res) => {
   if (!gallery) return;
   const photographer = await db.getPhotographerById(gallery.photographer_id);
   const files = await db.listGalleryFiles(gallery.id);
+  const cover = coverFileFor(gallery, files);
   res.json({
     code: gallery.code, title: gallery.title,
     bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
@@ -1156,8 +1168,22 @@ app.get('/api/g/:code', ah(async (req, res) => {
     logo_url: photographer ? logoUrl(photographer) : null,
     social_links: socialLinks(photographer),
     cover_file_id: gallery.cover_file_id ?? null,
+    cover_url: cover ? `/api/g/${gallery.slug || gallery.code}/cover` : null,
     expires_at: gallery.expires_at, fileCount: files.length,
   });
+}));
+
+// Public cover thumbnail: the ONE photo a locked gallery shows in its
+// hero, before the password. No token, no file list, no full originals
+// — only the cover file's cached thumbnail (404 when the gallery has
+// no photos yet, 503 when the thumbnail cannot be generated).
+app.get('/api/g/:code/cover', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  const files = await db.listGalleryFiles(gallery.id);
+  const cover = coverFileFor(gallery, files);
+  if (!cover) return res.status(404).json({ error: 'no photos yet' });
+  return streamThumbnail(req, res, cover, { noOriginalFallback: true });
 }));
 
 app.post('/api/g/:code/unlock', ah(async (req, res) => {

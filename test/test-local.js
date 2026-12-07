@@ -323,7 +323,7 @@ try {
   // --- public meta hides the file list ---
   r = await fetch(`${BASE}/api/g/${code}`);
   const meta = await r.json();
-  check('public meta (200, no files field, fileCount 3, logo_url)', r.status === 200 && !('files' in meta) && meta.fileCount === 3 && typeof meta.logo_url === 'string' && meta.photographer_name === 'المصور الأول', `fileCount=${meta.fileCount}`);
+  check('public meta (200, no files field, fileCount 3, logo_url, cover_url)', r.status === 200 && !('files' in meta) && meta.fileCount === 3 && typeof meta.logo_url === 'string' && meta.photographer_name === 'المصور الأول' && typeof meta.cover_url === 'string' && meta.cover_url.startsWith('/api/g/') && meta.cover_url.endsWith('/cover'), `fileCount=${meta.fileCount} cover_url=${meta.cover_url}`);
   r = await fetch(`${BASE}/api/g/NOPE1234`);
   check('unknown gallery code (404)', r.status === 404);
 
@@ -394,6 +394,48 @@ try {
   check('owner thumb without auth rejected (401)', r.status === 401, `got ${r.status}`);
   r = await fetch(`${BASE}/api/g/${thumbG.code}/file/${thumbFileId}?thumb=1`);
   check('public thumb without token rejected (401)', r.status === 401, `got ${r.status}`);
+
+  // --- public cover thumbnail (locked hero): one photo, no token ---
+  // The cover endpoint serves ONLY the cover file's cached thumb —
+  // no file list, no full originals, no token required. All fetches
+  // use dedicated galleries: generating a thumb creates a thumbs/
+  // dir under the gallery, which the storeFiles counts below would
+  // see, so the main gallery must stay thumb-free here.
+  r = await fetch(`${BASE}/api/g/${thumbG.code}/cover`);
+  const coverBuf = Buffer.from(await r.arrayBuffer());
+  const coverMeta = await sharp(coverBuf).metadata();
+  check('public cover (200, image/jpeg, 800px wide, same cached thumb bytes)', r.status === 200 && (r.headers.get('content-type') || '').includes('image/jpeg') && coverMeta.width === 800 && coverBuf.equals(thumbBuf1), `status=${r.status} bytes=${coverBuf.length}`);
+  // Cover pick wins over first photo: dedicated gallery with 2 photos.
+  r = await json('POST', '/api/galleries', { title: 'غلاف', password: 'abcd', expiresInDays: 30 }, token1);
+  const coverG = await r.json();
+  check('cover-test gallery created (201)', r.status === 201, `id=${coverG.id}`);
+  const upC = await uploadPhotos(coverG.id, token1, [pic('one.jpg', 3), pic('two.jpg', 4)]);
+  check('cover-test photos uploaded (201, added 2)', upC.status === 201 && upC.body.added.length === 2, JSON.stringify(upC.body));
+  const coverFileIds = upC.body.added.map((a) => a.id);
+  r = await json('PATCH', `/api/galleries/${coverG.id}/cover`, { cover_file_id: coverFileIds[1] }, token1);
+  check('cover pick set (200)', r.status === 200, `status=${r.status}`);
+  r = await fetch(`${BASE}/api/g/${coverG.code}/cover`);
+  const coverBuf2 = Buffer.from(await r.arrayBuffer());
+  r = await fetch(`${BASE}/api/galleries/${coverG.id}/file/${coverFileIds[1]}?thumb=1&token=${encodeURIComponent(token1)}`);
+  const thumb2 = Buffer.from(await r.arrayBuffer());
+  check('cover endpoint serves the picked cover thumb', coverBuf2.equals(thumb2), `bytes=${coverBuf2.length}`);
+  // An empty gallery has no cover: meta says null, endpoint 404s.
+  r = await json('POST', '/api/galleries', { title: 'فارغ', password: 'abcd', expiresInDays: 30 }, token1);
+  const emptyG = await r.json();
+  check('empty gallery created (201)', r.status === 201, `id=${emptyG.id}`);
+  r = await fetch(`${BASE}/api/g/${emptyG.code}`);
+  const emptyMeta = await r.json();
+  check('empty gallery meta has cover_url null', r.status === 200 && emptyMeta.cover_url === null && emptyMeta.fileCount === 0, `cover_url=${emptyMeta.cover_url}`);
+  r = await fetch(`${BASE}/api/g/${emptyG.code}/cover`);
+  check('empty gallery cover (404)', r.status === 404, `got ${r.status}`);
+  r = await fetch(`${BASE}/api/g/NOPE1234/cover`);
+  check('unknown gallery cover (404)', r.status === 404, `got ${r.status}`);
+  // Locked hero uses cover_url; logo fallback is contained, never cover.
+  const clientJsCover = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const clientCssCover = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  check('locked hero uses meta.cover_url with contained logo fallback on error', clientJsCover.includes('meta.cover_url') && clientJsCover.includes("this.className=\\'pub-hero-mark\\'") && clientJsCover.includes('<img class="pub-hero-mark" src="'));
+  check('hero mark rule is object-fit contain (logo never blown up)', clientCssCover.includes('.pub-hero-photo img.pub-hero-mark { object-fit: contain;'));
+
   // Deleting the photo removes its thumb too (verified cloud delete).
   r = await json('DELETE', `/api/galleries/${thumbG.id}/photos/${thumbFileId}`, undefined, token1);
   const delThumb = await r.json();
