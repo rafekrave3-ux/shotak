@@ -1259,6 +1259,7 @@ try {
   const rebrandLogoBuf = Buffer.from(rebrandLogoB64, 'base64');
   check('site logo is a 512x512 PNG', rebrandLogoBuf.length > 10000 && rebrandLogoBuf.readUInt32BE(16) === 512 && rebrandLogoBuf.readUInt32BE(20) === 512);
   check('gallery links use the real path (/g/<slug>) and the OG route exists', rebrandServerJs.includes('return `${SITE_URL}/g/${g.slug || g.code}`;') && rebrandServerJs.includes("app.get('/g/:code'") && rebrandVercelJson.includes('"/g/:code"') && rebrandVercelJson.includes('"/api/index"'));
+  check('gold buttons inside the public gallery keep dark readable text (not bronze-on-bronze)', /\.pub a\.btn\.accent\s*\{[^}]*color:\s*#1c130a/.test(rebrandCss));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

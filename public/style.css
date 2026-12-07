@@ -268,6 +268,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .pub h1 { font-size: 26px; margin: 8px 0 2px; color: var(--ink); font-family: "Playfair Display", "Amiri", serif; }
 .pub .by { color: var(--muted); margin: 0 0 20px; }
 .pub a { color: var(--bronze); }
+/* The ZIP download button is an <a class="btn accent"> inside .pub: without this,
+   .pub a (0,1,1) beats .btn (0,1,0) and the button text renders bronze-on-bronze
+   — unreadable on the bronze gradient. Restore the dark button text. */
+.pub a.btn.accent { color: #1c130a; }
 .pub .lock { max-width: 420px; margin: 0 auto; text-align: right; }
 /* masonry grid: images only, no captions — varied heights, 2 cols on
    phones, 3 on tablets, 4-5 on desktop */
