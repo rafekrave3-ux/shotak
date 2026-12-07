@@ -235,6 +235,25 @@
       dur_7: '٧ أيام', dur_30: '٣٠ يوم', dur_90: '٩٠ يوم',
       create_gallery: 'إنشاء المعرض',
       dash_empty: 'لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆',
+      dash_welcome: 'أهلاً بعودتك، {name}!',
+      dash_search_ph: 'دوّر على معرض…',
+      dash_bell: 'آخر النشاطات',
+      dash_qa_title: 'إجراءات سريعة',
+      dash_qa_new: 'معرض جديد',
+      dash_qa_new_d: 'اعمل معرض لجلسة تصوير جديدة',
+      dash_qa_copy: 'نسخ لينك آخر معرض',
+      dash_qa_copy_d: 'انسخ لينك أحدث معرض عندك',
+      dash_qa_examples: 'شوف الأمثلة',
+      dash_qa_examples_d: 'معارض تجريبية جاهزة',
+      dash_qa_admin: 'لوحة الإدارة',
+      dash_qa_admin_d: 'إحصائيات وتخزين وكل المعارض',
+      dash_perf_title: 'ملخص الأداء',
+      dash_stat_galleries: 'كل المعارض',
+      dash_stat_active: 'معارض شغالة',
+      dash_stat_photos: 'كل الصور',
+      dash_stat_today: 'نشاطات اليوم',
+      dash_no_results: 'مفيش معرض بالاسم ده — جرّب كلمة تانية',
+      dash_side_dash: 'لوحة التحكم',
       toast_gallery_created: 'تم إنشاء المعرض — انسخ لينكه وابعته للعميل',
       toast_gallery_created_copied: 'تم إنشاء المعرض — اللينك اتنسخ',
       toast_link_copied: 'اللينك اتنسخ — ابعته للعميل',
@@ -480,6 +499,25 @@
       dur_7: '7 days', dur_30: '30 days', dur_90: '90 days',
       create_gallery: 'Create gallery',
       dash_empty: 'No galleries yet — create your first gallery for a photo session above 👆',
+      dash_welcome: 'Welcome back, {name}!',
+      dash_search_ph: 'Search galleries…',
+      dash_bell: 'Recent activity',
+      dash_qa_title: 'Quick Actions',
+      dash_qa_new: 'New gallery',
+      dash_qa_new_d: 'Create a gallery for a new photo session',
+      dash_qa_copy: 'Copy latest gallery link',
+      dash_qa_copy_d: 'Copy the link of your newest gallery',
+      dash_qa_examples: 'View examples',
+      dash_qa_examples_d: 'Ready-made demo galleries',
+      dash_qa_admin: 'Admin panel',
+      dash_qa_admin_d: 'Stats, storage and all galleries',
+      dash_perf_title: 'Performance Summary',
+      dash_stat_galleries: 'Total galleries',
+      dash_stat_active: 'Active galleries',
+      dash_stat_photos: 'Total photos',
+      dash_stat_today: 'Today’s activity',
+      dash_no_results: 'No gallery matches that name — try another word',
+      dash_side_dash: 'Dashboard',
       toast_gallery_created: 'Gallery created — copy its link and send it to your client',
       toast_gallery_created_copied: 'Gallery created — link copied',
       toast_link_copied: 'Link copied — send it to your client',
@@ -1345,8 +1383,79 @@
   }
 
   // ---- dashboard ----
+  // Pixells-style layout: a thin left sidebar (logo, nav, user chip)
+  // next to a main column with its own top bar (search, activity bell,
+  // profile), a welcome heading, quick-action cards and a performance
+  // summary built from data already on the page. Below that, the
+  // create-gallery form, the gallery cards and the activity feed work
+  // exactly as before. No storage block: the storage numbers live only
+  // in the admin panel, so a plain photographer sees none here.
   async function renderDashboard() {
-    view.innerHTML = '<div class="page-head"><div><h1>' + esc(t('dash_title')) + '</h1><p>' + esc(t('dash_sub')) + '</p></div></div><div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
+    const who = me.name || me.email || '';
+    const initial = (who || '?').trim().charAt(0).toUpperCase();
+    const avatarHtml = me.logo_url
+      ? '<img class="dash-avatar-img" src="' + esc(me.logo_url) + '" alt="">'
+      : '<span class="dash-avatar">' + esc(initial) + '</span>';
+    view.innerHTML =
+      '<div class="dash-shell">' +
+        '<aside class="dash-side" id="dash-side">' +
+          '<a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' +
+          '<nav class="dash-nav">' +
+            '<a href="#/dashboard" class="active">' + esc(t('dash_side_dash')) + '</a>' +
+            '<a href="#/dashboard" id="dash-nav-galleries">' + esc(t('nav_galleries')) + '</a>' +
+            '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
+            '<a href="#/settings">' + esc(t('nav_settings')) + '</a>' +
+            (me.isAdmin ? '<a href="#/admin">' + esc(t('nav_admin')) + '</a>' : '') +
+          '</nav>' +
+          '<a class="dash-user" href="#/settings">' + avatarHtml +
+            '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span></a>' +
+        '</aside>' +
+        '<div class="dash-main">' +
+          '<div class="dash-topbar">' +
+            '<button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button>' +
+            '<div class="dash-search"><input id="dash-search" type="search" placeholder="' + esc(t('dash_search_ph')) + '" aria-label="' + esc(t('dash_search_ph')) + '"></div>' +
+            '<button class="dash-bell" id="dash-bell" type="button" aria-label="' + esc(t('dash_bell')) + '">🔔</button>' +
+            '<a class="dash-profile" href="#/settings">' + avatarHtml + '<span class="dash-profile-name">' + esc(who) + '</span></a>' +
+          '</div>' +
+          '<div class="dash-welcome"><h1>' + esc(t('dash_welcome', { name: who })) + '</h1><p>' + esc(t('dash_sub')) + '</p></div>' +
+          '<div id="dash-qa"></div>' +
+          '<div id="dash-perf"></div>' +
+          '<div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>' +
+        '</div>' +
+      '</div>';
+    // Sidebar drawer on phones: the toggle button opens it; it closes
+    // on a nav tap, on Escape, or on a tap outside it. The document
+    // listeners are bound once so repeated dashboard renders do not
+    // stack them.
+    const side = document.getElementById('dash-side');
+    document.getElementById('dash-side-toggle').onclick = (e) => {
+      e.stopPropagation();
+      side.classList.toggle('open');
+    };
+    document.getElementById('dash-bell').onclick = () => {
+      const w = document.getElementById('activity-wrap');
+      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    document.getElementById('dash-nav-galleries').onclick = () => {
+      const grid = document.getElementById('dash-grid');
+      if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      side.classList.remove('open');
+    };
+    side.querySelectorAll('a').forEach((a) => { a.addEventListener('click', () => side.classList.remove('open')); });
+    if (!renderDashboard._drawerBound) {
+      renderDashboard._drawerBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const s = document.getElementById('dash-side');
+        if (s) s.classList.remove('open');
+      });
+      document.addEventListener('click', (e) => {
+        const s = document.getElementById('dash-side');
+        if (!s || !s.classList.contains('open')) return;
+        if (e.target.closest('.dash-side, .dash-side-toggle')) return;
+        s.classList.remove('open');
+      });
+    }
     const body = document.getElementById('dash-body');
     let data;
     try {
@@ -1355,9 +1464,41 @@
       body.innerHTML = '<p class="err">' + esc(err.message) + '</p>';
       return;
     }
+    // Quick actions: new gallery (focuses the create form), copy the
+    // newest gallery link (galleries arrive newest first), examples,
+    // and the admin panel for admins only.
+    const qa = document.getElementById('dash-qa');
+    qa.innerHTML =
+      '<section class="dash-section"><h2>' + esc(t('dash_qa_title')) + '</h2><div class="dash-qa-row">' +
+        '<button class="dash-qa-card" id="qa-new" type="button"><span class="qa-ic">➕</span><b>' + esc(t('dash_qa_new')) + '</b><span>' + esc(t('dash_qa_new_d')) + '</span></button>' +
+        (data.galleries.length ? '<button class="dash-qa-card" id="qa-copy" type="button"><span class="qa-ic">🔗</span><b>' + esc(t('dash_qa_copy')) + '</b><span>' + esc(t('dash_qa_copy_d')) + '</span></button>' : '') +
+        '<a class="dash-qa-card" href="#/examples"><span class="qa-ic">🖼️</span><b>' + esc(t('dash_qa_examples')) + '</b><span>' + esc(t('dash_qa_examples_d')) + '</span></a>' +
+        (me.isAdmin ? '<a class="dash-qa-card" href="#/admin"><span class="qa-ic">🛡️</span><b>' + esc(t('dash_qa_admin')) + '</b><span>' + esc(t('dash_qa_admin_d')) + '</span></a>' : '') +
+      '</div></section>';
+    document.getElementById('qa-new').onclick = () => {
+      const f = document.getElementById('f-new');
+      if (!f) return;
+      f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const inp = f.querySelector('input[name="title"]');
+      if (inp) inp.focus({ preventScroll: true });
+    };
+    const qaCopy = document.getElementById('qa-copy');
+    if (qaCopy) qaCopy.onclick = () => copyText(data.galleries[0].link, t('toast_link_copied'));
+    // Performance summary: real numbers from the galleries already
+    // loaded; today's activity is filled in by loadActivity below.
+    const activeCount = data.galleries.filter((g) => Date.now() <= new Date(g.expires_at).getTime()).length;
+    const photoCount = data.galleries.reduce((n, g) => n + (g.file_count || 0), 0);
+    const perf = document.getElementById('dash-perf');
+    perf.innerHTML =
+      '<section class="dash-section"><h2>' + esc(t('dash_perf_title')) + '</h2><div class="dash-perf-row">' +
+        '<div class="dash-stat"><span class="dash-stat-num">' + data.galleries.length + '</span><span class="dash-stat-label">' + esc(t('dash_stat_galleries')) + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-num">' + activeCount + '</span><span class="dash-stat-label">' + esc(t('dash_stat_active')) + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-num">' + photoCount + '</span><span class="dash-stat-label">' + esc(t('dash_stat_photos')) + '</span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-num" id="dash-stat-today">0</span><span class="dash-stat-label">' + esc(t('dash_stat_today')) + '</span></div>' +
+      '</div></section>';
     const cards = data.galleries.map((g) => {
       const expired = Date.now() > new Date(g.expires_at).getTime();
-      return '<article class="gcard">' +
+      return '<article class="gcard" data-title="' + esc(g.title.toLowerCase()) + '">' +
         '<h3>' + esc(g.title) + '</h3>' +
         '<p class="meta">' + esc(t('dash_photos', { n: g.file_count })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + ' ' +
           (expired ? '<span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '<span class="badge">' + esc(t('badge_active')) + '</span>') + '</p>' +
@@ -1377,9 +1518,26 @@
           '<div><label>' + esc(t('f_duration')) + '<select name="expiresInDays"><option value="7">' + esc(t('dur_7')) + '</option><option value="30" selected>' + esc(t('dur_30')) + '</option><option value="90">' + esc(t('dur_90')) + '</option></select></label></div>' +
           '<div style="flex:0 0 auto"><button class="btn accent" type="submit"">' + esc(t('create_gallery')) + '</button></div>' +
         '</div><p class="err" id="e-new"></p></form></div>' +
-      (data.galleries.length ? '<div class="grid">' + cards + '</div>' : '<div class="empty">' + esc(t('dash_empty')) + '</div>') +
+      (data.galleries.length
+        ? '<section class="dash-section"><h2>' + esc(t('dash_title')) + '</h2><div class="grid" id="dash-grid">' + cards + '</div><div id="dash-noresults" class="empty" hidden>' + esc(t('dash_no_results')) + '</div></section>'
+        : '<div class="empty">' + esc(t('dash_empty')) + '</div>') +
       '<div id="activity-wrap" style="margin-top:28px"><p class="hint">' + esc(t('loading')) + '</p></div>';
 
+    // Search filters the gallery cards by title (case-insensitive).
+    const search = document.getElementById('dash-search');
+    search.oninput = () => {
+      const q = search.value.trim().toLowerCase();
+      const grid = document.getElementById('dash-grid');
+      if (!grid) return;
+      let visible = 0;
+      grid.querySelectorAll('.gcard').forEach((c) => {
+        const show = !q || (c.getAttribute('data-title') || '').includes(q);
+        c.hidden = !show;
+        if (show) visible++;
+      });
+      const nr = document.getElementById('dash-noresults');
+      if (nr) nr.hidden = visible !== 0;
+    };
     document.getElementById('f-new').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -1416,12 +1574,15 @@
     let data = { events: [] };
     try { data = await api('/api/me/activity'); } catch { wrap.innerHTML = ''; return; }
     const events = data.events || [];
+    const today = new Date().toDateString();
+    const todayCount = events.filter((e) => new Date(e.created_at).toDateString() === today).length;
+    // Keep the performance summary's "today" number in sync.
+    const todayEl = document.getElementById('dash-stat-today');
+    if (todayEl) todayEl.textContent = String(todayCount);
     if (!events.length) {
       wrap.innerHTML = '<div class="card activity"><h2>' + esc(t('act_title')) + '</h2><p class="sub">' + esc(t('act_empty')) + '</p></div>';
       return;
     }
-    const today = new Date().toDateString();
-    const todayCount = events.filter((e) => new Date(e.created_at).toDateString() === today).length;
     const icons = { open: '👁️', download: '⬇️', zip: '📦' };
     const verbs = {
       open: (e) => t('act_open', { title: e.gallery_title }),
