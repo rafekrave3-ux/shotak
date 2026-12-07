@@ -39,6 +39,7 @@ create table if not exists galleries (
   album_pick_limit integer check (album_pick_limit is null or (album_pick_limit between 1 and 500)),
   event_date date,
   published boolean not null default true,
+  slug text,
   -- Sharing & privacy (rail panels).
   show_event_date boolean not null default true,
   guest_password_hash text,
@@ -140,6 +141,7 @@ create table if not exists gallery_testimonials (
 );
 
 create index if not exists galleries_photographer_id_idx on galleries(photographer_id);
+create unique index if not exists galleries_slug_key on galleries(slug);
 create index if not exists gallery_files_gallery_id_idx on gallery_files(gallery_id);
 create index if not exists gallery_sections_gallery_id_idx on gallery_sections(gallery_id);
 create index if not exists gallery_files_section_id_idx on gallery_files(section_id);

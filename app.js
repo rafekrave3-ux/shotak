@@ -23,7 +23,7 @@ import {
   hashPassword, checkPassword, issueToken, verifyToken,
   issueGalleryToken, verifyGalleryToken, getSecret,
 } from './lib/auth.js';
-import { createState, verifyState, getRedirectUri } from './lib/oauth.js';
+import { createState, verifyState, verifyStateCookie, getStateNonce, oauthStateCookieName, getOrigin, getRedirectUri } from './lib/oauth.js';
 import {
   getGoogleConfig, buildAuthUrl as buildGoogleAuthUrl,
   resolveIdentity as resolveGoogleIdentity,
@@ -39,6 +39,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const SITE_URL = (process.env.SITE_URL || 'https://shotak.codersapp.site').replace(/\/$/, '');
 const SECRET = getSecret();
+// getSecret() falls back to a public literal when SESSION_SECRET is
+// unset — that must never sign real tokens in production. Local dev
+// and the test suite (which never sets NODE_ENV=production) keep the
+// fallback so nothing breaks outside production.
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  throw new Error('SESSION_SECRET is not set — refusing to start in production with the dev fallback secret');
+}
 // Site owner (admin panel): the photographer whose email matches
 // ADMIN_EMAIL. Same pattern as Coders. When unset, the admin panel is
 // disabled (admin endpoints answer 503) — set ADMIN_EMAIL on Vercel.
@@ -55,7 +62,10 @@ const MAX_UPLOAD_BATCH = 200; // photos per upload batch (selection limit)
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024; // 25 MB each
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
 // Image extensions accepted for photo uploads (validated at URL issuance).
-const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif', 'tif', 'tiff', 'bmp', 'svg', 'raw', 'cr2', 'nef', 'dng']);
+// No SVG: an SVG served inline from the site origin is stored XSS, so
+// SVGs are rejected at upload and any already-uploaded one is served
+// as an attachment (see streamStoredFile).
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'heic', 'heif', 'tif', 'tiff', 'bmp', 'raw', 'cr2', 'nef', 'dng']);
 // A direct-upload key: shotak/galleries/<id>/<uuid>-<sanitized name>.
 const UPLOAD_KEY_RE = /^shotak\/galleries\/(\d+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-.+$/;
 // Returns the key when it belongs to this gallery, null otherwise.
@@ -69,6 +79,11 @@ const db = createDb();
 const storage = createStorage();
 
 const app = express();
+// Behind Vercel the app sits behind the edge proxy: without trust
+// proxy, req.ip is the edge IP (one shared rate-limit bucket for every
+// user) and req.protocol is http (upload fallback URLs built as http://
+// get blocked as mixed content). One trusted hop (the Vercel edge).
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '2mb' }));
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 
@@ -90,6 +105,27 @@ app.use('/api', (req, res, next) => {
 });
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// ---- per-target brute-force guard (unlock / signin / contact) ----
+// Tighter than the general /api limiter: 20 attempts/minute per
+// IP+target (target = gallery code for unlock, email for signin and
+// contact). A real user never comes close — a wrong password a few
+// times, a couple of contact sends — but a password-guessing loop
+// hits the wall fast. BRUTE_FORCE_MAX raises it (the test suite uses
+// the default: its heaviest per-target use is well under 20).
+const BRUTE_FORCE_MAX = Number(process.env.BRUTE_FORCE_MAX || 20) || 20;
+const bruteHits = new Map();
+function bruteForceGuard(targetOf) {
+  return (req, res, next) => {
+    const key = `${req.ip}::${targetOf(req)}`;
+    const now = Date.now();
+    const arr = (bruteHits.get(key) || []).filter((t) => now - t < 60_000);
+    arr.push(now);
+    bruteHits.set(key, arr);
+    if (arr.length > BRUTE_FORCE_MAX) return res.status(429).json({ error: 'too many attempts, try again in a minute' });
+    next();
+  };
+}
 
 // Run fn over items with at most `limit` in flight; results keep input
 // order. Used where a loop of storage calls used to run one by one
@@ -527,14 +563,23 @@ function paginate(rows, page, limit) {
 // Stream a stored photo straight through the server (no presigned
 // redirect): correct Content-Type, inline display, cacheable for a day.
 // Used when ?direct=1 — the thumbnail path browsers can rely on.
+// Defense-in-depth: an SVG is NEVER served inline from this origin
+// (an SVG document can run scripts) — already-uploaded SVGs are
+// forced to download as an attachment whatever disposition the
+// caller asked for.
 async function streamStoredFile(req, res, file, disposition) {
   const head = await storage.headObject(file.r2_key);
   if (!head.exists) return res.status(404).json({ error: 'photo not found' });
   const obj = await storage.getObject(file.r2_key);
-  res.setHeader('Content-Type', obj.contentType || mimeFromName(file.filename));
+  const contentType = obj.contentType || mimeFromName(file.filename);
+  const ext = String(file.filename || '').split('.').pop().toLowerCase();
+  const isSvg = ext === 'svg' || contentType === 'image/svg+xml';
+  res.setHeader('Content-Type', contentType);
   res.setHeader('Content-Length', obj.size);
   res.setHeader('Cache-Control', 'public, max-age=86400');
-  res.setHeader('Content-Disposition', disposition);
+  res.setHeader('Content-Disposition', isSvg
+    ? `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`
+    : disposition);
   obj.stream.pipe(res);
 }
 
@@ -694,27 +739,34 @@ async function webSizeBuffer(file, size) {
   await storage.putObject(key, out, 'image/jpeg').catch(() => {});
   return out;
 }
-async function streamWebSize(req, res, file, size) {
+async function streamWebSize(req, res, file, size, opts = {}) {
   try {
     const buf = await webSizeBuffer(file, size);
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', buf.length);
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(webFileName(file.filename))}`);
+    // `inline` is the public ?direct=1 preview path (an <img> src);
+    // downloads stay attachment. `noOriginalFallback` is the same
+    // path: a failed preview must NEVER fall back to the full original
+    // for a guest token — it answers 503 instead.
+    const dispKind = opts.inline ? 'inline' : 'attachment';
+    res.setHeader('Content-Disposition', `${dispKind}; filename*=UTF-8''${encodeURIComponent(webFileName(file.filename))}`);
     return res.end(buf);
   } catch (err) {
-    console.error('web size failed, serving original', file.id, err?.message || err);
+    console.error('web size failed', file.id, err?.message || err);
+    if (opts.noOriginalFallback) return res.status(503).json({ error: 'preview unavailable' });
     return streamStoredFile(req, res, file, `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
   }
 }
 
-// Public gallery lookup: 404 unknown, expired, or unpublished. Never
-// leaks the file list or the password hash. An expired gallery is
-// deleted in the background (files verified gone from the cloud
-// first, then rows) so its photos never linger after the deadline —
-// the 404 is sent immediately either way. An unpublished gallery is
-// NOT deleted — the photographer only hid it; it comes back when
-// they publish it again.
+// Public gallery lookup: 404 unknown or unpublished. An expired
+// gallery answers 410 with error 'expired' (not a plain 404) so the
+// client can render a dedicated expired message. Never leaks the file
+// list or the password hash. An expired gallery is deleted in the
+// background (files verified gone from the cloud first, then rows) so
+// its photos never linger after the deadline — the 410 is sent
+// immediately either way. An unpublished gallery is NOT deleted — the
+// photographer only hid it; it comes back when they publish it again.
 async function loadPublicGallery(code, res) {
   // The public address accepts the couple-name slug or the original code.
   const gallery = (await db.getGalleryByCode(code)) || (await db.getGalleryBySlug(code));
@@ -722,7 +774,7 @@ async function loadPublicGallery(code, res) {
   if (gallery.published === false) { res.status(404).json({ error: 'gallery not found' }); return null; }
   if (isExpired(gallery)) {
     cleanupExpiredGallery(gallery);
-    res.status(404).json({ error: 'gallery not found' });
+    res.status(410).json({ error: 'expired' });
     return null;
   }
   return gallery;
@@ -862,10 +914,13 @@ async function downloadGate(gallery, level, kind, pin, clientRef, fileCount) {
 
 // Fire-and-forget activity log — a logging failure must never break the
 // action the client actually came for (unlock / download / zip).
+// Returns the write promise so the download/ZIP paths can await it
+// before streaming (shrinks the parallel-download race window on the
+// limit check); callers that do not await it keep the old behaviour.
 function fireEvent(galleryId, type, fileId, clientRef) {
   try {
-    Promise.resolve(db.logGalleryEvent(galleryId, type, fileId || null, clientRef || null)).catch(() => {});
-  } catch { /* ignore */ }
+    return Promise.resolve(db.logGalleryEvent(galleryId, type, fileId || null, clientRef || null)).catch(() => {});
+  } catch { return Promise.resolve(); }
 }
 
 // ---- API ----
@@ -936,8 +991,11 @@ const SITE_OG = {
 app.get('/g/:code', ah(async (req, res) => {
   const code = String(req.params.code || '');
   const gallery = code ? ((await db.getGalleryByCode(code)) || (await db.getGalleryBySlug(code))) : null;
-  if (!gallery || isExpired(gallery)) {
-    if (gallery) cleanupExpiredGallery(gallery);
+  // Unknown, expired, or unpublished: the same generic site-wide card
+  // (no couple names, no title, no photo count) — an unpublished
+  // gallery must not leak its names through the preview.
+  if (!gallery || isExpired(gallery) || gallery.published === false) {
+    if (gallery && isExpired(gallery)) cleanupExpiredGallery(gallery);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.send(ogShell({ title: SITE_OG.title, desc: SITE_OG.desc, url: SITE_URL + '/', redirect: '/' }));
   }
@@ -976,7 +1034,7 @@ app.post('/api/auth/signup', ah(async (req, res) => {
   res.status(201).json({ token: issueToken(photographer.id, SECRET), photographer: publicPhotographer(photographer) });
 }));
 
-app.post('/api/auth/signin', ah(async (req, res) => {
+app.post('/api/auth/signin', bruteForceGuard((req) => String(req.body?.email || '').toLowerCase() || 'unknown'), ah(async (req, res) => {
   const { email, password } = req.body || {};
   const photographer = isValidEmail(email) ? await db.getPhotographerByEmail(String(email).toLowerCase()) : null;
   if (!photographer || !checkPassword(String(password || ''), photographer.password_hash)) {
@@ -1009,6 +1067,17 @@ app.get('/api/auth/:provider', ah(async (req, res) => {
   const redirectUri = getRedirectUri(req, req.params.provider);
   if (!redirectUri) return res.status(400).json({ error: 'this origin is not allowed for social sign-in' });
   const state = createState(SECRET, req.params.provider);
+  // Bind this flow to this browser: the state's nonce rides in a
+  // short-lived HttpOnly cookie (SameSite=Lax) and the callback only
+  // accepts a state whose nonce matches it — otherwise an attacker
+  // could complete a victim's browser with the attacker's own login.
+  // Secure only on https origins so local http dev keeps working.
+  const nonce = getStateNonce(state);
+  const secure = String(getOrigin(req) || '').startsWith('https://');
+  res.cookie(oauthStateCookieName(req.params.provider), nonce, {
+    httpOnly: true, sameSite: 'lax', maxAge: 10 * 60 * 1000,
+    path: `/api/auth/${req.params.provider}/callback`, secure,
+  });
   res.redirect(p.buildAuthUrl({ ...cfg, redirectUri, state }));
 }));
 
@@ -1023,7 +1092,12 @@ async function handleOAuthCallback(provider, req, res) {
   const cfg = p.getConfig();
   if (!cfg.configured) return res.redirect('/#auth-error=not-configured');
   const { code, state } = req.query || {};
-  if (!code || !verifyState(state, SECRET, provider)) return res.redirect('/#auth-error=bad-state');
+  // The state must verify AND its nonce must match the cookie set when
+  // this browser started the flow — a valid state alone proves nothing
+  // (an attacker can mint one by starting their own flow). The cookie
+  // is cleared either way so a state can never be replayed.
+  res.clearCookie(oauthStateCookieName(provider), { path: `/api/auth/${provider}/callback` });
+  if (!code || !verifyState(state, SECRET, provider) || !verifyStateCookie(state, req, provider)) return res.redirect('/#auth-error=bad-state');
   const redirectUri = getRedirectUri(req, provider);
   if (!redirectUri) return res.redirect('/#auth-error=bad-origin');
   let identity;
@@ -1091,7 +1165,7 @@ app.patch('/api/me', requireAuth, ah(async (req, res) => {
 // ---- contact form (homepage #/contact) ----
 // Saved to contact_messages in the database; the owner reads them in
 // the admin panel (GET /api/admin/messages).
-app.post('/api/contact', ah(async (req, res) => {
+app.post('/api/contact', bruteForceGuard((req) => String(req.body?.email || '').toLowerCase() || 'unknown'), ah(async (req, res) => {
   const { name, email, message } = req.body || {};
   if (!name || String(name).trim().length < 1 || String(name).trim().length > 100) {
     return res.status(400).json({ error: 'name is required (1-100 characters)' });
@@ -1246,7 +1320,7 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
 app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  const { title, bride_name, groom_name, album_pick_limit, event_date, published, password,
+  const { title, bride_name, groom_name, album_pick_limit, event_date, published, password, expiresInDays,
     show_event_date, guest_password, show_snippets,
     allow_downloads, allow_zip, allow_single, download_quality,
     download_pin_enabled, download_pin, pin_for_zip, pin_for_single, pin_for_client,
@@ -1279,6 +1353,14 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     const v = cleanEventDate(event_date);
     if (v === false) return res.status(400).json({ error: 'event_date must be a valid YYYY-MM-DD date' });
     patch.event_date = v;
+  }
+  // Extend the expiry: only 7, 30 or 90 days, counted from now.
+  // Anything else (14, 'soon', a past date) is a 400 — the client
+  // offers exactly those three choices.
+  if (expiresInDays !== undefined) {
+    const days = Number(expiresInDays);
+    if (!EXPIRY_DAYS.includes(days)) return res.status(400).json({ error: 'expiresInDays must be 7, 30 or 90' });
+    patch.expires_at = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
   }
   if (published !== undefined) {
     if (typeof published !== 'boolean') return res.status(400).json({ error: 'published must be a boolean' });
@@ -1386,6 +1468,7 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     id: updated.id, code: updated.code, title: updated.title,
     bride_name: updated.bride_name ?? null, groom_name: updated.groom_name ?? null,
     event_date: updated.event_date ?? null, published: updated.published !== false,
+    expires_at: updated.expires_at,
     cover_font: updated.cover_font || DEFAULT_COVER_FONT,
     album_pick_limit: updated.album_pick_limit ?? null,
     slug: slug ?? null,
@@ -1525,12 +1608,16 @@ app.patch('/api/galleries/:id/photos/:fileId/snippet', requireAuth, ah(async (re
 app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  // Cloud first (verified) — but the user's explicit delete stands:
-  // the DB row goes regardless; a partial cloud delete is reported,
-  // never hidden.
+  // Cloud first (verified): when the cloud delete fails the DB row
+  // STAYS and the request answers 502 — deleting the row while the
+  // originals are still in storage would tell the user "deleted"
+  // about photos that are still there. The client toasts err.message.
   const cloud = await deleteGalleryFromCloud(gallery.id);
+  if (!cloud.cloudDeleted) {
+    return res.status(502).json({ error: 'could not delete the gallery photos from the cloud — please try again', remainingFiles: cloud.remaining });
+  }
   await db.deleteGallery(gallery.id);
-  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted, remainingFiles: cloud.remaining });
+  res.json({ ok: true, cloudDeleted: true, remainingFiles: 0 });
 }));
 
 // ---- direct-to-storage photo uploads (fast) ----
@@ -1571,13 +1658,25 @@ app.post('/api/galleries/:id/upload-urls', requireAuth, ah(async (req, res) => {
   const files = req.body?.files;
   if (!Array.isArray(files) || !files.length) return res.status(400).json({ error: 'select at least one photo' });
   if (files.length > MAX_UPLOAD_BATCH) return res.status(400).json({ error: `too many photos in one batch (max ${MAX_UPLOAD_BATCH})` });
+  // Free-tier guard: the 10 GB R2 tier is shared with Mirsal, so when
+  // the bucket is already at (or over) the cap, no new upload URLs are
+  // issued. Best-effort: when the bucket listing is unavailable the
+  // check is skipped rather than blocking uploads. The listing is
+  // cached 5 minutes (same cache as the admin overview).
+  try {
+    const objects = await getBucketObjects(false);
+    const usage = computeBucketUsage(objects, [], [], []);
+    if (usage.totalBytes >= FREE_TIER_GB * GB) {
+      return res.status(413).json({ error: 'storage is full (10 GB free tier) — delete a gallery or contact support' });
+    }
+  } catch { /* listing unavailable: skip the check */ }
   const urls = [];
   for (const f of files) {
     const name = typeof f?.name === 'string' ? f.name.trim() : '';
     if (!name) return res.status(400).json({ error: 'each photo needs a file name' });
     const ext = name.split('.').pop().toLowerCase();
     if (!IMAGE_EXTS.has(ext)) return res.status(415).json({ error: 'only images are accepted' });
-    if (f.type && typeof f.type === 'string' && !f.type.startsWith('image/')) {
+    if (f.type && typeof f.type === 'string' && (!f.type.startsWith('image/') || f.type === 'image/svg+xml')) {
       return res.status(415).json({ error: 'only images are accepted' });
     }
     const size = Number(f.size);
@@ -1603,8 +1702,12 @@ app.post('/api/galleries/:id/upload-urls', requireAuth, ah(async (req, res) => {
 }));
 
 // Step 3: confirm direct uploads. Every key must belong to this gallery
-// (prefix + uuid pattern) and exist in storage (HeadObject, best-effort
-// — a missing object is reported in `skipped`, never registered).
+// (prefix + uuid pattern) and exist in storage (HeadObject, 8 at a time
+// — a 200-photo batch used to pay 200 serial round-trips). A key
+// already registered for this gallery is skipped, never duplicated,
+// and an object over 25 MB is skipped as 'too large' and removed
+// best-effort (the URL-issuance cap is declared size only, so a lying
+// client could otherwise smuggle an oversized file in).
 app.post('/api/galleries/:id/upload-confirm', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
@@ -1621,14 +1724,32 @@ app.post('/api/galleries/:id/upload-confirm', requireAuth, ah(async (req, res) =
     if (!section) return;
     sectionId = Number(section.id);
   }
+  // Keys this gallery already has: re-confirming them must not create
+  // duplicate rows (client retries, double submits).
+  const already = new Set((await db.listGalleryFiles(gallery.id)).map((f) => f.r2_key));
   const rows = [];
   const skipped = [];
-  for (const key of keys) {
-    if (!parseUploadKey(key, gallery.id)) { skipped.push({ key: String(key), reason: 'not part of this gallery' }); continue; }
+  const checked = await mapLimit(keys, 8, async (key) => {
+    if (!parseUploadKey(key, gallery.id)) return { key: String(key), reason: 'not part of this gallery' };
+    if (already.has(key)) return { key, reason: 'already registered' };
     const head = await storage.headObject(key).catch(() => ({ exists: false, size: 0 }));
-    if (!head.exists) { skipped.push({ key, reason: 'not found in storage' }); continue; }
+    if (!head.exists) return { key, reason: 'not found in storage' };
+    if (head.size > MAX_PHOTO_BYTES) {
+      await storage.deleteObject(key).catch(() => {});
+      return { key, reason: 'too large' };
+    }
     const filename = String(key).split('/').pop().replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
-    rows.push({ r2_key: key, filename, size_bytes: head.size, section_id: sectionId });
+    return { row: { r2_key: key, filename, size_bytes: head.size, section_id: sectionId } };
+  });
+  for (const c of checked) {
+    if (c.row) {
+      // Same key twice in one batch: keep the first, skip the second.
+      if (already.has(c.row.r2_key)) { skipped.push({ key: c.row.r2_key, reason: 'already registered' }); continue; }
+      already.add(c.row.r2_key);
+      rows.push(c.row);
+    } else {
+      skipped.push({ key: c.key, reason: c.reason });
+    }
   }
   const saved = rows.length ? await db.addGalleryFiles(gallery.id, rows) : [];
   res.status(201).json({
@@ -1646,8 +1767,15 @@ app.delete('/api/galleries/:id/photos/:fileId', requireAuth, ah(async (req, res)
   }
   const cloud = await deletePhotoFromCloud(file.r2_key);
   const thumbCloud = await deleteThumbFromCloud(file);
+  // When the cloud delete fails the DB row STAYS and the request
+  // answers 502 — deleting the row while the original is still in
+  // storage would tell the user "deleted" about a photo that is still
+  // there. The client toasts err.message.
+  if (!cloud.cloudDeleted || !thumbCloud.cloudDeleted) {
+    return res.status(502).json({ error: 'could not delete the photo from the cloud — please try again' });
+  }
   await db.deleteGalleryFile(file.id);
-  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted && thumbCloud.cloudDeleted });
+  res.json({ ok: true, cloudDeleted: true });
 }));
 
 // Owner preview of one of their own photos (drives the file grid in the
@@ -1728,7 +1856,7 @@ app.get('/api/g/:code/snippet/:fileId', ah(async (req, res) => {
   return streamThumbnail(req, res, file, { noOriginalFallback: true });
 }));
 
-app.post('/api/g/:code/unlock', ah(async (req, res) => {
+app.post('/api/g/:code/unlock', bruteForceGuard((req) => String(req.params.code || '')), ah(async (req, res) => {
   const gallery = await loadPublicGallery(req.params.code, res);
   if (!gallery) return;
   const settings = gallerySettings(gallery);
@@ -1778,13 +1906,18 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.filename)}`;
   // ?thumb=1 is the grid path: small cached JPEG, inline, and — like
   // ?direct=1 — no download event (a preview is not a download).
+  // A failed thumb must NOT expose the full original on a public route.
   if (req.query.thumb === '1') {
-    return streamThumbnail(req, res, file);
+    return streamThumbnail(req, res, file, { noOriginalFallback: true });
   }
-  // ?direct=1 is the thumbnail/preview path: stream inline through the
-  // server (no redirect, no download event — a preview is not a download).
+  // ?direct=1 is the thumbnail/preview path: a 1080px web-size JPEG,
+  // inline — NEVER the full original. A guest (view-only) token could
+  // otherwise download every photo one by one through this path. The
+  // client only uses it as an <img> error fallback (hero cover + grid
+  // tiles), so the 1080 preview keeps it working. A failed preview
+  // answers 503 rather than falling back to the original.
   if (req.query.direct === '1') {
-    return streamStoredFile(req, res, file, `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
+    return streamWebSize(req, res, file, WEB_SIZE.web1080, { inline: true, noOriginalFallback: true });
   }
   // A real download: the downloads tab decides who may download, in
   // what quality, behind which PIN, within which limit.
@@ -1792,7 +1925,10 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   const files = await db.listGalleryFiles(gallery.id);
   const gate = await downloadGate(gallery, level, 'single', req.query.pin, clientRef, files.length);
   if (gate) return res.status(gate.status).json({ error: gate.error });
-  fireEvent(gallery.id, 'download', file.id, clientRef);
+  // Await the event write before streaming: the download-limit check
+  // above reads these rows, so two parallel downloads must not both
+  // pass on the same stale count.
+  await fireEvent(gallery.id, 'download', file.id, clientRef);
   const quality = gallerySettings(gallery).download_quality;
   if (quality !== 'original' && WEB_SIZE[quality]) {
     return streamWebSize(req, res, file, WEB_SIZE[quality]);
@@ -1823,7 +1959,7 @@ async function streamGalleryZip(res, gallery, log, { quality = 'original', clien
     res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
     return;
   }
-  if (log) fireEvent(gallery.id, 'zip', null, clientRef);
+  if (log) await fireEvent(gallery.id, 'zip', null, clientRef);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="shotak-${gallery.code}.zip"`);
   if (quality === 'original') res.setHeader('X-Total-Bytes', String(totalBytes));
@@ -1835,18 +1971,27 @@ async function streamGalleryZip(res, gallery, log, { quality = 'original', clien
   // as each batch lands (was: one fetch at a time). Streams are lazy —
   // only the batch in flight holds open R2 streams. Web quality
   // fetches the cached web-size JPEGs instead (buffers, not streams).
+  // A mid-ZIP storage failure must end the response cleanly (destroy
+  // the archive, end the stream) instead of hanging forever — the
+  // generic error handler does nothing once headers are sent.
   const webSize = quality !== 'original' ? WEB_SIZE[quality] : null;
-  for (let i = 0; i < files.length; i += 4) {
-    const batch = files.slice(i, i + 4);
-    if (webSize) {
-      const bufs = await Promise.all(batch.map((f) => webSizeBuffer(f, webSize)));
-      for (let j = 0; j < batch.length; j++) archive.append(bufs[j], { name: webFileName(batch[j].filename) });
-    } else {
-      const objs = await Promise.all(batch.map((f) => storage.getObject(f.r2_key)));
-      for (let j = 0; j < batch.length; j++) archive.append(objs[j].stream, { name: batch[j].filename });
+  try {
+    for (let i = 0; i < files.length; i += 4) {
+      const batch = files.slice(i, i + 4);
+      if (webSize) {
+        const bufs = await Promise.all(batch.map((f) => webSizeBuffer(f, webSize)));
+        for (let j = 0; j < batch.length; j++) archive.append(bufs[j], { name: webFileName(batch[j].filename) });
+      } else {
+        const objs = await Promise.all(batch.map((f) => storage.getObject(f.r2_key)));
+        for (let j = 0; j < batch.length; j++) archive.append(objs[j].stream, { name: batch[j].filename });
+      }
     }
+    await archive.finalize();
+  } catch (err) {
+    console.error('zip streaming failed', gallery.id, err?.message || err);
+    try { archive.destroy(); } catch { /* already gone */ }
+    if (!res.writableEnded) res.end();
   }
-  await archive.finalize();
 }
 
 // Download all as ONE zip. Before streaming, every file is checked; if
@@ -2070,8 +2215,9 @@ app.get('/api/galleries/:id/analytics', requireAuth, ah(async (req, res) => {
 // The overview's storage numbers come from a REAL bucket listing
 // (cached 5 minutes, ?fresh=1 re-lists) — never estimates. GB values
 // are raw floats (bytes / 1024^3); the client formats them to 2
-// decimals. unreadMessages is the total contact-message count: there
-// is no read/unread flag yet, so every message counts as unread.
+// decimals. unreadMessages counts only messages not marked read —
+// when the `read` column does not exist yet (pre-migration), every
+// message counts as unread.
 app.get('/api/admin/overview', requireAdmin, ah(async (req, res) => {
   const fresh = req.query.fresh === '1';
   const { usage, source, photographers, galleries, files } = await getAdminUsage(fresh);
@@ -2105,7 +2251,7 @@ app.get('/api/admin/overview', requireAdmin, ah(async (req, res) => {
       })),
     },
     recentGalleries,
-    unreadMessages: (await db.listContactMessages(100000).catch(() => [])).length,
+    unreadMessages: (await db.listContactMessages(100000).catch(() => [])).filter((m) => m.read !== true).length,
   });
 }));
 
@@ -2163,11 +2309,14 @@ app.get('/api/admin/galleries', requireAdmin, ah(async (req, res) => {
 app.delete('/api/admin/galleries/:id', requireAdmin, ah(async (req, res) => {
   const gallery = await db.getGalleryById(req.params.id);
   if (!gallery) return res.status(404).json({ error: 'gallery not found' });
-  // Cloud first (verified) — the admin's explicit delete stands: the
-  // DB row goes regardless; a partial cloud delete is reported.
+  // Cloud first (verified): when the cloud delete fails the DB row
+  // STAYS and the request answers 502 (same rule as the owner delete).
   const cloud = await deleteGalleryFromCloud(gallery.id);
+  if (!cloud.cloudDeleted) {
+    return res.status(502).json({ error: 'could not delete the gallery photos from the cloud — please try again', remainingFiles: cloud.remaining });
+  }
   await db.deleteGallery(gallery.id);
-  res.json({ ok: true, cloudDeleted: cloud.cloudDeleted, remainingFiles: cloud.remaining });
+  res.json({ ok: true, cloudDeleted: true, remainingFiles: 0 });
 }));
 
 // Contact-form inbox, newest first.
@@ -2176,9 +2325,33 @@ app.get('/api/admin/messages', requireAdmin, ah(async (req, res) => {
   const all = await db.listContactMessages(100000);
   const pg = paginate(all, page, limit);
   res.json({
-    messages: pg.rows.map((m) => ({ id: m.id, name: m.name, email: m.email, message: m.message, created_at: m.created_at })),
+    messages: pg.rows.map((m) => ({ id: m.id, name: m.name, email: m.email, message: m.message, read: m.read === true, created_at: m.created_at })),
     page: pg.page, limit: pg.limit, total: pg.total, pages: pg.pages,
   });
+}));
+
+// Delete one contact message (admin only).
+app.delete('/api/admin/contact/:id', requireAdmin, ah(async (req, res) => {
+  const deleted = await db.deleteContactMessage(req.params.id);
+  if (!deleted) return res.status(404).json({ error: 'message not found' });
+  res.json({ ok: true });
+}));
+
+// Mark a contact message read (or unread again). { read: boolean } —
+// anything else is a 400. When the `read` column has not been
+// migrated yet the route answers 503 instead of failing silently.
+app.patch('/api/admin/contact/:id', requireAdmin, ah(async (req, res) => {
+  const { read } = req.body || {};
+  if (typeof read !== 'boolean') return res.status(400).json({ error: 'read must be a boolean' });
+  let updated;
+  try {
+    updated = await db.updateContactMessage(req.params.id, { read });
+  } catch (err) {
+    if (/missing \(run the migration\)/.test(err.message)) return res.status(503).json({ error: 'message read state is not available yet' });
+    throw err;
+  }
+  if (!updated) return res.status(404).json({ error: 'message not found' });
+  res.json({ id: updated.id, read: updated.read === true });
 }));
 
 // ---- public landing page: real stats + real client opinions ----
@@ -2222,7 +2395,12 @@ app.get('/api/g/:code/testimonials', ah(async (req, res) => {
     const average = rated.length
       ? Math.round((rated.reduce((s, x) => s + x.rating, 0) / rated.length) * 10) / 10
       : null;
-    return res.json({ testimonials: list, average, count: list.length });
+    // Public list: only the public fields. client_ref is the ONLY
+    // credential for a client's favorites / picks / opinion — it must
+    // never leak to other visitors. (The owner list and the
+    // per-client read keep the full row.)
+    const testimonials = list.map((t) => ({ id: t.id, client_name: t.client_name ?? null, rating: t.rating ?? null, text: t.text, created_at: t.created_at }));
+    return res.json({ testimonials, average, count: list.length });
   }
   if (!validClientRef(clientRef)) return res.status(400).json({ error: 'client_ref is required' });
   res.json({ testimonial: await db.getTestimonialByClient(gallery.id, clientRef) });
@@ -2269,6 +2447,11 @@ app.delete('/api/galleries/:id/testimonials/:testimonialId', requireAuth, ah(asy
 }));
 
 // ---- errors (incl. multer size/type errors) ----
+// Unknown /api/* routes answer JSON 404 (registered after every /api
+// route, before the static middleware) so an API client never gets
+// the SPA's HTML 404.
+app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));
+
 app.use((err, req, res, next) => {
   if (err?.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({ error: 'file is too large (max 2 MB for the logo)' });
@@ -2276,8 +2459,18 @@ app.use((err, req, res, next) => {
   if (err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.code === 'LIMIT_FILE_COUNT') {
     return res.status(400).json({ error: 'too many files in one request' });
   }
+  // Malformed JSON body: a 400, not a generic 500.
+  if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400 && 'body' in err)) {
+    return res.status(400).json({ error: 'invalid JSON in request body' });
+  }
   if (err?.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'file is too large (max 25 MB per photo)' });
+    // The raw 26 MB upload receiver is a file upload; every other
+    // body is the 2 MB JSON limit — the old message claimed 25 MB
+    // per photo for both.
+    if (req.path === '/upload-put' || req.originalUrl?.includes('/upload-put')) {
+      return res.status(413).json({ error: 'file is too large (max 25 MB per photo)' });
+    }
+    return res.status(413).json({ error: 'request body too large (max 2 MB)' });
   }
   console.error(err);
   if (!res.headersSent) res.status(500).json({ error: 'something went wrong, please try again' });
@@ -2286,7 +2479,6 @@ app.use((err, req, res, next) => {
 // ---- static site + SPA fallback ----
 app.use(express.static(path.join(__dirname, 'public')));
 const sendIndex = (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html'));
-app.get('/g/:code', sendIndex);
 for (const page of ['about', 'privacy', 'terms']) {
   app.get(`/${page}`, (req, res) => res.sendFile(path.join(__dirname, 'public', `${page}.html`)));
 }

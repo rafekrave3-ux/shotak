@@ -205,7 +205,7 @@
       stats_galleries: 'معرض', stats_photos: 'صورة تم تسليمها',
       nav_cta: 'ابدأ مجاناً',
       signup_title: 'حساب جديد', signup_sub: 'اعمل حسابك كمصور في أقل من دقيقة.',
-      signin_title: 'تسجيل الدخول', signin_sub: 'عندك حساب؟ ادخل على معارضك.',
+      signin_title: 'تسجيل الدخول', signin_sub: 'عندك حساب؟ ادخل على معارضك.', auth_close: 'إغلاق',
       signup_btn: 'إنشاء الحساب', signin_btn: 'دخول',
       label_name: 'الاسم', label_email: 'الإيميل', label_password: 'كلمة السر',
       pub_photos: 'صورة', pub_by: 'تصوير: {name} · {n} صورة · متاح لحد {date}',
@@ -217,6 +217,7 @@
       pub_nozip_progress: 'بنحمّل صورة {done} من {total}',
       pub_nozip_done: 'تم تحميل {n} صورة',
       pub_favs: 'المفضلة ❤ ({n})', pub_no_favs: 'مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.',
+      pub_no_photos: 'لسه مفيش صور في المعرض ده.', pub_no_match: 'مفيش صور مطابقة للفلتر ده.',
       pub_album_counter: 'صور الألبوم: {n} / {limit}',
       pub_album_filter: 'صور الألبوم ✓ ({n})',
       pub_no_picks: 'مفيش صور مختارة للألبوم لسه — دوس على علامة ✓ على أي صورة عايزها في الألبوم.',
@@ -240,11 +241,12 @@
       pub_opinion_sub: 'قولنا رأيك في الصور — رأيك هيظهر للكل في صفحة المعرض، وممكن يظهر عند المصور ككارت ستوري.',
       pub_opinion_name: 'اسمك (اختياري)', pub_opinion_text: 'رأيك', pub_opinion_send: 'إرسال رأيي',
       pub_opinion_thanks: 'رأيك وصلنا ❤', pub_opinion_edit: 'تعديل رأيي',
+      testi_star: 'تقييم {n} نجوم',
       pub_reviews_title: 'آراء العملاء', pub_reviews_empty: 'لسه مفيش آراء — كون أول واحد يكتب رأيه.',
       pub_reviews_count: '{n} رأي', pub_reviews_none: 'لسه مفيش تقييم',
       pub_social_title: 'تابع المصور', pub_follow: 'تابع {name}',
       pub_join_title: 'انضم إلى أفضل المصورين الذين يبنون معارض مذهلة',
-      pub_join_sub: 'ابدأ مجانًا وإلى الأبد — رقّ فقط عندما تحتاج المزيد',
+      pub_join_sub: 'ابدأ مجانًا — من غير أي اشتراك.',
       pub_join_btn: 'ابدأ الآن',
       pub_hero_sub: '{n} صورة · متاح لحد {date}',
       pub_cover_label: 'معرض الزفاف', pub_cover_cta: 'ادخل الباسوورد',
@@ -254,8 +256,8 @@
       ex_event: 'مناسبة', ex_event_d: 'حفلة أو مناسبة: مئات الصور في معرض واحد، والعميل يلاقي صوره بسرعة من غير ما يدوّر.',
       ct_title: 'تواصل معانا', ct_sub: 'عندك سؤال أو اقتراح؟ ابعتلنا رسالة وهنرد عليك.',
       ct_name: 'الاسم', ct_email: 'الإيميل', ct_msg: 'رسالتك', ct_send: 'إرسال الرسالة',
-      ct_sent: 'وصلت رسالتك! شكراً — هنرد عليك قريب.',
-      ft_tag: 'Shotak — تسليم الصور للمصورين',
+      ct_sent: 'وصلت رسالتك! شكراً — هنرد عليك قريب.', ct_again: 'ابعت رسالة تانية',
+      ft_tag: 'Shotak — سلّم صورك لعملائك بسهولة',
       ft_about: 'عن Shotak', ft_privacy: 'الخصوصية', ft_terms: 'الشروط',
       // document + generic
       doc_title: 'Shotak — سلّم صورك لعملائك بسهولة',
@@ -274,6 +276,11 @@
       ex_demo_badge: 'معرض تجريبي — مثال توضيحي', scroll_photos: 'انزل للصور',
       ex_rev_sara_1: 'أحلى صور فرح شفتها — كل صورة أحلى من اللي قبلها.',
       ex_rev_sara_2: 'التحميل كان سريع والجودة ممتازة.',
+      ex_rev_emma: 'الصور أحلى من الخيال — كل مرة بنفتح المعرض بنعيش يومنا من تاني.',
+      ex_rev_james: 'التحميل كان سهل وشاركنا الصور مع العيلة كلها.',
+      ex_rev_nour: 'المعرض شكله أنيق أوي — زي المجلة.',
+      ex_kind_wedding: 'فرح', ex_kind_engagement: 'خطوبة',
+      ex_sec_ceremony: 'المراسم', ex_sec_photoshoot: 'جلسة تصوير', ex_sec_engagement: 'الخطوبة',
       // dashboard
       dash_title: 'المعارض',
       dash_photos: '{n} صورة', dash_expires: 'ينتهي {date}',
@@ -318,7 +325,7 @@
       dash_stat_active: 'المعارض النشطة',
       dash_stat_views: 'المشاهدات الشهرية',
       dash_storage_of: 'مستخدم من {total}',
-      dash_upgrade: 'ترقية',
+      dash_upgrade: 'تفاصيل التخزين',
       dash_mb_unit: 'ميجابايت',
       dash_gb_unit: 'جيجابايت',
       dash_load_err: 'تعذّر تحميل المعارض — حدّث الصفحة وحاول تاني',
@@ -478,6 +485,7 @@
       sh_snippets_max: '٦ صور كحد أقصى',
       sh_snippets_full: 'وصلت للحد الأقصى — شيل صورة الأول',
       sh_saved: 'تم الحفظ',
+      sh_extend_title: 'مدّ صلاحية المعرض', sh_extend_btn: 'مدّ الصلاحية',
       dl_title: 'التنزيلات',
       dl_allow: 'السماح بالتنزيل',
       dl_allow_hint: 'عند الإيقاف لا يستطيع أحد تحميل أي صورة.',
@@ -619,6 +627,7 @@
       land_me_examples: 'شوف الأمثلة',
       land_timeline_title: 'تطوّر سير العمل',
       land_trusted_title: 'يثق بنا مصورون',
+      land_trusted_prev: 'السابق', land_trusted_next: 'التالي',
       land_trusted_galleries: '{n} معرض',
       land_trusted_photos: '{n} صورة',
       land_demos_title: 'معارض تجريبية',
@@ -647,6 +656,7 @@
       toast_logo_saved: 'تم حفظ الشعار — هيظهر على صفحة العميل',
       // public gallery
       pub_not_found: 'المعرض غير موجود', pub_home_link: 'Shotak — الرئيسية',
+      pub_expired_title: 'المعرض ده انتهت صلاحيته', pub_expired_text: 'المعرض ده انتهت صلاحيته ومبقاش متاح.',
       pub_logo_alt: 'شعار {name}',
       testi_need_text: 'اكتب رأيك الأول', toast_testi_thanks: 'شكراً لرأيك! ❤',
       // OAuth return errors
@@ -682,6 +692,8 @@
       adm_status_expired: 'منتهي', adm_status_active: 'نشط',
       adm_confirm_del_gallery: 'تحذف المعرض ده نهائياً بكل صوره؟',
       adm_toast_gallery_deleted: 'تم حذف المعرض',
+      adm_msg_mark_read: 'تعليم كمقروءة', adm_msg_mark_unread: 'تعليم كغير مقروءة',
+      adm_confirm_del_msg: 'تحذف الرسالة دي نهائياً؟', adm_toast_msg_deleted: 'تم حذف الرسالة',
       adm_page_prev: 'السابق', adm_page_next: 'التالي',
       adm_page_of: 'صفحة {page} من {pages}',
       adm_gb_unit: 'جيجا',
@@ -725,7 +737,7 @@
       stats_galleries: 'galleries', stats_photos: 'photos delivered',
       nav_cta: 'Start free',
       signup_title: 'New account', signup_sub: 'Create your photographer account in under a minute.',
-      signin_title: 'Sign in', signin_sub: 'Already have an account? Go to your galleries.',
+      signin_title: 'Sign in', signin_sub: 'Already have an account? Go to your galleries.', auth_close: 'Close',
       signup_btn: 'Create account', signin_btn: 'Sign in',
       label_name: 'Name', label_email: 'Email', label_password: 'Password',
       pub_photos: 'photos', pub_by: 'Shot by {name} · {n} photos · available until {date}',
@@ -737,6 +749,7 @@
       pub_nozip_progress: 'Downloading photo {done} of {total}',
       pub_nozip_done: 'Downloaded {n} photos',
       pub_favs: 'Favorites ❤ ({n})', pub_no_favs: 'No favorites yet — tap the 🤍 on any photo you like.',
+      pub_no_photos: 'No photos in this gallery yet.', pub_no_match: 'No photos match this filter.',
       pub_album_counter: 'Album photos: {n} / {limit}',
       pub_album_filter: 'Album photos ✓ ({n})',
       pub_no_picks: 'No album photos picked yet — tap the ✓ on any photo you want in the album.',
@@ -760,11 +773,12 @@
       pub_opinion_sub: 'Tell us what you think of the photos — your review will appear publicly on the gallery page, and the photographer may share it as a story card.',
       pub_opinion_name: 'Your name (optional)', pub_opinion_text: 'Your review', pub_opinion_send: 'Send my review',
       pub_opinion_thanks: 'Thank you! ❤', pub_opinion_edit: 'Edit my review',
+      testi_star: 'Rate {n} stars',
       pub_reviews_title: 'Client reviews', pub_reviews_empty: 'No reviews yet — be the first to write one.',
       pub_reviews_count: '{n} reviews', pub_reviews_none: 'No rating yet',
       pub_social_title: 'Follow the photographer', pub_follow: 'Follow {name}',
       pub_join_title: 'Join the best photographers building stunning galleries',
-      pub_join_sub: 'Start free, forever — upgrade only when you need more.',
+      pub_join_sub: 'Start free — no subscription, ever.',
       pub_join_btn: 'Start now',
       pub_hero_sub: '{n} photos · available until {date}',
       pub_cover_label: 'Wedding Gallery', pub_cover_cta: 'Enter password',
@@ -774,8 +788,8 @@
       ex_event: 'Event', ex_event_d: 'A party or event: hundreds of photos in one gallery, and clients find their photos fast.',
       ct_title: 'Contact us', ct_sub: 'Have a question or a suggestion? Send us a message and we will get back to you.',
       ct_name: 'Name', ct_email: 'Email', ct_msg: 'Your message', ct_send: 'Send message',
-      ct_sent: 'Message received! Thank you — we will reply soon.',
-      ft_tag: 'Shotak — photo delivery for photographers',
+      ct_sent: 'Message received! Thank you — we will reply soon.', ct_again: 'Send another message',
+      ft_tag: 'Shotak — Deliver your photos to your clients, easily',
       ft_about: 'About Shotak', ft_privacy: 'Privacy', ft_terms: 'Terms',
       // document + generic
       doc_title: 'Shotak — Deliver your photos to your clients, easily',
@@ -794,6 +808,11 @@
       ex_demo_badge: 'Demo gallery — sample', scroll_photos: 'Scroll to photos',
       ex_rev_sara_1: 'The most beautiful wedding photos I have ever seen — every photo better than the last.',
       ex_rev_sara_2: 'Download was fast and the quality is excellent.',
+      ex_rev_emma: 'The photos are beyond beautiful — we relive our day every time we open the gallery.',
+      ex_rev_james: 'So easy to download and share with the whole family.',
+      ex_rev_nour: 'The gallery feels so elegant — like a magazine.',
+      ex_kind_wedding: 'Wedding', ex_kind_engagement: 'Engagement',
+      ex_sec_ceremony: 'Ceremony', ex_sec_photoshoot: 'Photoshoot', ex_sec_engagement: 'Engagement',
       // dashboard
       dash_title: 'Galleries',
       dash_photos: '{n} photos', dash_expires: 'Expires {date}',
@@ -838,7 +857,7 @@
       dash_stat_active: 'Active galleries',
       dash_stat_views: 'Monthly views',
       dash_storage_of: 'used of {total}',
-      dash_upgrade: 'Upgrade',
+      dash_upgrade: 'Storage details',
       dash_mb_unit: 'MB',
       dash_gb_unit: 'GB',
       dash_load_err: 'Could not load galleries — refresh the page and try again',
@@ -998,6 +1017,7 @@
       sh_snippets_max: 'Up to 6 photos',
       sh_snippets_full: 'Limit reached — remove a photo first',
       sh_saved: 'Saved',
+      sh_extend_title: 'Extend gallery expiry', sh_extend_btn: 'Extend expiry',
       dl_title: 'Downloads',
       dl_allow: 'Allow downloads',
       dl_allow_hint: 'When off, nobody can download any photo.',
@@ -1139,6 +1159,7 @@
       land_me_examples: 'See the examples',
       land_timeline_title: 'Workflow evolution',
       land_trusted_title: 'Trusted by photographers',
+      land_trusted_prev: 'Previous', land_trusted_next: 'Next',
       land_trusted_galleries: '{n} galleries',
       land_trusted_photos: '{n} photos',
       land_demos_title: 'Demo galleries',
@@ -1167,6 +1188,7 @@
       toast_logo_saved: 'Logo saved — it will appear on the client page',
       // public gallery
       pub_not_found: 'Gallery not found', pub_home_link: 'Shotak — Home',
+      pub_expired_title: 'This gallery has expired', pub_expired_text: 'This gallery has expired and is no longer available.',
       pub_logo_alt: '{name} logo',
       testi_need_text: 'Write your review first', toast_testi_thanks: 'Thank you for your review! ❤',
       // OAuth return errors
@@ -1202,6 +1224,8 @@
       adm_status_expired: 'Expired', adm_status_active: 'Active',
       adm_confirm_del_gallery: 'Delete this gallery permanently with all its photos?',
       adm_toast_gallery_deleted: 'Gallery deleted',
+      adm_msg_mark_read: 'Mark as read', adm_msg_mark_unread: 'Mark as unread',
+      adm_confirm_del_msg: 'Delete this message permanently?', adm_toast_msg_deleted: 'Message deleted',
       adm_page_prev: 'Previous', adm_page_next: 'Next',
       adm_page_of: 'Page {page} of {pages}',
       adm_gb_unit: 'GB',
@@ -1382,6 +1406,19 @@
     if (b) b.onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
   }
 
+  // Language toggle for the signed-in shell (sidebar + mobile bar):
+  // the topbar toggle is hidden in shell mode, so the shell carries
+  // its own small button with the same label pattern. Distinct ids —
+  // the shell rebuilds on language change, so each render binds fresh.
+  function dashLangToggleHtml(id) {
+    return '<button id="' + id + '" class="dash-lang-toggle" type="button">' + (lang === 'ar' ? 'EN' : 'عربي') + '</button>';
+  }
+  function bindDashLangToggles() {
+    document.querySelectorAll('.dash-lang-toggle').forEach((b) => {
+      b.onclick = () => setLang(lang === 'ar' ? 'en' : 'ar');
+    });
+  }
+
   // ---- mobile hamburger menu (below 720px) ----
   // The nav links collapse behind a ☰ button; the dropdown panel closes
   // when a link is tapped, when tapping outside the header, on Escape,
@@ -1411,7 +1448,7 @@
     closeNav();
     if (me) {
       nav.innerHTML =
-        '<a href="#/dashboard">' + esc(t('nav_galleries')) + '</a>' +
+        '<a href="#/galleries">' + esc(t('nav_galleries')) + '</a>' +
         '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
         '<a href="#/contact">' + esc(t('nav_contact')) + '</a>' +
         '<a href="#/settings">' + esc(t('nav_settings')) + '</a>' +
@@ -1504,6 +1541,18 @@
     auth.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // Close the auth card. When it was opened by a #/signup or #/signin
+  // deep link, clear the hash with replaceState (same pattern as the
+  // OAuth return) so Back does not reopen the card: no extra history
+  // entry, no reload, the landing stays as rendered.
+  function hideAuth() {
+    const auth = document.getElementById('auth');
+    if (auth) auth.hidden = true;
+    if (location.hash === '#/signup' || location.hash === '#/signin') {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    }
+  }
+
   // ---- landing ----
   function renderLanding(authMode) {
     document.body.classList.add('landing');
@@ -1535,7 +1584,7 @@
           '<div class="why-step"><span class="why-year">2015</span><h3>' + esc(t('why_t3_t')) + '</h3><p>' + esc(t('why_t3_d')) + '</p></div>' +
           '<div class="why-step"><span class="why-year">2020</span><h3>' + esc(t('why_t4_t')) + '</h3><p>' + esc(t('why_t4_d')) + '</p></div>' +
           '<div class="why-step"><span class="why-year">2024</span><h3>' + esc(t('why_t5_t')) + '</h3><p>' + esc(t('why_t5_d')) + '</p></div>' +
-          '<div class="why-step now"><span class="why-year">' + esc(t('why_t6_y')) + '</span><h3>' + esc(t('why_t6_t')) + '</h3><p>' + esc(t('why_t6_d')) + '</p></div>' +
+          '<div class="why-step now"><span class="why-year">' + esc(t('why_today')) + '</span><h3>' + esc(t('why_t6_t')) + '</h3><p>' + esc(t('why_t6_d')) + '</p></div>' +
         '</div>' +
       '</section>' +
       '<section class="trusted reveal" id="trusted" hidden>' +
@@ -1548,7 +1597,7 @@
         '<div class="laptop">' +
           '<img class="laptop-photo" src="/api/laptop.png" alt="" width="1000" height="661">' +
           '<div class="laptop-view"><div class="laptop-strip" id="laptop-strip">' +
-            '<div class="laptop-strip-head"><span class="ls-names">Sara &amp; Omar</span><span class="ls-count">12 ' + esc(t('pub_photos')) + '</span></div>' +
+            '<div class="laptop-strip-head"><span class="ls-names">Sara &amp; Omar</span><span class="ls-count">' + esc(String(SHOW_PHOTOS.length)) + ' ' + esc(t('pub_photos')) + '</span></div>' +
             SHOW_PHOTOS.map((id) => sessionImg(id, 900, 'Sara & Omar')).join('') +
           '</div></div>' +
         '</div>' +
@@ -1571,11 +1620,13 @@
       '</section>' +
       '<section class="testi deck-slide" id="testi-sec" hidden></section>' +
       '<section class="faq deck-slide"><h2>' + esc(t('faq_title')) + '</h2>' +
+        '<div class="faq-list">' +
         '<details><summary>' + esc(t('faq_free_q')) + '</summary><p>' + esc(t('faq_free_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_long_q')) + '</summary><p>' + esc(t('faq_long_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_qual_q')) + '</summary><p>' + esc(t('faq_qual_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_pass_q')) + '</summary><p>' + esc(t('faq_pass_a')) + '</p></details>' +
         '<details><summary>' + esc(t('faq_up_q')) + '</summary><p>' + esc(t('faq_up_a')) + '</p></details>' +
+        '</div>' +
       '</section>' +
       '</div>' +
       '</div>' +
@@ -1591,9 +1642,12 @@
       '</section>' +
       '<section class="auth-wrap" id="auth" hidden>' +
         '<div class="card auth-card">' +
+          '<div class="auth-head">' +
           '<div class="auth-tabs" role="tablist">' +
             '<button type="button" class="auth-tab on" id="tab-signup" role="tab" aria-selected="true">' + esc(t('signup_title')) + '</button>' +
             '<button type="button" class="auth-tab" id="tab-signin" role="tab" aria-selected="false">' + esc(t('signin_title')) + '</button>' +
+          '</div>' +
+          '<button class="auth-close" id="auth-close" type="button" aria-label="' + esc(t('auth_close')) + '">×</button>' +
           '</div>' +
           '<div class="auth-panel" id="panel-signup">' +
             '<h2>' + esc(t('signup_title')) + '</h2><p class="sub">' + esc(t('signup_sub')) + '</p>' +
@@ -1649,6 +1703,7 @@
     if (tNext) tNext.onclick = () => { const r = document.getElementById('trusted-row'); if (r) r.scrollBy({ left: (document.documentElement.dir === 'rtl' ? -1 : 1) * 320, behavior: 'smooth' }); };
     document.getElementById('tab-signup').onclick = () => setAuthTab('signup');
     document.getElementById('tab-signin').onclick = () => setAuthTab('signin');
+    document.getElementById('auth-close').onclick = () => hideAuth();
     loadSocialButtons();
     initShowcase();
     initReveal();
@@ -1829,7 +1884,11 @@
       const dx = e.clientX - startX, dy = e.clientY - startY;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(idx + (dx < 0 ? 1 : -1));
       touchPause = false;
-      setTimeout(startAuto, 3000);
+      // A swipe is a manual navigation like the arrows/dots/keys: the
+      // full 6s timer restarts from here, so the deck never advances
+      // sooner than 6s after the swipe (and the timer cannot stall
+      // when the drag did not change slides).
+      restartAuto();
     });
     viewport.addEventListener('pointercancel', () => { tracking = false; touchPause = false; startAuto(); });
     // keyboard: arrows move slides (mirrored in RTL), Home/End jump.
@@ -1915,18 +1974,18 @@
   // built from built-in sample data — REAL session photos (Unsplash),
   // clearly marked as a demo.
   const EX_DEMOS = [
-    { slug: 'elle-matt', bride: 'Elle', groom: 'Matt', kind: 'Wedding', font: 'Cormorant Garamond', sections: ['Ceremony', 'Photoshoot'],
+    { slug: 'elle-matt', bride: 'Elle', groom: 'Matt', kind: 'ex_kind_wedding', font: 'Cormorant Garamond', sections: ['ex_sec_ceremony', 'ex_sec_photoshoot'],
       cover: 'photo-1519741497674-611481863552',
       photos: ['photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf', 'photo-1522673607200-164d1b6ce486', 'photo-1532712938310-34cb3982ef74', 'photo-1465495976277-4387d4b0b4c6', 'photo-1523438885200-e635ba2c371e', 'photo-1494774157365-9e04c6720e47', 'photo-1606800052052-a08af7148866', 'photo-1595407753234-0882f1e77954'],
-      reviews: [{ name: 'Emma', rating: 5, text: 'The photos are beyond beautiful — we relive our day every time we open the gallery.' }, { name: 'James', rating: 5, text: 'So easy to download and share with the whole family.' }] },
-    { slug: 'sara-omar', bride: 'Sara', groom: 'Omar', kind: 'Wedding', font: 'Great Vibes', sections: ['Ceremony', 'Photoshoot'],
+      reviews: [{ name: 'Emma', rating: 5, textKey: 'ex_rev_emma' }, { name: 'James', rating: 5, textKey: 'ex_rev_james' }] },
+    { slug: 'sara-omar', bride: 'Sara', groom: 'Omar', kind: 'ex_kind_wedding', font: 'Great Vibes', sections: ['ex_sec_ceremony', 'ex_sec_photoshoot'],
       cover: 'photo-1520854221256-17451cc331bf',
       photos: ['photo-1522673607200-164d1b6ce486', 'photo-1532712938310-34cb3982ef74', 'photo-1465495976277-4387d4b0b4c6', 'photo-1523438885200-e635ba2c371e', 'photo-1494774157365-9e04c6720e47', 'photo-1606800052052-a08af7148866', 'photo-1595407753234-0882f1e77954', 'photo-1522098543979-ffc7f79a56c4', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac', 'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2'],
       reviews: [{ name: 'Laila', rating: 5, textKey: 'ex_rev_sara_1' }, { name: 'Karim', rating: 4, textKey: 'ex_rev_sara_2' }] },
-    { slug: 'layla-karim', bride: 'Layla', groom: 'Karim', kind: 'Engagement', font: 'Marcellus', sections: ['Engagement', 'Photoshoot'],
+    { slug: 'layla-karim', bride: 'Layla', groom: 'Karim', kind: 'ex_kind_engagement', font: 'Marcellus', sections: ['ex_sec_engagement', 'ex_sec_photoshoot'],
       cover: 'photo-1595407753234-0882f1e77954',
       photos: ['photo-1522098543979-ffc7f79a56c4', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529634806980-85c3dd6d34ac', 'photo-1537633552985-df8429e8048b', 'photo-1544005313-94ddf0286df2', 'photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf', 'photo-1522673607200-164d1b6ce486'],
-      reviews: [{ name: 'Nour', rating: 5, text: 'The gallery feels so elegant — like a magazine.' }] },
+      reviews: [{ name: 'Nour', rating: 5, textKey: 'ex_rev_nour' }] },
   ];
   function exStrip(d, seed) {
     // A photo strip: 4 real session photos over gradient tiles (a failed
@@ -1938,15 +1997,21 @@
     }
     return '<div class="ex-strip">' + out + '</div>';
   }
+  // Demo galleries store i18n KEYS (kind / sections / review text) so the
+  // text follows the language — resolved here with literal t() calls so
+  // the i18n coverage check sees every key.
+  function exKindLabel(k) { return k === 'ex_kind_engagement' ? t('ex_kind_engagement') : t('ex_kind_wedding'); }
+  function exSecLabel(s) { if (s === 'ex_sec_photoshoot') return t('ex_sec_photoshoot'); if (s === 'ex_sec_engagement') return t('ex_sec_engagement'); return t('ex_sec_ceremony'); }
+  function exRevLabel(k) { if (k === 'ex_rev_james') return t('ex_rev_james'); if (k === 'ex_rev_nour') return t('ex_rev_nour'); return t('ex_rev_emma'); }
   function renderExamples() {
     contentEl().innerHTML =
       '<div class="page-head"><div><h1>' + esc(t('ex_title')) + '</h1><p>' + esc(t('ex_sub')) + '</p></div></div>' +
       '<div class="ex-grid">' + EX_DEMOS.map((d, i) =>
         '<a class="ex-demo" href="#/examples/' + d.slug + '">' +
           exStrip(d, i) +
-          '<div class="ex-demo-body"><div class="ex-demo-kind">' + esc(d.kind) + '</div>' +
+          '<div class="ex-demo-body"><div class="ex-demo-kind">' + esc(exKindLabel(d.kind)) + '</div>' +
           '<div class="ex-demo-title" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</div>' +
-          '<div class="ex-demo-sections">' + d.sections.map(esc).join(' · ') + '</div></div></a>'
+          '<div class="ex-demo-sections">' + d.sections.map((s) => esc(exSecLabel(s))).join(' · ') + '</div></div></a>'
       ).join('') + '</div>' +
       '<div style="text-align:center;margin-top:28px"><a class="btn accent" href="#/signup">' + esc(t('pub_join_btn')) + '</a></div>';
   }
@@ -1972,14 +2037,14 @@
           '<div class="pub-hero-panel"><div class="pub-hero-frame">' +
             '<div class="pub-hero-eyebrow latin">SHOTAK</div>' +
             '<h1 class="pub-hero-title pub-hero-title-latin" style="font-family:\'' + esc(d.font) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(d.bride + ' & ' + d.groom) + '</h1>' +
-            '<p class="pub-hero-sub">' + esc(d.kind) + ' · 12 ' + esc(t('pub_photos')) + '</p>' +
+            '<p class="pub-hero-sub">' + esc(exKindLabel(d.kind)) + ' · ' + esc(String(d.photos.length)) + ' ' + esc(t('pub_photos')) + '</p>' +
           '</div></div>' +
           '<button class="pub-hero-scroll" type="button" aria-label="' + esc(t('scroll_photos')) + '">⌄</button>' +
         '</section>' +
         '<div class="pubgrid">' + tiles + '</div>' +
         '<div class="reviews section-card"><h2>' + esc(t('pub_reviews_title')) + '</h2>' +
           '<div class="reviews-avg"><span class="review-stars big">' + avgStars + '</span><span>' + avg + ' · ' + esc(t('pub_reviews_count', { n: d.reviews.length })) + '</span></div>' +
-          '<div class="reviews-list">' + d.reviews.map((r) => '<div class="review-card"><div class="review-head"><span class="review-name">' + esc(r.name) + '</span><span class="review-stars">' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) + '</span></div><p class="review-text">' + esc(r.textKey ? t(r.textKey) : r.text) + '</p></div>').join('') + '</div></div>' +
+          '<div class="reviews-list">' + d.reviews.map((r) => '<div class="review-card"><div class="review-head"><span class="review-name">' + esc(r.name) + '</span><span class="review-stars">' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) + '</span></div><p class="review-text">' + esc(r.textKey ? exRevLabel(r.textKey) : r.text) + '</p></div>').join('') + '</div></div>' +
         '<div id="pub-banner">' + pubBannerHtml() + '</div>' +
       '</div>';
     const scrollBtn = document.querySelector('.pub-hero-scroll');
@@ -1996,7 +2061,12 @@
         '<label>' + esc(t('ct_msg')) + '<textarea name="message" rows="5" required maxlength="1000"></textarea></label>' +
         '<p class="err" id="e-contact"></p>' +
         '<button class="btn accent" type="submit">' + esc(t('ct_send')) + '</button></form>' +
-        '<div id="contact-done" hidden><p class="ok" style="color:var(--ok);font-weight:700">' + esc(t('ct_sent')) + '</p></div></div>';
+        '<div id="contact-done" hidden><p class="ok" style="color:var(--ok);font-weight:700">' + esc(t('ct_sent')) + '</p><button class="btn ghost" id="contact-again" type="button">' + esc(t('ct_again')) + '</button></div></div>';
+    document.getElementById('contact-again').onclick = () => {
+      const form = document.getElementById('f-contact');
+      if (form) { form.reset(); form.style.display = ''; }
+      document.getElementById('contact-done').hidden = true;
+    };
     document.getElementById('f-contact').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -2099,7 +2169,7 @@
   // panels are filled by renderRail() once the gallery loads.
   function shellHtml(mode) {
     const who = me.name || me.email || '';
-    const mobilebar = '<div class="dash-mobilebar"><button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button><a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a></div>';
+    const mobilebar = '<div class="dash-mobilebar"><button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button><a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' + dashLangToggleHtml('dash-lang-toggle-m') + '</div>';
     const userChip = '<a class="dash-user" href="#/settings">' + shellAvatarHtml() +
       '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span><span class="dash-user-chev" aria-hidden="true">‹</span></a>';
     if (mode === 'rail') return '<div class="dash-shell">' +
@@ -2112,6 +2182,7 @@
           '<button class="gd-rail-tab on" type="button" data-rail-tab="settings" role="tab" aria-label="' + esc(t('gd_rail_settings')) + '">' + IC.gear + '</button>' +
         '</div>' +
         '<div class="gd-rail-panel" id="gd-rail-panel"></div>' +
+        dashLangToggleHtml('dash-lang-toggle') +
         userChip +
       '</aside>' +
       '<div class="dash-main">' + mobilebar + '<div id="app-content"></div></div>' +
@@ -2126,6 +2197,7 @@
           '<a href="#/settings" data-shell-nav="settings">' + IC.sliders + '<span>' + esc(t('nav_settings')) + '</span></a>' +
           (me.isAdmin ? '<a href="#/admin" data-shell-nav="admin">' + IC.shield + '<span>' + esc(t('nav_admin')) + '</span></a>' : '') +
         '</nav>' +
+        dashLangToggleHtml('dash-lang-toggle') +
         userChip +
       '</aside>' +
       '<div class="dash-main">' + mobilebar + '<div id="app-content"></div></div>' +
@@ -2178,6 +2250,7 @@
 
   function bindShellElements() {
     const side = document.getElementById('dash-side');
+    bindDashLangToggles();
     document.getElementById('dash-side-toggle').onclick = (e) => {
       e.stopPropagation();
       side.classList.toggle('open');
@@ -2357,7 +2430,7 @@
       const photo = g.thumb_file_id
         ? '<img class="gal-photo" loading="lazy" src="' + esc(ownerThumbUrl(g.id, g.thumb_file_id)) + '" alt="" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, g.thumb_file_id, false)) + '">'
         : '<div class="gal-photo gal-photo-empty" aria-hidden="true"></div>';
-      return '<article class="gal-card" data-title="' + esc(g.title.toLowerCase()) + '" data-status="' + status + '" data-event="' + esc(g.event_date || '') + '" data-id="' + g.id + '">' +
+      return '<article class="gal-card" tabindex="0" role="link" data-title="' + esc(g.title.toLowerCase()) + '" data-status="' + status + '" data-event="' + esc(g.event_date || '') + '" data-id="' + g.id + '">' +
         '<div class="gal-photo-wrap">' + photo +
           '<button class="gal-corner" type="button" data-copy-link="' + esc(g.link) + '" aria-label="' + esc(t('copy_link')) + '">' + IC.link + '</button>' +
           '<button class="gal-corner gal-corner-del" type="button" data-del="' + g.id + '" aria-label="' + esc(t('delete_btn')) + '">' + ICO_TRASH + '</button>' +
@@ -2473,6 +2546,15 @@
       }
       const card = e.target.closest('.gal-card');
       if (card) location.hash = '#/gallery/' + card.getAttribute('data-id');
+    };
+    // Keyboard: Enter / Space on a card opens it, exactly like a
+    // click. The corner copy/delete buttons keep their own keys —
+    // a keypress on them never opens the gallery.
+    if (grid) grid.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.closest('[data-copy-link],[data-del]')) return;
+      const card = e.target.closest('.gal-card');
+      if (card) { e.preventDefault(); location.hash = '#/gallery/' + card.getAttribute('data-id'); }
     };
 
     // New-gallery modal: open / close / submit.
@@ -2676,9 +2758,10 @@
           }).join('') + '</tbody></table></div>' + pager(galleries.page, galleries.pages, galleries.total, 'galleries') : '<p class="hint">' + esc(t('adm_no_galleries')) + '</p>') +
       '</div>' +
       '<div class="card section-card"><h2>' + esc(t('adm_msgs_title')) + '</h2>' +
-        ((msgs.messages || []).length ? msgs.messages.map((m) =>
-          '<div class="msg-card"><div class="msg-head"><strong>' + esc(m.name) + '</strong> <span class="hint">' + esc(m.email) + ' · ' + esc(fmtDate(m.created_at)) + '</span></div><p>' + esc(m.message) + '</p></div>'
-        ).join('') + pager(msgs.page, msgs.pages, msgs.total, 'messages') : '<p class="hint">' + esc(t('adm_msgs_empty')) + '</p>') +
+        ((msgs.messages || []).length ? msgs.messages.map((m) => {
+          const readLabel = m.read ? t('adm_msg_mark_unread') : t('adm_msg_mark_read');
+          return '<div class="msg-card' + (m.read ? '' : ' msg-unread') + '"><div class="msg-head"><strong>' + esc(m.name) + '</strong> <span class="hint">' + esc(m.email) + ' · ' + esc(fmtDate(m.created_at)) + '</span><span class="msg-actions"><button class="btn sm ghost" data-admin-msg-read="' + m.id + '" data-read="' + (m.read ? 'false' : 'true') + '">' + esc(readLabel) + '</button><button class="btn sm danger" data-admin-msg-del="' + m.id + '">' + esc(t('delete_btn')) + '</button></span></div><p>' + esc(m.message) + '</p></div>';
+        }).join('') + pager(msgs.page, msgs.pages, msgs.total, 'messages') : '<p class="hint">' + esc(t('adm_msgs_empty')) + '</p>') +
       '</div>';
 
     document.getElementById('adm-refresh').onclick = () => renderAdmin({ pageU, pageG, pageM, fresh: true });
@@ -2698,6 +2781,24 @@
           const del = await api('/api/admin/galleries/' + b.getAttribute('data-admin-del'), { method: 'DELETE' });
           if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_gallery'));
           else toast(t('adm_toast_gallery_deleted'));
+          renderAdmin({ pageU, pageG, pageM });
+        } catch (err) { toast(err.message); }
+      };
+    });
+    body.querySelectorAll('[data-admin-msg-del]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm(t('adm_confirm_del_msg'))) return;
+        try {
+          await api('/api/admin/contact/' + b.getAttribute('data-admin-msg-del'), { method: 'DELETE' });
+          toast(t('adm_toast_msg_deleted'));
+          renderAdmin({ pageU, pageG, pageM });
+        } catch (err) { toast(err.message); }
+      };
+    });
+    body.querySelectorAll('[data-admin-msg-read]').forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await api('/api/admin/contact/' + b.getAttribute('data-admin-msg-read'), { method: 'PATCH', body: JSON.stringify({ read: b.getAttribute('data-read') === 'true' }) });
           renderAdmin({ pageU, pageG, pageM });
         } catch (err) { toast(err.message); }
       };
@@ -2744,6 +2845,11 @@
     return 'settings';
   }
   function renderRail() {
+    // On the grid no rail tab is active — the rail menu's Gallery item
+    // carries the highlight there. Enforce it on every render so a
+    // stale tab highlight never survives a return to the grid (cover
+    // click or menu click); on a sub-page the tab for railTab stays on.
+    document.querySelectorAll('[data-rail-tab]').forEach((x) => x.classList.toggle('on', gdView !== 'grid' && x.getAttribute('data-rail-tab') === railTab));
     const panel = document.getElementById('gd-rail-panel');
     const coverBox = document.getElementById('gd-rail-cover');
     if (!panel) return;
@@ -2758,7 +2864,13 @@
       } else {
         coverBox.innerHTML = '<div class="gd-rail-cover-empty"></div>';
       }
+      coverBox.setAttribute('tabindex', '0');
+      coverBox.setAttribute('role', 'button');
+      coverBox.setAttribute('aria-label', t('open_gallery'));
       coverBox.onclick = () => { gdView = 'grid'; renderRail(); renderGdMain(); };
+      coverBox.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gdView = 'grid'; renderRail(); renderGdMain(); }
+      };
     }
     if (!d || !d.g) { panel.innerHTML = ''; return; }
     const items = GD_MENU[railTab] || [];
@@ -2944,7 +3056,11 @@
         '<p class="hint">' + esc(t('pub_album_limit_hint')) + '</p>' +
         '<div class="gd-rail-actions"><button class="btn sm" id="sh-save" type="button">' + esc(t('sh_save')) + '</button></div>' +
         '<p class="err" id="e-sh"></p>' +
-        '<p class="gd-rail-line">' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p></div>' +
+        '<p class="gd-rail-line">' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p>' +
+        '<div class="gd-rail-block"><h4>' + esc(t('sh_extend_title')) + '</h4>' +
+        '<div class="form-row"><select id="sh-extend-days" aria-label="' + esc(t('sh_extend_title')) + '"><option value="7">' + esc(t('dur_7')) + '</option><option value="30" selected>' + esc(t('dur_30')) + '</option><option value="90">' + esc(t('dur_90')) + '</option></select>' +
+        '<button class="btn sm" id="sh-extend" type="button">' + esc(t('sh_extend_btn')) + '</button></div>' +
+        '<p class="err" id="e-sh-extend"></p></div></div>' +
       '<div class="gd-sub-block"><h2>' + esc(t('sh_passwords_title')) + '</h2>' +
         '<div class="gd-pw-row"><div class="gd-pw-meta"><b>' + esc(t('sh_client_pw')) + '</b><span class="hint">' + esc(t('sh_client_pw_hint')) + '</span></div>' +
           '<div class="gd-pw-form"><input type="text" id="sh-pw-client" minlength="4" maxlength="32" placeholder="' + esc(t('sh_pw_new')) + '" autocomplete="off"><button class="btn sm" id="sh-pw-client-save" type="button">' + esc(t('sh_pw_change')) + '</button></div></div>' +
@@ -3011,6 +3127,16 @@
         await saveGallery({ guest_password: null }, 'sh_pw_removed');
         renderGdMain();
       } catch (err) { toast(err.message); }
+    };
+    const extendBtn = document.getElementById('sh-extend');
+    if (extendBtn) extendBtn.onclick = async () => {
+      const errEl = document.getElementById('e-sh-extend');
+      if (errEl) errEl.textContent = '';
+      const days = Number((document.getElementById('sh-extend-days') || {}).value || 30);
+      try {
+        await saveGallery({ expiresInDays: days }, 'sh_saved');
+        renderGalleryDetail(g.id);
+      } catch (err) { if (errEl) errEl.textContent = err.message; else toast(err.message); }
     };
     bindSwitchBtn('sh-snippets', async (on) => {
       try { await saveGallery({ show_snippets: on }, null); } catch (err) { toast(err.message); renderGdMain(); }
@@ -3911,13 +4037,22 @@
       e.stopPropagation();
       statusMenu.hidden = !statusMenu.hidden;
       if (!statusMenu.hidden) {
+        const closeOnEsc = (ev) => {
+          if (ev.key !== 'Escape') return;
+          statusMenu.hidden = true;
+          document.removeEventListener('click', closeMenu);
+          document.removeEventListener('keydown', closeOnEsc);
+          statusBtn.focus();
+        };
         const closeMenu = (ev) => {
           if (!statusMenu.contains(ev.target) && ev.target !== statusBtn && !statusBtn.contains(ev.target)) {
             statusMenu.hidden = true;
             document.removeEventListener('click', closeMenu);
+            document.removeEventListener('keydown', closeOnEsc);
           }
         };
         document.addEventListener('click', closeMenu);
+        document.addEventListener('keydown', closeOnEsc);
       }
     };
     statusMenu.querySelectorAll('[data-pub]').forEach((b) => {
@@ -3956,8 +4091,12 @@
     // Section modal (create / rename): one small modal, same pattern
     // as the new-gallery modal. secModalId null = create, id = rename.
     let secModalId = null;
+    let secModalOpener = null;
     const secModal = document.getElementById('gd-sec-modal');
     function openSectionModal(section) {
+      // Remember the button that opened the modal so focus can return
+      // to it when the modal closes (add-section or a rename button).
+      secModalOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       secModalId = section ? Number(section.id) : null;
       const titleEl = document.getElementById('gd-sec-modal-title');
       const submitEl = document.getElementById('gd-sec-submit');
@@ -3969,7 +4108,14 @@
       if (errEl) errEl.textContent = '';
       if (secModal) { secModal.hidden = false; if (inp) inp.focus({ preventScroll: true }); }
     }
-    function closeSectionModal() { if (secModal) secModal.hidden = true; }
+    function closeSectionModal() {
+      if (secModal) secModal.hidden = true;
+      // Return keyboard focus to the opener, if it is still on the
+      // page (a successful submit re-renders the grid right after,
+      // so the check must happen here, before that render).
+      if (secModalOpener && secModalOpener.isConnected) secModalOpener.focus({ preventScroll: true });
+      secModalOpener = null;
+    }
     if (secModal) {
       secModal.addEventListener('click', (e) => { if (e.target === secModal) closeSectionModal(); });
       secModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSectionModal(); });
@@ -4215,8 +4361,8 @@
           '<div class="story-foot">' + esc(t('brand')) + '</div>' +
         '</div>' +
         '<div class="story-actions">' +
-          '<button class="btn ghost sm" data-copy-t="' + rv.id + '" type="button"">' + esc(t('testi_copy')) + '</button>' +
-          '<button class="btn sm" data-dl-t="' + rv.id + '" type="button"">' + esc(t('testi_dl')) + '</button>' +
+          '<button class="btn ghost sm" data-copy-t="' + rv.id + '" type="button">' + esc(t('testi_copy')) + '</button>' +
+          '<button class="btn sm" data-dl-t="' + rv.id + '" type="button">' + esc(t('testi_dl')) + '</button>' +
           '<button class="btn danger sm" data-del-t="' + rv.id + '" type="button">' + esc(t('delete_btn')) + '</button>' +
         '</div></div>';
     }).join('');
@@ -4605,7 +4751,7 @@
       '<div class="page-head"><div><h1>' + esc(t('nav_settings')) + '</h1><p>' + esc(t('set_sub')) + '</p></div></div>' +
       '<div class="card" style="max-width:640px;margin-bottom:16px"><h2>' + esc(t('label_name')) + '</h2>' +
         '<form id="f-name"><label>' + esc(t('label_name')) + '<input type="text" name="name" required maxlength="100" value="' + esc(me?.name || '') + '"></label>' +
-        '<p class="err" id="e-name"></p><button class="btn" type="submit"">' + esc(t('set_save_name')) + '</button></form></div>' +
+        '<p class="err" id="e-name"></p><button class="btn" type="submit">' + esc(t('set_save_name')) + '</button></form></div>' +
       '<div class="card" style="max-width:640px"><h2>' + esc(t('set_logo_title')) + '</h2><p class="sub">' + esc(t('set_logo_sub')) + '</p>' +
         (me?.logo_url ? '<div class="logo-preview"><img id="logo-now" src="' + esc(me.logo_url) + '" alt="' + esc(t('set_logo_now_alt')) + '"></div>' : '<p class="hint">' + esc(t('set_logo_none')) + '</p>') +
         '<label>' + esc(t('set_logo_pick')) + '<input type="file" id="logo-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>' +
@@ -4619,7 +4765,7 @@
           const ph = { instagram: t('ph_instagram'), facebook: t('ph_facebook'), tiktok: t('ph_tiktok'), whatsapp: t('ph_whatsapp'), website: t('ph_website') };
           return '<label>' + labels[f] + '<input type="text" name="' + f + '" maxlength="200" placeholder="' + ph[f] + '" value="' + esc((me?.social_links || {})[f] || '') + '"></label>';
         }).join('') +
-        '<p class="err" id="e-social"></p><button class="btn" type="submit"">' + esc(t('set_save_social')) + '</button></form></div>';
+        '<p class="err" id="e-social"></p><button class="btn" type="submit">' + esc(t('set_save_social')) + '</button></form></div>';
 
     document.getElementById('f-social').onsubmit = async (e) => {
       e.preventDefault();
@@ -4746,7 +4892,11 @@
     try {
       meta = await api('/api/g/' + code);
     } catch (err) {
-      view.innerHTML = '<div class="pub"><h1>' + esc(t('pub_not_found')) + '</h1><p class="by">' + esc(err.message) + '</p><p><a href="#/">' + esc(t('pub_home_link')) + '</a></p></div>';
+      // Expired galleries answer 410 + error 'expired' (see the
+      // server's loadPublicGallery); anything else is not-found.
+      const msg = err.message || '';
+      const isExpired = msg === 'expired' || msg.indexOf('410') !== -1;
+      view.innerHTML = '<div class="pub"><h1>' + esc(isExpired ? t('pub_expired_title') : t('pub_not_found')) + '</h1><p class="by">' + esc(isExpired ? t('pub_expired_text') : msg) + '</p><p><a href="#/">' + esc(t('pub_home_link')) + '</a></p></div>';
       return;
     }
     const coupleTitle = coupleNames(meta);
@@ -5204,7 +5354,7 @@
       if (pin) {
         try {
           const check = await checkDownload('single', pin);
-          if (!check.ok) return;
+          if (!check.ok) { toast(check.message || check.error || t('pub_dl_limit')); return; }
         } catch (err) { toast(err.message); return; }
       }
       const a = document.createElement('a');
@@ -5220,12 +5370,18 @@
   // browser navigates to the ZIP link.
   function startZipDownload(btn) {
     if (btn.getAttribute('aria-disabled') === 'true') return;
+    const label = btn.textContent;
+    const restoreBtn = () => {
+      btn.textContent = label;
+      btn.removeAttribute('aria-disabled');
+      btn.style.pointerEvents = '';
+    };
     withDownloadPin('zip', async (pin) => {
       if (pin) {
         try {
           const check = await checkDownload('zip', pin);
-          if (!check.ok) return;
-        } catch (err) { toast(err.message); return; }
+          if (!check.ok) { toast(check.message || check.error || t('pub_dl_limit')); restoreBtn(); return; }
+        } catch (err) { toast(err.message); restoreBtn(); return; }
       }
       btn.textContent = t('pub_zip_preparing');
       btn.setAttribute('aria-disabled', 'true');
@@ -5248,6 +5404,13 @@
     const canSingle = s.allow_downloads !== false && s.allow_single !== false && (!isGuest || (s.download_pin_enabled && s.pin_for_single));
     const grid = cleanGridStyleLocal(s.grid_style);
     const gridAttrs = 'data-grid-dir="' + grid.direction + '" data-grid-size="' + grid.size + '" style="--pub-gap:' + (GRID_GAPS[grid.spacing] || '8px') + ';"';
+    // Empty-grid message, resolved with literal t() calls so the i18n
+    // coverage check sees every key.
+    const emptyText = pub.files.length === 0 ? t('pub_no_photos')
+      : pub.pickOnly ? t('pub_no_picks')
+      : pub.favOnly ? t('pub_no_favs')
+      : (pub.faceSelected != null || pub.faceColor) ? t('pub_no_match')
+      : t('pub_no_favs');
     const gridHtml = shown.length
       ? '<div class="pubgrid" ' + gridAttrs + '>' + shown.map((f) => {
           const on = pub.favs.has(f.id);
@@ -5260,10 +5423,10 @@
             '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="' + esc(t('aria_fav')) + '">' + (on ? '❤️' : '🤍') + '</button>' +
             '</div></div>';
         }).join('') + '</div>'
-      : '<div class="empty">' + esc(pub.pickOnly ? t('pub_no_picks') : t('pub_no_favs')) + '</div>';
+      : '<div class="empty">' + esc(emptyText) + '</div>';
     const zipbar = (canZip || canSingle)
       ? '<div class="zipbar">' +
-        (canZip ? '<a class="btn accent" id="zip-dl" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a>' : '') +
+        (canZip && pub.files.length ? '<a class="btn accent" id="zip-dl" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a>' : '') +
         (canSingle ? '<button class="btn ghost" id="nozip-dl" type="button"' + (shown.length ? '' : ' disabled') + '>' + esc(t('pub_nozip', { n: shown.length })) + '</button>' : '') +
         '<button class="btn ghost" id="share-btn" type="button">' + esc(t('pub_share')) + '</button></div>'
       : '<div class="zipbar"><span class="hint">' + esc(isGuest ? t('pub_guest_note') : t('pub_dl_disabled')) + '</span>' +
@@ -5428,8 +5591,8 @@
     }
     wrap.innerHTML = '<div class="card testi-box"><h2>' + esc(t('pub_opinion_title')) + '</h2><p class="sub">' + esc(t('pub_opinion_sub')) + '</p>' +
       '<label>' + esc(t('pub_opinion_name')) + '<input type="text" id="testi-name" maxlength="100" placeholder="' + esc(t('pub_opinion_name')) + '" value="' + esc(pub.myTesti?.client_name || '') + '"></label>' +
-      '<label>' + esc(t('pub_opinion_text')) + '</label><div class="stars-pick" id="testi-stars">' +
-        [1, 2, 3, 4, 5].map((n) => '<button type="button" data-star="' + n + '" class="' + (n <= pub.testiRating ? 'on' : '') + '">★</button>').join('') + '</div>' +
+      '<div class="stars-pick" id="testi-stars">' +
+        [1, 2, 3, 4, 5].map((n) => '<button type="button" data-star="' + n + '" aria-label="' + esc(t('testi_star', { n: n })) + '" class="' + (n <= pub.testiRating ? 'on' : '') + '">★</button>').join('') + '</div>' +
       '<label>' + esc(t('pub_opinion_text')) + '<textarea id="testi-text" rows="3" maxlength="500" placeholder="…">' + esc(pub.myTesti?.text || '') + '</textarea></label>' +
       '<p class="err" id="testi-err"></p>' +
       '<button class="btn accent" id="testi-send" type="button">' + esc(t('pub_opinion_send')) + '</button></div>';
@@ -5522,14 +5685,12 @@
       renderContact();
       return;
     }
-    if (parts[0] === 'signup') {
+    if (parts[0] === 'signup' || parts[0] === 'signin') {
+      // Signed in already: the auth form is not for you — go to the
+      // dashboard instead of rendering the signup/sign-in card.
+      if (me) { location.hash = '#/dashboard'; return; }
       exitShell();
-      renderLanding('signup');
-      return;
-    }
-    if (parts[0] === 'signin') {
-      exitShell();
-      renderLanding('signin');
+      renderLanding(parts[0]);
       return;
     }
     if (!me) {
