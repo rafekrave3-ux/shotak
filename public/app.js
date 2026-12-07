@@ -159,6 +159,10 @@
       pub_unlock_title: 'ادخل باسوورد المعرض', pub_unlock_sub: 'الباسوورد اللي المصور بعتهولك مع اللينك.',
       pub_unlock_btn: 'فتح الصور', pub_unlock_label: 'الباسوورد',
       pub_zip: 'تحميل الكل ZIP ({n} صورة)',
+      pub_nozip: 'تحميل بدون ضغط ({n} صورة)',
+      pub_zip_preparing: 'جارٍ تجهيز الـ ZIP…',
+      pub_nozip_progress: 'بنحمّل صورة {done} من {total}',
+      pub_nozip_done: 'تم تحميل {n} صورة',
       pub_favs: 'المفضلة ❤ ({n})', pub_no_favs: 'مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.',
       pub_album_counter: 'صور الألبوم: {n} / {limit}',
       pub_album_filter: 'صور الألبوم ✓ ({n})',
@@ -400,6 +404,10 @@
       pub_unlock_title: 'Enter the gallery password', pub_unlock_sub: 'The password the photographer sent you with the link.',
       pub_unlock_btn: 'Open photos', pub_unlock_label: 'Password',
       pub_zip: 'Download all as ZIP ({n} photos)',
+      pub_nozip: 'Download without ZIP ({n} photos)',
+      pub_zip_preparing: 'Preparing ZIP…',
+      pub_nozip_progress: 'Downloading photo {done} of {total}',
+      pub_nozip_done: 'Downloaded {n} photos',
       pub_favs: 'Favorites ❤ ({n})', pub_no_favs: 'No favorites yet — tap the 🤍 on any photo you like.',
       pub_album_counter: 'Album photos: {n} / {limit}',
       pub_album_filter: 'Album photos ✓ ({n})',
@@ -2452,13 +2460,51 @@
       '<span class="hint">' + esc(t('face_note')) + '</span>';
   }
 
-  function pubFilesHtml() {
+  // The photos currently shown in the grid. The no-ZIP download uses
+  // the same list, so an active filter (face / album picks / favorites)
+  // downloads only the filtered photos.
+  function pubShownFiles() {
+    if (!pub) return [];
     // Album-pick filter takes precedence over the favorites filter; the
     // two chips are mutually exclusive (toggling one turns the other off).
     // The face filter takes precedence over both.
-    const shown = pub.faceSelected != null ? pub.files.filter((f) => pub.faceSelected.fileIds.includes(f.id))
+    return pub.faceSelected != null ? pub.files.filter((f) => pub.faceSelected.fileIds.includes(f.id))
       : pub.pickOnly ? pub.files.filter((f) => pub.picks.has(f.id))
       : pub.favOnly ? pub.files.filter((f) => pub.favs.has(f.id)) : pub.files;
+  }
+
+  // Download the shown photos one by one as plain JPEGs — no ZIP, so it
+  // works on phones that cannot open ZIP files. Uses the same per-photo
+  // download URL as the corner download button (the server answers with
+  // Content-Disposition: attachment). Sequential with a short pause so
+  // the browser does not block the burst, with live progress on the
+  // button itself.
+  async function downloadShownPhotos(btn) {
+    const files = pubShownFiles();
+    if (!files.length || btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    try {
+      for (let i = 0; i < files.length; i++) {
+        btn.textContent = t('pub_nozip_progress', { done: i + 1, total: files.length });
+        const a = document.createElement('a');
+        a.href = files[i].url;
+        a.download = files[i].filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
+      }
+      btn.textContent = t('pub_nozip_done', { n: files.length });
+    } finally {
+      // Re-enable after a beat so the done state is readable; the next
+      // render restores the original label.
+      setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 2500);
+    }
+  }
+
+  function pubFilesHtml() {
+    const shown = pubShownFiles();
     const grid = shown.length
       ? '<div class="pubgrid">' + shown.map((f) => {
           const on = pub.favs.has(f.id);
@@ -2472,7 +2518,8 @@
             '</div></div>';
         }).join('') + '</div>'
       : '<div class="empty">' + esc(pub.pickOnly ? t('pub_no_picks') : t('pub_no_favs')) + '</div>';
-    return '<div class="zipbar"><a class="btn accent" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a></div>' +
+    return '<div class="zipbar"><a class="btn accent" id="zip-dl" href="/api/g/' + esc(pub.code) + '/zip?token=' + encodeURIComponent(pub.token) + '">' + esc(t('pub_zip', { n: pub.files.length })) + '</a>' +
+      '<button class="btn ghost" id="nozip-dl" type="button"' + (shown.length ? '' : ' disabled') + '>' + esc(t('pub_nozip', { n: shown.length })) + '</button></div>' +
       '<div class="favbar"><button class="btn ghost sm fav-chip' + (pub.favOnly ? ' active' : '') + '" id="fav-filter" type="button">' + esc(t('pub_favs', { n: pub.favs.size })) + '</button>' +
       '<button class="btn ghost sm fav-chip' + (pub.pickOnly ? ' active' : '') + '" id="pick-filter" type="button">' + esc(t('pub_album_filter', { n: pub.picks.size })) + '</button>' +
       '<span class="album-counter">' + esc(t('pub_album_counter', { n: pub.picks.size, limit: pub.albumLimit == null ? '∞' : pub.albumLimit })) + '</span></div>' +
@@ -2485,6 +2532,17 @@
     if (!wrap || !pub) return;
     wrap.innerHTML = pubFilesHtml();
     document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; pub.pickOnly = false; pub.faceSelected = null; renderPubFiles(); };
+    const zipDl = document.getElementById('zip-dl');
+    if (zipDl) zipDl.onclick = () => {
+      // The ZIP is built on the server and can take a while on big
+      // galleries: say so immediately instead of a dead-looking link,
+      // and ignore further taps until the download starts.
+      zipDl.textContent = t('pub_zip_preparing');
+      zipDl.setAttribute('aria-disabled', 'true');
+      zipDl.style.pointerEvents = 'none';
+    };
+    const nozipDl = document.getElementById('nozip-dl');
+    if (nozipDl) nozipDl.onclick = () => { downloadShownPhotos(nozipDl); };
     document.getElementById('pick-filter').onclick = () => { pub.pickOnly = !pub.pickOnly; pub.favOnly = false; pub.faceSelected = null; renderPubFiles(); };
     const faceStart = document.getElementById('face-start');
     if (faceStart) faceStart.onclick = () => { startFaceAnalysis(); };

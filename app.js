@@ -91,6 +91,22 @@ app.use('/api', (req, res, next) => {
 
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// Run fn over items with at most `limit` in flight; results keep input
+// order. Used where a loop of storage calls used to run one by one
+// (ZIP HEAD checks) so a big gallery does not pay a round-trip per file.
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 function safeName(name) {
   return String(name || 'photo').replace(/[^\w.\-() ]+/g, '_').slice(0, 120) || 'photo';
 }
@@ -1245,12 +1261,13 @@ app.get('/api/g/:code/zip', ah(async (req, res) => {
     return res.status(401).json({ error: 'access token required' });
   }
   const files = await db.listGalleryFiles(gallery.id);
+  // HEAD checks run 8 at a time (was: one by one, a round-trip per
+  // photo before the ZIP even started). The 409 missing-file check is
+  // unchanged: a short ZIP is never delivered silently.
+  const heads = await mapLimit(files, 8, (f) => storage.headObject(f.r2_key));
   const missing = [];
   let totalBytes = 0;
-  for (const f of files) {
-    const h = await storage.headObject(f.r2_key);
-    if (!h.exists) missing.push(f.filename); else totalBytes += h.size;
-  }
+  heads.forEach((h, i) => { if (!h.exists) missing.push(files[i].filename); else totalBytes += h.size; });
   if (missing.length) {
     return res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
   }
@@ -1262,9 +1279,13 @@ app.get('/api/g/:code/zip', ah(async (req, res) => {
   const archive = archiver('zip', { zlib: { level: 1 } }); // store-ish: photos are already compressed
   archive.on('error', (err) => { console.error(err); if (!res.headersSent) res.status(500).end(); else res.end(); });
   archive.pipe(res);
-  for (const f of files) {
-    const obj = await storage.getObject(f.r2_key);
-    archive.append(obj.stream, { name: f.filename });
+  // Originals are fetched in small parallel batches of 4 and appended
+  // as each batch lands (was: one fetch at a time). Streams are lazy —
+  // only the batch in flight holds open R2 streams.
+  for (let i = 0; i < files.length; i += 4) {
+    const batch = files.slice(i, i + 4);
+    const objs = await Promise.all(batch.map((f) => storage.getObject(f.r2_key)));
+    for (let j = 0; j < batch.length; j++) archive.append(objs[j].stream, { name: batch[j].filename });
   }
   await archive.finalize();
 }));
