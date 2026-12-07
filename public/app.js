@@ -102,7 +102,7 @@
   const I18N = {
     ar: {
       nav_home: 'الرئيسية', nav_examples: 'أمثلة', nav_contact: 'تواصل معانا',
-      nav_login: 'دخول / تسجيل', nav_galleries: 'معارضي', nav_settings: 'الإعدادات',
+      nav_galleries: 'معارضي', nav_settings: 'الإعدادات',
       nav_logout: 'تسجيل الخروج',
       hero_title: 'سلّم صورك <em>لعملائك</em> بسهولة',
       hero_sub: 'جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ.',
@@ -111,6 +111,26 @@
       feat_lock: 'لينك وباسوورد', feat_lock_d: 'كل معرض ليه لينك خاص وباسوورد — العميل بس اللي يقدر يشوف صوره.',
       feat_logo: 'شعارك على الصفحة', feat_logo_d: 'صفحة التحميل بتظهر بشعارك واسمك — العميل يحس إن ده شغلك.',
       feat_expiry: 'مدة تناسبك', feat_expiry_d: 'اختار المعرض يفضل ٧ أيام أو ٣٠ أو ٩٠ يوم — على حسب اتفاقك مع العميل.',
+      show_title: 'شوف معرضك زي ما عميلك هيشوفه', show_sub: 'قلّب لتحت والصور هتتحرك جوه اللابتوب.',
+      how_title: 'إزاي شوتك بيشتغل؟', how_sub: 'تلات خطوات وبس — من غير وجع دماغ.',
+      how_1_t: 'ارفع الصور', how_1_d: 'ارفع لحد ٢٠٠ صورة في المرة، بجودتها الأصلية كاملة.',
+      how_2_t: 'ابعت اللينك والباسورد', how_2_d: 'كل معرض ليه لينك خاص وباسورد — ابعته لعميلك على واتساب.',
+      how_3_t: 'عميلك يحمّل بجودة كاملة', how_3_d: 'العميل يشوف الصور ويحمّلها كلها ZIP، من غير ما يعمل حساب.',
+      why_title: 'ليه مش واتساب وجوجل درايف؟', why_sub: 'كل طريقة قديمة ليها مشكلة — شوتك حلّها.',
+      why_wa_t: 'واتساب', why_wa_d: 'بيضغط الصور وبيقلل جودتها.', why_wa_fix: 'الصور الأصلية بجودتها الكاملة',
+      why_dr_t: 'جوجل درايف', why_dr_d: 'محتاج حساب ومساحة، والعميل بيتوه فيه.', why_dr_fix: 'لينك واحد وباسورد — من غير حساب',
+      why_usb_t: 'فلاشة', why_usb_d: 'بتضيع وبتتنسي، ومفيش طريقة تعرف العميل شاف صوره ولا لأ.', why_usb_fix: 'معرض أونلاين محفوظ — مفيش حاجة تضيع',
+      why_fix: 'شوتك: جودة كاملة + باسورد + لينك واحد',
+      testi_title: 'قالوا عن شوتك', testi_anon: 'عميل',
+      faq_title: 'أسئلة شائعة',
+      faq_free_q: 'هل شوتك مجاني؟', faq_free_a: 'أيوه، شوتك مجاني — اعمل حساب وارفع معارضك من غير أي اشتراك.',
+      faq_long_q: 'المعرض بيفضل قد إيه؟', faq_long_a: 'وانت بتعمل المعرض بتختار ٧ أو ٣٠ أو ٩٠ يوم، وبعدها المعرض بيتمسح لوحده من غير ما تعمل حاجة.',
+      faq_qual_q: 'الصور بتوصل بجودتها الأصلية؟', faq_qual_a: 'أيوه، الصور بتتحفظ زي ما هي من غير أي ضغط، والعميل بيحمّلها بجودتها الكاملة.',
+      faq_pass_q: 'العميل محتاج حساب عشان يشوف الصور؟', faq_pass_a: 'لأ، العميل بيفتح اللينك ويدخل الباسورد وبس — من غير حساب ولا تحميل تطبيق.',
+      faq_up_q: 'أقدر أرفع كام صورة؟', faq_up_a: 'لحد ٢٠٠ صورة في المرة الواحدة، وكل صورة لحد ٢٥ ميجا.',
+      cta_title: 'ابدأ مجاناً', cta_sub: 'اعمل حسابك دلوقتي وسلّم أول معرض لعميلك النهاردة.', cta_btn: 'اعمل حسابك مجاناً',
+      stats_galleries: 'معرض', stats_photos: 'صورة تم تسليمها',
+      nav_cta: 'ابدأ مجاناً',
       signup_title: 'حساب جديد', signup_sub: 'اعمل حسابك كمصور في أقل من دقيقة.',
       signin_title: 'تسجيل الدخول', signin_sub: 'عندك حساب؟ ادخل على معارضك.',
       signup_btn: 'إنشاء الحساب', signin_btn: 'دخول',
@@ -317,7 +337,7 @@
     },
     en: {
       nav_home: 'Home', nav_examples: 'Examples', nav_contact: 'Contact',
-      nav_login: 'Sign in / Sign up', nav_galleries: 'My galleries', nav_settings: 'Settings',
+      nav_galleries: 'My galleries', nav_settings: 'Settings',
       nav_logout: 'Log out',
       hero_title: 'Deliver your photos <em>to your clients</em>, easily',
       hero_sub: 'Your photo session reaches your client with a link and a password — fast and hassle-free.',
@@ -326,6 +346,26 @@
       feat_lock: 'Link + password', feat_lock_d: 'Every gallery has its own link and password — only your client can see their photos.',
       feat_logo: 'Your logo on the page', feat_logo_d: 'The download page shows your logo and name — clients feel it is your work.',
       feat_expiry: 'A duration that fits', feat_expiry_d: 'Keep the gallery for 7, 30 or 90 days — whatever you agreed with your client.',
+      show_title: 'See your gallery the way your client will', show_sub: 'Scroll down and watch the photos move inside the laptop.',
+      how_title: 'How does Shotak work?', how_sub: 'Three steps — no hassle.',
+      how_1_t: 'Upload the photos', how_1_d: 'Upload up to 200 photos at once, in full original quality.',
+      how_2_t: 'Send the link and password', how_2_d: 'Every gallery has its own link and password — send it to your client on WhatsApp.',
+      how_3_t: 'Your client downloads in full quality', how_3_d: 'Your client views the photos and downloads them all as a ZIP — no account needed.',
+      why_title: 'Why not WhatsApp or Google Drive?', why_sub: 'Every old way has a catch — Shotak fixes it.',
+      why_wa_t: 'WhatsApp', why_wa_d: 'Compresses photos and ruins their quality.', why_wa_fix: 'Originals in full quality',
+      why_dr_t: 'Google Drive', why_dr_d: 'Needs an account and storage space, and clients get lost in it.', why_dr_fix: 'One link and a password — no account',
+      why_usb_t: 'USB stick', why_usb_d: 'Gets lost or forgotten — and you never know if your client saw the photos.', why_usb_fix: 'An online gallery that stays put — nothing gets lost',
+      why_fix: 'Shotak: full quality + password + one link',
+      testi_title: 'What clients say about Shotak', testi_anon: 'Client',
+      faq_title: 'Frequently asked questions',
+      faq_free_q: 'Is Shotak free?', faq_free_a: 'Yes, Shotak is free — create an account and upload your galleries with no subscription.',
+      faq_long_q: 'How long does a gallery stay up?', faq_long_a: 'When you create a gallery you choose 7, 30 or 90 days — after that it is deleted automatically.',
+      faq_qual_q: 'Do photos arrive in original quality?', faq_qual_a: 'Yes, photos are kept exactly as they are with no compression, and your client downloads them in full quality.',
+      faq_pass_q: 'Does the client need an account to see the photos?', faq_pass_a: 'No — your client just opens the link and enters the password. No account, no app.',
+      faq_up_q: 'How many photos can I upload?', faq_up_a: 'Up to 200 photos at once, each up to 25 MB.',
+      cta_title: 'Start free', cta_sub: 'Create your account now and deliver your first gallery to a client today.', cta_btn: 'Create your free account',
+      stats_galleries: 'galleries', stats_photos: 'photos delivered',
+      nav_cta: 'Start free',
       signup_title: 'New account', signup_sub: 'Create your photographer account in under a minute.',
       signin_title: 'Sign in', signin_sub: 'Already have an account? Go to your galleries.',
       signup_btn: 'Create account', signin_btn: 'Sign in',
@@ -717,7 +757,7 @@
         '<a href="#/">' + esc(t('nav_home')) + '</a>' +
         '<a href="#/examples">' + esc(t('nav_examples')) + '</a>' +
         '<a href="#/contact">' + esc(t('nav_contact')) + '</a>' +
-        '<a href="#/" class="nav-cta">' + esc(t('nav_login')) + '</a>' +
+        '<a href="#/signup" class="nav-cta">' + esc(t('nav_cta')) + '</a>' +
         langToggleHtml();
     }
     bindLangToggle();
@@ -757,6 +797,11 @@
     }
   }
 
+  // Laptop showcase on the landing page: real wedding session photos
+  // (the same verified Unsplash IDs as the examples) inside the laptop
+  // screen; they scroll as the visitor scrolls the page.
+  const SHOW_PHOTOS = ['photo-1519741497674-611481863552', 'photo-1511285560929-80b456fea0bc', 'photo-1606216794074-735e91aa2c92', 'photo-1583939003579-730e3918a45a', 'photo-1591604466107-ec97de577aff', 'photo-1520854221256-17451cc331bf'];
+
   // ---- landing ----
   function renderLanding(scrollToAuth) {
     view.innerHTML =
@@ -770,11 +815,52 @@
         '</div>' +
         '<button class="btn hero-cta" type="button" onclick="document.getElementById(\'auth\').scrollIntoView({behavior:\'smooth\'})">' + esc(t('hero_cta')) + '</button>' +
       '</section>' +
+      '<div class="stats-bar" id="stats-bar" hidden></div>' +
+      '<section class="showcase reveal" id="showcase">' +
+        '<h2>' + esc(t('show_title')) + '</h2>' +
+        '<p class="sec-sub">' + esc(t('show_sub')) + '</p>' +
+        '<div class="laptop">' +
+          '<div class="laptop-screen">' +
+            '<div class="laptop-bar"><span class="lb-dot"></span><span class="lb-dot"></span><span class="lb-dot"></span><span class="lb-url">shotak.codersapp.site/g/sara-omar</span></div>' +
+            '<div class="laptop-view"><div class="laptop-strip" id="laptop-strip">' +
+              '<div class="laptop-strip-head"><span class="ls-names">Sara &amp; Omar</span><span class="ls-count">12 ' + esc(t('pub_photos')) + '</span></div>' +
+              SHOW_PHOTOS.map((id) => sessionImg(id, 900, 'Sara & Omar')).join('') +
+            '</div></div>' +
+          '</div>' +
+          '<div class="laptop-base"><span class="laptop-notch"></span></div>' +
+        '</div>' +
+      '</section>' +
       '<section class="features">' +
         '<div class="feature"><div class="ic">📸</div><h3>' + esc(t('feat_quality')) + '</h3><p>' + esc(t('feat_quality_d')) + '</p></div>' +
         '<div class="feature"><div class="ic">🔐</div><h3>' + esc(t('feat_lock')) + '</h3><p>' + esc(t('feat_lock_d')) + '</p></div>' +
         '<div class="feature"><div class="ic">🎨</div><h3>' + esc(t('feat_logo')) + '</h3><p>' + esc(t('feat_logo_d')) + '</p></div>' +
         '<div class="feature"><div class="ic">⏳</div><h3>' + esc(t('feat_expiry')) + '</h3><p>' + esc(t('feat_expiry_d')) + '</p></div>' +
+      '</section>' +
+      '<section class="how reveal"><h2>' + esc(t('how_title')) + '</h2><p class="sec-sub">' + esc(t('how_sub')) + '</p>' +
+        '<div class="how-steps">' +
+          '<div class="how-step"><div class="how-num">1</div><h3>' + esc(t('how_1_t')) + '</h3><p>' + esc(t('how_1_d')) + '</p></div>' +
+          '<div class="how-step"><div class="how-num">2</div><h3>' + esc(t('how_2_t')) + '</h3><p>' + esc(t('how_2_d')) + '</p></div>' +
+          '<div class="how-step"><div class="how-num">3</div><h3>' + esc(t('how_3_t')) + '</h3><p>' + esc(t('how_3_d')) + '</p></div>' +
+        '</div>' +
+      '</section>' +
+      '<section class="why reveal"><h2>' + esc(t('why_title')) + '</h2><p class="sec-sub">' + esc(t('why_sub')) + '</p>' +
+        '<div class="why-grid">' +
+          '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_wa_t')) + '</b><span>' + esc(t('why_wa_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_wa_fix')) + '</span></div></div>' +
+          '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_dr_t')) + '</b><span>' + esc(t('why_dr_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_dr_fix')) + '</span></div></div>' +
+          '<div class="why-card"><div class="why-bad"><span class="why-x">✕</span><div><b>' + esc(t('why_usb_t')) + '</b><span>' + esc(t('why_usb_d')) + '</span></div></div><div class="why-good"><span class="why-check">✓</span><span>' + esc(t('why_usb_fix')) + '</span></div></div>' +
+        '</div>' +
+        '<p class="why-fix">' + esc(t('why_fix')) + '</p>' +
+      '</section>' +
+      '<section class="testi reveal" id="testi-sec" hidden></section>' +
+      '<section class="faq reveal"><h2>' + esc(t('faq_title')) + '</h2>' +
+        '<details><summary>' + esc(t('faq_free_q')) + '</summary><p>' + esc(t('faq_free_a')) + '</p></details>' +
+        '<details><summary>' + esc(t('faq_long_q')) + '</summary><p>' + esc(t('faq_long_a')) + '</p></details>' +
+        '<details><summary>' + esc(t('faq_qual_q')) + '</summary><p>' + esc(t('faq_qual_a')) + '</p></details>' +
+        '<details><summary>' + esc(t('faq_pass_q')) + '</summary><p>' + esc(t('faq_pass_a')) + '</p></details>' +
+        '<details><summary>' + esc(t('faq_up_q')) + '</summary><p>' + esc(t('faq_up_a')) + '</p></details>' +
+      '</section>' +
+      '<section class="final-cta reveal"><h2>' + esc(t('cta_title')) + '</h2><p>' + esc(t('cta_sub')) + '</p>' +
+        '<a class="btn hero-cta" href="#/signup">' + esc(t('cta_btn')) + '</a>' +
       '</section>' +
       '<section class="auth-grid" id="auth">' +
         '<div class="card"><h2>' + esc(t('signup_title')) + '</h2><p class="sub">' + esc(t('signup_sub')) + '</p>' +
@@ -817,10 +903,115 @@
       } catch (err) { errEl.textContent = err.message; }
     };
     loadSocialButtons();
+    initShowcase();
+    initReveal();
+    loadLandingExtras();
     if (scrollToAuth) {
       const auth = document.getElementById('auth');
       if (auth) auth.scrollIntoView({ behavior: 'smooth' });
     }
+  }
+
+  // Laptop showcase: the photo strip inside the laptop screen scrolls
+  // vertically as the visitor scrolls the page (scroll-linked, eased
+  // with requestAnimationFrame). The listener is passive; the loop only
+  // runs while the section is in view (IntersectionObserver) and stops
+  // by itself when the visitor navigates away. Reduced motion shows a
+  // static mid-position frame instead of animating.
+  function initShowcase() {
+    const strip = document.getElementById('laptop-strip');
+    const sec = document.getElementById('showcase');
+    if (!strip || !sec) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      strip.style.transform = 'translateY(-25%)';
+      return;
+    }
+    let maxShift = 0, target = 0, current = 0, raf = 0, inView = false;
+    const measure = () => {
+      const view = strip.parentElement;
+      maxShift = Math.max(0, strip.scrollHeight - view.clientHeight);
+    };
+    const update = () => {
+      const r = sec.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)));
+      target = -p * maxShift;
+    };
+    const tick = () => {
+      raf = 0;
+      if (!document.getElementById('laptop-strip')) return; // navigated away
+      current += (target - current) * 0.12;
+      if (Math.abs(target - current) < 0.5) current = target;
+      strip.style.transform = 'translateY(' + current + 'px)';
+      if (inView && Math.abs(target - current) > 0.5) raf = requestAnimationFrame(tick);
+    };
+    const kick = () => {
+      if (!document.getElementById('laptop-strip')) return; // navigated away
+      update();
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', () => { measure(); kick(); });
+    strip.querySelectorAll('img').forEach((im) => {
+      im.addEventListener('load', measure);
+      im.addEventListener('error', measure);
+    });
+    new IntersectionObserver((entries) => {
+      inView = entries[0].isIntersecting;
+      if (inView) { measure(); kick(); }
+    }, { threshold: 0 }).observe(sec);
+    measure();
+    kick();
+  }
+
+  // Scroll reveal: landing sections fade in as they enter the viewport.
+  // Reduced motion shows everything immediately, with no transition.
+  function initReveal() {
+    const els = document.querySelectorAll('.reveal');
+    if (!els.length) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      els.forEach((el) => el.classList.add('in-view'));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add('in-view'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.12 });
+    els.forEach((el) => io.observe(el));
+  }
+
+  // Landing extras from public aggregate endpoints: the stats bar (real
+  // counts only) and the testimonials section (real client opinions
+  // only). Either fetch failing — or returning nothing — leaves its
+  // section hidden, so the page never shows invented numbers or quotes.
+  async function loadLandingExtras() {
+    try {
+      const s = await api('/api/stats');
+      const bar = document.getElementById('stats-bar');
+      if (bar && s && (Number(s.galleries) > 0 || Number(s.photos) > 0)) {
+        bar.innerHTML =
+          '<div class="stat"><b>' + Number(s.galleries) + '</b><span>' + esc(t('stats_galleries')) + '</span></div>' +
+          '<div class="stat"><b>' + Number(s.photos) + '</b><span>' + esc(t('stats_photos')) + '</span></div>';
+        bar.hidden = false;
+      }
+    } catch { /* stats stay hidden */ }
+    try {
+      const d = await api('/api/testimonials');
+      const sec = document.getElementById('testi-sec');
+      if (sec && d && Array.isArray(d.testimonials) && d.testimonials.length) {
+        sec.innerHTML =
+          '<h2>' + esc(t('testi_title')) + '</h2><div class="testi-grid">' +
+          d.testimonials.map((rv) => {
+            const stars = Number.isInteger(rv.rating) && rv.rating >= 1 && rv.rating <= 5
+              ? '<div class="testi-stars">' + '★'.repeat(rv.rating) + '☆'.repeat(5 - rv.rating) + '</div>' : '';
+            const who = esc(rv.name || t('testi_anon')) + (rv.gallery ? ' · ' + esc(rv.gallery) : '');
+            return '<div class="testi-card">' + stars + '<p class="testi-text">' + esc(rv.text) + '</p><div class="testi-who"><b>' + who + '</b></div></div>';
+          }).join('') +
+          '</div>';
+        sec.hidden = false;
+      }
+    } catch { /* testimonials stay hidden */ }
   }
 
   // ---- examples: Pixells-style sample galleries ----

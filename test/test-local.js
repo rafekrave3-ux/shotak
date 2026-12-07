@@ -865,6 +865,13 @@ try {
   r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'أحلى صور شفتها', rating: 5, name: 'أحمد', client_ref: CLIENT_A });
   let testi = await r.json();
   check('testimonial created (201)', r.status === 201 && testi.testimonial.text === 'أحلى صور شفتها' && testi.testimonial.rating === 5 && testi.testimonial.client_name === 'أحمد');
+  // public landing endpoints: real stats + real opinions (no personal data)
+  r = await json('GET', '/api/stats');
+  const stats = await r.json();
+  check('public stats (200, real gallery + photo counts)', r.status === 200 && stats.galleries >= 1 && stats.photos >= 1, JSON.stringify(stats));
+  r = await fetch(`${BASE}/api/testimonials`);
+  const pubTesti = await r.json();
+  check('public testimonials (200, the real posted opinion, no client_ref leaked)', r.status === 200 && pubTesti.count >= 1 && pubTesti.testimonials.some((x) => x.text === 'أحلى صور شفتها' && x.rating === 5 && x.name === 'أحمد' && x.gallery) && !JSON.stringify(pubTesti).includes('client_ref'), JSON.stringify(pubTesti.testimonials?.[0] || {}));
   const tid = testi.testimonial.id;
   // upsert: same client posts again — same id, updated text
   r = await json('POST', `/api/g/${code2}/testimonials?token=${encodeURIComponent(tok2)}`, { text: 'تعديل: شغل ممتاز', rating: 4, client_ref: CLIENT_A });
@@ -891,6 +898,8 @@ try {
   check('owner deletes testimonial (200)', r.status === 200);
   r = await json('GET', `/api/galleries/${gid2}/testimonials`, undefined, token1);
   check('testimonials empty after delete', (await r.json()).testimonials.length === 0);
+  r = await fetch(`${BASE}/api/testimonials`);
+  check('public testimonials empty after the only opinion is deleted', r.status === 200 && (await r.json()).count === 0);
 
   // --- Pixells-inspired gallery: cover hero ---
   r = await json('GET', `/api/galleries/${gid2}`, undefined, token1);
@@ -1235,7 +1244,7 @@ try {
   });
   check('no Arabic text outside the I18N dictionary in client js (except the عربي toggle label)', badLines.length === 0, badLines.slice(0, 3).join(' | '));
   // EN dictionary covers the dashboard / forms / toasts / settings strings
-  const i18nKeys = ['dash_title', 'dash_new_title', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing'];
+  const i18nKeys = ['dash_title', 'dash_new_title', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing', 'show_title', 'show_sub', 'how_title', 'how_sub', 'how_1_t', 'how_1_d', 'how_2_t', 'how_2_d', 'how_3_t', 'how_3_d', 'why_title', 'why_sub', 'why_wa_t', 'why_wa_d', 'why_wa_fix', 'why_dr_t', 'why_dr_d', 'why_dr_fix', 'why_usb_t', 'why_usb_d', 'why_usb_fix', 'why_fix', 'testi_title', 'testi_anon', 'faq_title', 'faq_free_q', 'faq_free_a', 'faq_long_q', 'faq_long_a', 'faq_qual_q', 'faq_qual_a', 'faq_pass_q', 'faq_pass_a', 'faq_up_q', 'faq_up_a', 'cta_title', 'cta_sub', 'cta_btn', 'stats_galleries', 'stats_photos', 'nav_cta'];
   const i18nMissing = i18nKeys.filter((k) => !i18nSrc.includes("t('" + k + "'"));
   check('EN dictionary covers dashboard + forms + toasts + settings (keys used via t())', i18nMissing.length === 0, 'missing: ' + i18nMissing.join(', '));
   check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Deliver your photos') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));
@@ -1260,6 +1269,19 @@ try {
   check('site logo is a 512x512 PNG', rebrandLogoBuf.length > 10000 && rebrandLogoBuf.readUInt32BE(16) === 512 && rebrandLogoBuf.readUInt32BE(20) === 512);
   check('gallery links use the real path (/g/<slug>) and the OG route exists', rebrandServerJs.includes('return `${SITE_URL}/g/${g.slug || g.code}`;') && rebrandServerJs.includes("app.get('/g/:code'") && rebrandVercelJson.includes('"/g/:code"') && rebrandVercelJson.includes('"/api/index"'));
   check('gold buttons inside the public gallery keep dark readable text (not bronze-on-bronze)', /\.pub a\.btn\.accent\s*\{[^}]*color:\s*#1c130a/.test(rebrandCss));
+
+  // --- landing: laptop showcase + professional sections ---
+  check('landing sections in order: laptop, how, why, testimonials, faq, final CTA', (() => {
+    const order = ['id="showcase"', 'class="how reveal"', 'class="why reveal"', 'id="testi-sec"', 'class="faq reveal"', 'class="final-cta reveal"'];
+    let pos = -1;
+    return order.every((m) => { const i = i18nSrc.indexOf(m); if (i === -1 || i < pos) return false; pos = i; return true; });
+  })());
+  check('laptop showcase is scroll-linked (rAF + IntersectionObserver + reduced motion)', i18nSrc.includes("document.getElementById('laptop-strip')") && i18nSrc.includes('requestAnimationFrame') && i18nSrc.includes('IntersectionObserver') && i18nSrc.includes("matchMedia('(prefers-reduced-motion: reduce)')") && rebrandCss.includes('.laptop-strip') && rebrandCss.includes('.laptop-view') && rebrandCss.includes('.laptop-base') && rebrandCss.includes('.laptop-screen'));
+  check('scroll reveal uses IntersectionObserver and respects reduced motion', i18nSrc.includes("querySelectorAll('.reveal')") && i18nSrc.includes("classList.add('in-view')") && rebrandCss.includes('.reveal.in-view') && rebrandCss.includes('@media (prefers-reduced-motion: reduce)'));
+  check('topbar CTA is Start free and links to signup', i18nSrc.includes("t('nav_cta')") && i18nSrc.includes('href="#/signup" class="nav-cta"'));
+  check('landing testimonials come only from the public API (no invented quotes)', i18nSrc.includes("api('/api/testimonials')") && i18nSrc.includes('id="testi-sec" hidden') && i18nSrc.includes('d.testimonials.map'));
+  check('public stats endpoint returns counts only (no personal data)', rebrandServerJs.includes("app.get('/api/stats'") && rebrandServerJs.includes('res.json({ galleries: galleries.length, photos: files.length })') && rebrandServerJs.includes("app.get('/api/testimonials'") && rebrandServerJs.includes('listRecentTestimonials(6)'));
+  check('landing FAQ answers match real site behavior', i18nSrc.includes('٧ أو ٣٠ أو ٩٠ يوم') && i18nSrc.includes('٢٠٠ صورة') && i18nSrc.includes('٢٥ ميجا') && i18nSrc.includes('من غير أي اشتراك'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;

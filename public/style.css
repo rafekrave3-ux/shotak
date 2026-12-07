@@ -123,6 +123,85 @@ img { max-width: 100%; }
 .feature h3 { margin: 8px 0 4px; font-size: 17px; color: var(--ink); }
 .feature p { margin: 0; color: var(--muted); font-size: 15px; }
 
+/* landing: stats bar (real counts only, filled by /api/stats) */
+.stats-bar { display: flex; justify-content: center; gap: 56px; margin: 36px 0 0; flex-wrap: wrap; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 36px; font-weight: 900; font-family: "Playfair Display", "Amiri", serif; background: var(--bronze-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { color: var(--muted); font-size: 14px; }
+
+/* landing: section headings + scroll reveal */
+.showcase h2, .how h2, .why h2, .testi h2, .faq h2, .final-cta h2 { font-size: clamp(28px, 4.5vw, 40px); margin: 0 0 8px; font-weight: 900; font-family: "Playfair Display", "Amiri", serif; background: var(--bronze-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sec-sub { color: var(--muted); font-size: 17px; margin: 0 auto 8px; max-width: 640px; }
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.in-view { opacity: 1; transform: none; }
+
+/* landing: laptop showcase — pure-CSS laptop, the gallery inside the
+   screen scrolls as the visitor scrolls the page (JS translates
+   .laptop-strip). Photos keep a fixed aspect ratio so the strip height
+   is known before the images load. */
+.showcase { text-align: center; padding: 56px 0 8px; }
+.laptop { max-width: 880px; margin: 30px auto 0; }
+.laptop-screen { background: #0d0a07; border: 1px solid var(--bronze-line); border-radius: 18px 18px 0 0; padding: 12px 12px 0; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+.laptop-bar { display: flex; align-items: center; gap: 6px; padding: 2px 4px 10px; }
+.lb-dot { width: 10px; height: 10px; border-radius: 50%; background: #4a3f33; }
+.lb-dot:first-child { background: #b08d57; }
+.lb-url { flex: 1; margin-inline-start: 8px; background: #241d16; color: var(--muted); border-radius: 999px; font-size: 12px; padding: 4px 12px; text-align: center; direction: ltr; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.laptop-view { overflow: hidden; border-radius: 10px 10px 0 0; aspect-ratio: 16/10; background: #171310; }
+.laptop-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; will-change: transform; }
+.laptop-strip-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 8px 4px; }
+.ls-names { font-family: "Playfair Display", "Amiri", serif; font-size: 22px; font-weight: 700; color: var(--ink); }
+.ls-count { color: var(--bronze); font-size: 13px; }
+.laptop-strip img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 6px; display: block; background: var(--surface); }
+.laptop-base { height: 14px; background: linear-gradient(#3d3226, #171310); border-radius: 0 0 16px 16px; width: 112%; margin-left: -6%; position: relative; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.laptop-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 120px; height: 6px; background: #0d0a07; border-radius: 0 0 10px 10px; }
+@media (max-width: 720px) { .laptop-view { aspect-ratio: 16/11; } .ls-names { font-size: 17px; } }
+
+/* landing: how it works (3 steps) */
+.how { padding: 56px 0 8px; text-align: center; }
+.how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 28px 0 0; text-align: start; }
+.how-step { background: rgba(176, 141, 87, .06); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 22px; }
+.how-num { width: 44px; height: 44px; border-radius: 50%; background: var(--bronze-grad); color: #1c130a; font-weight: 900; font-size: 20px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+.how-step h3 { margin: 0 0 6px; font-size: 18px; color: var(--ink); }
+.how-step p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* landing: why not WhatsApp / Drive / USB */
+.why { padding: 56px 0 8px; text-align: center; }
+.why-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 28px 0 0; text-align: start; }
+.why-card { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 20px; }
+.why-bad { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; }
+.why-bad b { display: block; color: var(--ink); font-size: 16px; }
+.why-bad span { color: var(--muted); font-size: 14px; display: block; }
+.why-x { color: var(--danger); font-weight: 900; font-size: 18px; line-height: 1.4; }
+.why-good { display: flex; gap: 8px; align-items: center; color: var(--bronze-bright); font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); padding-top: 12px; }
+.why-check { color: var(--ok); font-weight: 900; }
+.why-fix { margin: 24px 0 0; font-size: 19px; font-weight: 800; color: var(--ink); }
+
+/* landing: real client opinions (rendered only when /api/testimonials returns rows) */
+.testi { padding: 56px 0 8px; text-align: center; }
+.testi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 28px 0 0; text-align: start; }
+.testi-card { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 20px; }
+.testi-stars { color: var(--bronze-bright); letter-spacing: 2px; font-size: 17px; margin-bottom: 8px; }
+.testi-text { color: var(--ink); font-size: 15px; margin: 0 0 12px; }
+.testi-who { color: var(--muted); font-size: 13px; }
+.testi-who b { color: var(--ink-soft); }
+
+/* landing: FAQ (native details/summary, no JS needed) */
+.faq { padding: 56px 0 8px; max-width: 760px; margin: 0 auto; text-align: center; }
+.faq details { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); padding: 16px 20px; margin: 10px 0 0; text-align: start; }
+.faq summary { cursor: pointer; font-weight: 700; font-size: 16px; color: var(--ink); list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq details p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+
+/* landing: final call to action */
+.final-cta { text-align: center; padding: 64px 0 8px; }
+.final-cta p { color: var(--muted); font-size: 18px; margin: 0 0 24px; }
+
+/* reduced motion: sections show immediately, laptop strip stays still */
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .laptop-strip { transform: none !important; }
+}
+
 /* forms */
 .card { background: var(--surface); border: 1px solid var(--bronze-line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
 .auth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 980px; margin: 0 auto; }

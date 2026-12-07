@@ -1366,6 +1366,23 @@ app.get('/api/admin/messages', requireAdmin, ah(async (req, res) => {
   });
 }));
 
+// ---- public landing page: real stats + real client opinions ----
+// Both are aggregate / already-public data only: gallery + photo counts
+// (no personal data) and opinions that are already public on the gallery
+// pages (name, stars, text, gallery title — no client_ref, no emails).
+// The landing page shows the stats bar and the testimonials section only
+// when these return data; empty means the sections stay hidden.
+app.get('/api/stats', ah(async (req, res) => {
+  const galleries = await db.listAllGalleries();
+  const files = await db.listAllGalleryFiles();
+  res.json({ galleries: galleries.length, photos: files.length });
+}));
+
+app.get('/api/testimonials', ah(async (req, res) => {
+  const testimonials = await db.listRecentTestimonials(6);
+  res.json({ testimonials, count: testimonials.length });
+}));
+
 // ---- testimonials (client opinion) ----
 // A client reads their own opinion with the gallery token + client_ref;
 // the owner reads the whole list. One opinion per client — re-submitting
