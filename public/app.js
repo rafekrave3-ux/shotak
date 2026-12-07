@@ -2905,7 +2905,7 @@
     const el = contentEl();
     if (!el) return;
     if (!gdData || !gdData.g) { el.innerHTML = ''; return; }
-    if (gdView === 'grid') { el.innerHTML = gdGridHtml(); return; }
+    if (gdView === 'grid') { el.innerHTML = gdGridHtml(); bindGdGrid(); return; }
     if (gdView === 'sharing') { el.innerHTML = sharingPageHtml(); bindSharingPage(); return; }
     if (gdView === 'downloads') { el.innerHTML = downloadsPageHtml(); bindDownloadsPage(); return; }
     if (gdView === 'ai') { el.innerHTML = aiPageHtml(); bindAiPage(); return; }
@@ -2923,6 +2923,7 @@
       return;
     }
     el.innerHTML = gdGridHtml();
+    bindGdGrid();
   }
 
   // ---- Sharing & Privacy ----
@@ -3856,10 +3857,20 @@
     renderGdMain();
     renderRail();
     renderRail();
-    // Sub-pages bind themselves inside renderGdMain — the grid
-    // bindings below only run for the photo grid.
-    if (gdView !== 'grid') return;
+  }
 
+  // Grid bindings (top bar, toolbar, sections, upload, tiles): they
+  // live here — not in renderGalleryDetail — so every render of the
+  // grid re-binds them. Rail tabs and the rail cover re-render the
+  // grid through renderGdMain without re-fetching the gallery, and
+  // the old layout left the re-rendered grid with dead controls.
+  function bindGdGrid() {
+    const g = gdData.g;
+    const id = g.id;
+    const favCounts = gdData.favCounts;
+    const pickedSet = gdData.pickedSet;
+    const testis = gdData.testis;
+    const published = g.published !== false;
     document.getElementById('gd-globe').onclick = () => copyText(g.link, t('toast_link_copied'));
     document.getElementById('gd-preview').onclick = () => window.open(g.link, '_blank', 'noopener');
     // Inline title edit (pencil): Enter or blur saves, Escape cancels.
@@ -4155,8 +4166,6 @@
     bindFileDeletes(g);
     bindFileMoves(g);
     bindStoryActions(id, testis);
-    // The details form, cover upload and font picker live in the
-    // design sub-pages (cover / font) — bound by renderGdMain.
   }
 
   // ---- favorites + testimonials (owner view) ----
