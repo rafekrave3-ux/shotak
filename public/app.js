@@ -236,8 +236,8 @@
       create_gallery: 'إنشاء المعرض',
       dash_empty: 'لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆',
       dash_welcome: 'أهلاً بعودتك، {name}!',
+      dash_welcome_sub: 'نظرة عامة على الاستوديو الخاص بك.',
       dash_search_ph: 'دوّر على معرض…',
-      dash_bell: 'آخر النشاطات',
       dash_qa_title: 'إجراءات سريعة',
       dash_qa_new: 'معرض جديد',
       dash_qa_new_d: 'اعمل معرض لجلسة تصوير جديدة',
@@ -249,13 +249,14 @@
       dash_qa_admin_d: 'إحصائيات وتخزين وكل المعارض',
       dash_qa_settings: 'الإعدادات',
       dash_qa_settings_d: 'عدّل ملفك وشعارك',
-      dash_storage_title: 'التخزين',
-      dash_storage_used: 'مستخدم {used} من {total}',
       dash_perf_title: 'ملخص الأداء',
-      dash_stat_galleries: 'كل المعارض',
-      dash_stat_active: 'معارض شغالة',
-      dash_stat_photos: 'كل الصور',
-      dash_stat_today: 'نشاطات اليوم',
+      dash_stat_active: 'المعارض النشطة',
+      dash_stat_views: 'المشاهدات الشهرية',
+      dash_storage_of: 'مستخدم من {total}',
+      dash_upgrade: 'ترقية',
+      dash_mb_unit: 'ميجابايت',
+      dash_gb_unit: 'جيجابايت',
+      dash_load_err: 'تعذّر تحميل المعارض — حدّث الصفحة وحاول تاني',
       dash_no_results: 'مفيش معرض بالاسم ده — جرّب كلمة تانية',
       dash_side_dash: 'لوحة التحكم',
       toast_gallery_created: 'تم إنشاء المعرض — انسخ لينكه وابعته للعميل',
@@ -504,8 +505,8 @@
       create_gallery: 'Create gallery',
       dash_empty: 'No galleries yet — create your first gallery for a photo session above 👆',
       dash_welcome: 'Welcome back, {name}!',
+      dash_welcome_sub: 'An overview of your studio.',
       dash_search_ph: 'Search galleries…',
-      dash_bell: 'Recent activity',
       dash_qa_title: 'Quick Actions',
       dash_qa_new: 'New gallery',
       dash_qa_new_d: 'Create a gallery for a new photo session',
@@ -517,13 +518,14 @@
       dash_qa_admin_d: 'Stats, storage and all galleries',
       dash_qa_settings: 'Settings',
       dash_qa_settings_d: 'Edit your profile and logo',
-      dash_storage_title: 'Storage',
-      dash_storage_used: 'Used {used} of {total}',
       dash_perf_title: 'Performance Summary',
-      dash_stat_galleries: 'Total galleries',
       dash_stat_active: 'Active galleries',
-      dash_stat_photos: 'Total photos',
-      dash_stat_today: 'Today’s activity',
+      dash_stat_views: 'Monthly views',
+      dash_storage_of: 'used of {total}',
+      dash_upgrade: 'Upgrade',
+      dash_mb_unit: 'MB',
+      dash_gb_unit: 'GB',
+      dash_load_err: 'Could not load galleries — refresh the page and try again',
       dash_no_results: 'No gallery matches that name — try another word',
       dash_side_dash: 'Dashboard',
       toast_gallery_created: 'Gallery created — copy its link and send it to your client',
@@ -766,6 +768,14 @@
   // Admin storage: the API returns raw GB floats — show 2 decimals.
   function fmtGB(gb) {
     return (Number(gb) || 0).toFixed(2) + ' ' + t('adm_gb_unit');
+  }
+
+  // Human size for the dashboard storage pill: megabytes below 1 GB
+  // (Pixells shows "236.7 megabytes"), gigabytes above, 1 decimal.
+  function fmtSize(gb) {
+    const v = Number(gb) || 0;
+    if (v < 1) return (Math.round(v * 1024 * 10) / 10).toFixed(1) + ' ' + t('dash_mb_unit');
+    return (Math.round(v * 10) / 10).toFixed(1) + ' ' + t('dash_gb_unit');
   }
 
   function copyText(text, msg) {
@@ -1404,10 +1414,7 @@
   let shellLang = null;
   let shellDocBound = false;
   let shellGalleryCount = null;
-  let shellNavOverride = null;
-  let pendingDashSearch = '';
-  let pendingScrollActivity = false;
-  let pendingScrollGrid = false;
+  let pendingFocusNew = false;
 
   function shellAvatarHtml() {
     const who = me.name || me.email || '';
@@ -1417,28 +1424,39 @@
       : '<span class="dash-avatar">' + esc(initial) + '</span>';
   }
 
+  // Thin line icons (stroke style, like Pixells' sidebar): 24x24,
+  // stroke currentColor, used in the sidebar nav, QA cards and stat
+  // cards. No text inside, so they need no translation.
+  const IC = {
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+    images: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 11.5l2 2 4-4"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
+    upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  };
+
   function shellHtml() {
     const who = me.name || me.email || '';
     return '<div class="dash-shell">' +
       '<aside class="dash-side" id="dash-side">' +
         '<a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' +
         '<nav class="dash-nav">' +
-          '<a href="#/dashboard" data-shell-nav="dashboard" id="dash-nav-dashboard">' + esc(t('dash_side_dash')) + '</a>' +
-          '<a href="#/dashboard" data-shell-nav="galleries" id="dash-nav-galleries">' + esc(t('nav_galleries')) + '<span class="dash-nav-count" id="dash-nav-count" hidden></span></a>' +
-          '<a href="#/examples" data-shell-nav="examples">' + esc(t('nav_examples')) + '</a>' +
-          '<a href="#/settings" data-shell-nav="settings">' + esc(t('nav_settings')) + '</a>' +
-          (me.isAdmin ? '<a href="#/admin" data-shell-nav="admin">' + esc(t('nav_admin')) + '</a>' : '') +
+          '<a href="#/dashboard" data-shell-nav="dashboard">' + IC.grid + '<span>' + esc(t('dash_side_dash')) + '</span></a>' +
+          '<a href="#/galleries" data-shell-nav="galleries">' + IC.image + '<span>' + esc(t('nav_galleries')) + '</span><span class="dash-nav-count" id="dash-nav-count" hidden></span></a>' +
+          '<a href="#/examples" data-shell-nav="examples">' + IC.images + '<span>' + esc(t('nav_examples')) + '</span></a>' +
+          '<a href="#/settings" data-shell-nav="settings">' + IC.sliders + '<span>' + esc(t('nav_settings')) + '</span></a>' +
+          (me.isAdmin ? '<a href="#/admin" data-shell-nav="admin">' + IC.shield + '<span>' + esc(t('nav_admin')) + '</span></a>' : '') +
         '</nav>' +
         '<a class="dash-user" href="#/settings">' + shellAvatarHtml() +
-          '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span></a>' +
+          '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span><span class="dash-user-chev" aria-hidden="true">‹</span></a>' +
       '</aside>' +
       '<div class="dash-main">' +
-        '<div class="dash-topbar">' +
-          '<button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button>' +
-          '<div class="dash-search"><input id="dash-search" type="search" placeholder="' + esc(t('dash_search_ph')) + '" aria-label="' + esc(t('dash_search_ph')) + '"></div>' +
-          '<button class="dash-bell" id="dash-bell" type="button" aria-label="' + esc(t('dash_bell')) + '">🔔</button>' +
-          '<a class="dash-profile" href="#/settings">' + shellAvatarHtml() + '<span class="dash-profile-name">' + esc(who) + '</span></a>' +
-        '</div>' +
+        '<div class="dash-mobilebar"><button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button><a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a></div>' +
         '<div id="app-content"></div>' +
       '</div>' +
     '</div>';
@@ -1457,15 +1475,13 @@
     });
   }
 
-  // Keep the sidebar's user chip and the top-bar profile in sync with
-  // the signed-in photographer (name/logo can change in settings).
+  // Keep the sidebar's user chip in sync with the signed-in
+  // photographer (name/logo can change in settings).
   function syncShellUser() {
     if (!me) return;
     const who = me.name || me.email || '';
     const user = document.querySelector('.dash-user');
-    if (user) user.innerHTML = shellAvatarHtml() + '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span>';
-    const prof = document.querySelector('.dash-profile');
-    if (prof) prof.innerHTML = shellAvatarHtml() + '<span class="dash-profile-name">' + esc(who) + '</span>';
+    if (user) user.innerHTML = shellAvatarHtml() + '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span><span class="dash-user-chev" aria-hidden="true">‹</span>';
   }
 
   function updateNavCountBadge() {
@@ -1490,12 +1506,7 @@
     updateNavCountBadge();
   }
 
-  function isDashboardRoute() {
-    const p = (location.hash || '#/').replace(/^#\/?/, '').split('/')[0];
-    return p === '' || p === 'dashboard';
-  }
-
-  // Filter the dashboard grid by gallery title (case-insensitive).
+  // Filter the galleries grid by gallery title (case-insensitive).
   function applyDashFilter(q) {
     const grid = document.getElementById('dash-grid');
     if (!grid) return;
@@ -1514,30 +1525,6 @@
     document.getElementById('dash-side-toggle').onclick = (e) => {
       e.stopPropagation();
       side.classList.toggle('open');
-    };
-    document.getElementById('dash-bell').onclick = () => {
-      const w = document.getElementById('activity-wrap');
-      if (w) { w.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      pendingScrollActivity = true;
-      location.hash = '#/dashboard';
-    };
-    document.getElementById('dash-nav-dashboard').onclick = () => {
-      shellNavOverride = null;
-      setShellActive('dashboard');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-    document.getElementById('dash-nav-galleries').onclick = () => {
-      shellNavOverride = 'galleries';
-      setShellActive('galleries');
-      const grid = document.getElementById('dash-grid');
-      if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      else pendingScrollGrid = true;
-      side.classList.remove('open');
-    };
-    document.getElementById('dash-search').oninput = (e) => {
-      if (isDashboardRoute()) { applyDashFilter(e.target.value.trim().toLowerCase()); return; }
-      pendingDashSearch = e.target.value;
-      location.hash = '#/dashboard';
     };
     side.querySelectorAll('a').forEach((a) => { a.addEventListener('click', () => side.classList.remove('open')); });
   }
@@ -1563,11 +1550,9 @@
 
   // Enter the shell for a photographer page: build it once (or rebuild
   // it when the language changed so its strings follow), then only
-  // switch the active nav item — the sidebar and top bar never
-  // re-render or flicker between shell pages.
+  // switch the active nav item — the sidebar never re-renders or
+  // flickers between shell pages.
   function ensureShell(activeKey) {
-    const oldSearch = document.getElementById('dash-search');
-    const oldQuery = oldSearch ? oldSearch.value : '';
     if (!shellOn || shellLang !== lang) {
       view.innerHTML = shellHtml();
       shellLang = lang;
@@ -1575,12 +1560,9 @@
       document.body.classList.add('app-shell');
       bindShellElements();
       bindShellDocumentOnce();
-      const search = document.getElementById('dash-search');
-      if (search && oldQuery) search.value = oldQuery;
     }
     syncShellUser();
-    setShellActive(activeKey === 'dashboard' && shellNavOverride ? shellNavOverride : activeKey);
-    shellNavOverride = null;
+    setShellActive(activeKey);
     if (activeKey !== 'dashboard') ensureNavCount();
   }
 
@@ -1599,13 +1581,71 @@
   // create-gallery form, the gallery cards and the activity feed work
   // exactly as before. The frame around it (sidebar + top bar) is the
   // persistent app shell above; this function renders content only.
+  // ---- dashboard overview (the Pixells screenshot) ----
+  // Welcome + storage pill on the top row, quick actions, and a
+  // two-card performance summary (active galleries + monthly views —
+  // both real numbers). The gallery work (create form, grid,
+  // activity) lives on its own #/galleries page below.
   async function renderDashboard() {
     const who = me.name || me.email || '';
     contentEl().innerHTML =
-      '<div class="dash-welcome"><h1>' + esc(t('dash_welcome', { name: who })) + '</h1><p>' + esc(t('dash_sub')) + '</p></div>' +
+      '<div class="dash-top-row">' +
+        '<div class="dash-welcome"><h1>' + esc(t('dash_welcome', { name: who })) + '</h1><p>' + esc(t('dash_welcome_sub')) + '</p></div>' +
+        '<div id="dash-storage-pill"></div>' +
+      '</div>' +
       '<div id="dash-qa"></div>' +
-      '<div id="dash-perf"></div>' +
-      '<div id="dash-storage"></div>' +
+      '<div id="dash-perf"></div>';
+    let data = { galleries: [] };
+    let galleriesOk = true;
+    try { data = await api('/api/galleries'); } catch { galleriesOk = false; }
+    let monthlyViews = 0;
+    try { const act = await api('/api/me/activity'); monthlyViews = Number(act.monthlyOpens) || 0; } catch { monthlyViews = 0; }
+    // Quick actions: new gallery (opens the galleries page and focuses
+    // the create form), copy the newest gallery link (galleries arrive
+    // newest first), examples, and settings for photographers / the
+    // admin panel for admins.
+    const qa = document.getElementById('dash-qa');
+    qa.innerHTML =
+      '<section class="dash-section"><h2>' + esc(t('dash_qa_title')) + '</h2><div class="dash-qa-row">' +
+        '<button class="dash-qa-card" id="qa-new" type="button"><span class="qa-ic">' + IC.plus + '</span><b>' + esc(t('dash_qa_new')) + '</b><span>' + esc(t('dash_qa_new_d')) + '</span></button>' +
+        (data.galleries.length ? '<button class="dash-qa-card" id="qa-copy" type="button"><span class="qa-ic">' + IC.link + '</span><b>' + esc(t('dash_qa_copy')) + '</b><span>' + esc(t('dash_qa_copy_d')) + '</span></button>' : '') +
+        '<a class="dash-qa-card" href="#/examples"><span class="qa-ic">' + IC.images + '</span><b>' + esc(t('dash_qa_examples')) + '</b><span>' + esc(t('dash_qa_examples_d')) + '</span></a>' +
+        (me.isAdmin
+          ? '<a class="dash-qa-card" href="#/admin"><span class="qa-ic">' + IC.shield + '</span><b>' + esc(t('dash_qa_admin')) + '</b><span>' + esc(t('dash_qa_admin_d')) + '</span></a>'
+          : '<a class="dash-qa-card" href="#/settings"><span class="qa-ic">' + IC.sliders + '</span><b>' + esc(t('dash_qa_settings')) + '</b><span>' + esc(t('dash_qa_settings_d')) + '</span></a>') +
+      '</div></section>';
+    document.getElementById('qa-new').onclick = () => { pendingFocusNew = true; location.hash = '#/galleries'; };
+    const qaCopy = document.getElementById('qa-copy');
+    if (qaCopy) qaCopy.onclick = () => copyText(data.galleries[0].link, t('toast_link_copied'));
+    // Performance summary: active galleries + monthly views (real
+    // numbers). Pixells style: the big number above the label, with a
+    // brown icon square at the inline-start side.
+    const activeCount = data.galleries.filter((g) => Date.now() <= new Date(g.expires_at).getTime()).length;
+    const perf = document.getElementById('dash-perf');
+    perf.innerHTML =
+      '<section class="dash-section"><h2>' + esc(t('dash_perf_title')) + '</h2><div class="dash-perf-row">' +
+        '<div class="dash-stat"><span class="dash-stat-ic">' + IC.image + '</span><span class="dash-stat-tx"><span class="dash-stat-num">' + activeCount + '</span><span class="dash-stat-label">' + esc(t('dash_stat_active')) + '</span></span></div>' +
+        '<div class="dash-stat"><span class="dash-stat-ic">' + IC.eye + '</span><span class="dash-stat-tx"><span class="dash-stat-num">' + monthlyViews + '</span><span class="dash-stat-label">' + esc(t('dash_stat_views')) + '</span></span></div>' +
+      '</div></section>';
+    // Galleries count badge on the sidebar nav (real number, like
+    // the count badge on Pixells' Galleries item).
+    shellGalleryCount = data.galleries.length;
+    updateNavCountBadge();
+    // Storage pill: the admin overview's per-photographer GB — real
+    // numbers, but only when the call succeeds for the current user
+    // (admins only). Anyone else simply sees no pill.
+    if (me.isAdmin) loadDashboardStorage();
+    if (!galleriesOk) {
+      const row = document.querySelector('.dash-top-row');
+      if (row) { const p = document.createElement('p'); p.className = 'err'; p.textContent = t('dash_load_err'); row.after(p); }
+    }
+  }
+  // ---- my galleries ----
+  // The gallery work: create form, search, gallery cards with cover
+  // thumbnails, and the activity feed. Reached from the sidebar.
+  async function renderGalleries() {
+    contentEl().innerHTML =
+      '<div class="page-head"><div><h1>' + esc(t('dash_title')) + '</h1><p>' + esc(t('dash_sub')) + '</p></div></div>' +
       '<div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
     const body = document.getElementById('dash-body');
     let data;
@@ -1613,53 +1653,12 @@
       data = await api('/api/galleries');
     } catch (err) {
       body.innerHTML = '<p class="err">' + esc(err.message) + '</p>';
-      pendingScrollActivity = false;
-      pendingScrollGrid = false;
       return;
     }
-    // Quick actions: new gallery (focuses the create form), copy the
-    // newest gallery link (galleries arrive newest first), examples,
-    // and settings for photographers / the admin panel for admins.
-    const qa = document.getElementById('dash-qa');
-    qa.innerHTML =
-      '<section class="dash-section"><h2>' + esc(t('dash_qa_title')) + '</h2><div class="dash-qa-row">' +
-        '<button class="dash-qa-card" id="qa-new" type="button"><span class="qa-ic">➕</span><b>' + esc(t('dash_qa_new')) + '</b><span>' + esc(t('dash_qa_new_d')) + '</span></button>' +
-        (data.galleries.length ? '<button class="dash-qa-card" id="qa-copy" type="button"><span class="qa-ic">🔗</span><b>' + esc(t('dash_qa_copy')) + '</b><span>' + esc(t('dash_qa_copy_d')) + '</span></button>' : '') +
-        '<a class="dash-qa-card" href="#/examples"><span class="qa-ic">🖼️</span><b>' + esc(t('dash_qa_examples')) + '</b><span>' + esc(t('dash_qa_examples_d')) + '</span></a>' +
-        (me.isAdmin
-          ? '<a class="dash-qa-card" href="#/admin"><span class="qa-ic">🛡️</span><b>' + esc(t('dash_qa_admin')) + '</b><span>' + esc(t('dash_qa_admin_d')) + '</span></a>'
-          : '<a class="dash-qa-card" href="#/settings"><span class="qa-ic">⚙️</span><b>' + esc(t('dash_qa_settings')) + '</b><span>' + esc(t('dash_qa_settings_d')) + '</span></a>') +
-      '</div></section>';
-    document.getElementById('qa-new').onclick = () => {
-      const f = document.getElementById('f-new');
-      if (!f) return;
-      f.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const inp = f.querySelector('input[name="title"]');
-      if (inp) inp.focus({ preventScroll: true });
-    };
-    const qaCopy = document.getElementById('qa-copy');
-    if (qaCopy) qaCopy.onclick = () => copyText(data.galleries[0].link, t('toast_link_copied'));
-    // Performance summary: real numbers from the galleries already
-    // loaded; today's activity is filled in by loadActivity below.
-    // Pixells style: the small-caps label sits above the big number.
-    const activeCount = data.galleries.filter((g) => Date.now() <= new Date(g.expires_at).getTime()).length;
-    const photoCount = data.galleries.reduce((n, g) => n + (g.file_count || 0), 0);
-    const perf = document.getElementById('dash-perf');
-    perf.innerHTML =
-      '<section class="dash-section"><h2>' + esc(t('dash_perf_title')) + '</h2><div class="dash-perf-row">' +
-        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_galleries')) + '</span><span class="dash-stat-num">' + data.galleries.length + '</span></div>' +
-        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_active')) + '</span><span class="dash-stat-num">' + activeCount + '</span></div>' +
-        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_photos')) + '</span><span class="dash-stat-num">' + photoCount + '</span></div>' +
-        '<div class="dash-stat"><span class="dash-stat-label">' + esc(t('dash_stat_today')) + '</span><span class="dash-stat-num" id="dash-stat-today">0</span></div>' +
-      '</div></section>';
     // Galleries count badge on the sidebar nav (real number, like
     // the count badge on Pixells' Galleries item).
     shellGalleryCount = data.galleries.length;
     updateNavCountBadge();
-    // Storage bar: the admin overview's per-photographer GB — real
-    // numbers, but only when the call succeeds for the current user
-    // (admins only). Anyone else simply sees no storage block.
-    if (me.isAdmin) loadDashboardStorage();
     const cards = data.galleries.map((g) => {
       const expired = Date.now() > new Date(g.expires_at).getTime();
       // Sample image at the top of the card: the gallery's cover photo
@@ -1680,6 +1679,7 @@
         '</div></article>';
     }).join('');
     body.innerHTML =
+      '<div class="dash-search" style="margin-bottom:16px"><input id="dash-search" type="search" placeholder="' + esc(t('dash_search_ph')) + '" aria-label="' + esc(t('dash_search_ph')) + '"></div>' +
       '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('dash_new_title')) + '</h2><p class="sub">' + esc(t('dash_new_sub')) + '</p>' +
         '<form id="f-new"><div class="form-row">' +
           '<div><label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" placeholder="' + esc(t('ph_title_ex')) + '"></label></div>' +
@@ -1690,16 +1690,14 @@
           '<div style="flex:0 0 auto"><button class="btn accent" type="submit"">' + esc(t('create_gallery')) + '</button></div>' +
         '</div><p class="err" id="e-new"></p></form></div>' +
       (data.galleries.length
-        ? '<section class="dash-section"><h2>' + esc(t('dash_title')) + '</h2><div class="grid" id="dash-grid">' + cards + '</div><div id="dash-noresults" class="empty" hidden>' + esc(t('dash_no_results')) + '</div></section>'
+        ? '<div class="grid" id="dash-grid">' + cards + '</div><div id="dash-noresults" class="empty" hidden>' + esc(t('dash_no_results')) + '</div>'
         : '<div class="empty">' + esc(t('dash_empty')) + '</div>') +
       '<div id="activity-wrap" style="margin-top:28px"><p class="hint">' + esc(t('loading')) + '</p></div>';
 
-    // The shell search box filters the gallery cards by title
-    // (case-insensitive). A query typed on another shell page rides
-    // along and is applied here once the grid exists.
+    // The search box filters the gallery cards by title
+    // (case-insensitive).
     const search = document.getElementById('dash-search');
-    if (search && pendingDashSearch) { search.value = pendingDashSearch; pendingDashSearch = ''; }
-    if (search) applyDashFilter(search.value.trim().toLowerCase());
+    if (search) search.oninput = (e) => applyDashFilter(e.target.value.trim().toLowerCase());
     document.getElementById('f-new').onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -1709,7 +1707,7 @@
         const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
         toast(t('toast_gallery_created'));
         copyText(d.link, t('toast_gallery_created_copied'));
-        renderDashboard();
+        renderGalleries();
       } catch (err) { errEl.textContent = err.message; }
     };
     body.querySelectorAll('[data-copy-link]').forEach((b) => {
@@ -1722,22 +1720,17 @@
           const del = await api('/api/galleries/' + b.getAttribute('data-del'), { method: 'DELETE' });
           if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_gallery'));
           else toast(t('toast_gallery_deleted'));
-          renderDashboard();
+          renderGalleries();
         } catch (err) { toast(err.message); }
       };
     });
     loadActivity();
-    // Rides from other shell pages: the bell scrolls to the activity
-    // feed and the sidebar's galleries link scrolls to the grid.
-    if (pendingScrollActivity) {
-      pendingScrollActivity = false;
-      const w = document.getElementById('activity-wrap');
-      if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-    if (pendingScrollGrid) {
-      pendingScrollGrid = false;
-      const grid = document.getElementById('dash-grid');
-      if (grid) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // The dashboard's "new gallery" quick action lands here and
+    // focuses the title field.
+    if (pendingFocusNew) {
+      pendingFocusNew = false;
+      const f = document.getElementById('f-new');
+      if (f) { const inp = f.querySelector('input[name="title"]'); if (inp) inp.focus({ preventScroll: true }); }
     }
   }
 
@@ -1746,23 +1739,24 @@
   // bucket (or the DB fallback); the dashboard reuses that real number
   // for the current user only. Any failure (non-admin, no entry)
   // leaves the block empty — no invented number, ever.
+  // Storage pill for the dashboard's top row (admins only): the
+  // photographer's real usage from the admin overview, in the same
+  // pill shape as Pixells' storage indicator. The upgrade button
+  // opens the admin panel, where the full storage breakdown lives —
+  // there is no paid upgrade product yet. No pill for non-admins:
+  // nothing is invented.
   async function loadDashboardStorage() {
-    const wrap = document.getElementById('dash-storage');
+    const wrap = document.getElementById('dash-storage-pill');
     if (!wrap) return;
     let ov;
     try { ov = await api('/api/admin/overview'); } catch { return; }
     const mine = (ov.storage?.byUser || []).find((u) => Number(u.userId) === Number(me.id));
     if (!mine) return;
     const usedGB = Number(mine.gb) || 0;
-    const totalGB = 10;
-    const pct = Math.max(0, Math.min(100, (usedGB / totalGB) * 100));
     wrap.innerHTML =
-      '<section class="dash-section"><h2>' + esc(t('dash_storage_title')) + '</h2><div class="card dash-storage-card">' +
-        '<div class="storage-big">' + esc(fmtGB(usedGB)) + ' <span class="storage-of">/ ' + esc(fmtGB(totalGB)) + '</span></div>' +
-        '<p class="sub">' + esc(t('dash_storage_used', { used: fmtGB(usedGB), total: fmtGB(totalGB) })) + '</p>' +
-        '<div class="dash-storage-bar" role="img" aria-label="' + esc(t('dash_storage_used', { used: fmtGB(usedGB), total: fmtGB(totalGB) })) + '">' +
-          '<div class="dash-storage-fill" style="width:' + pct.toFixed(1) + '%"></div>' +
-        '</div></div></section>';
+      '<div class="dash-storage-pill"><span class="dash-storage-pill-ic">' + IC.cloud + '</span>' +
+      '<span>' + esc(fmtSize(usedGB)) + ' ' + esc(t('dash_storage_of', { total: '10 ' + t('dash_gb_unit') })) + '</span>' +
+      '<button class="btn" type="button" onclick="location.hash=\'#/admin\'">' + esc(t('dash_upgrade')) + '</button></div>';
   }
 
   // ---- activity (in-app notifications: opens / downloads / zips) ----
@@ -1774,9 +1768,6 @@
     const events = data.events || [];
     const today = new Date().toDateString();
     const todayCount = events.filter((e) => new Date(e.created_at).toDateString() === today).length;
-    // Keep the performance summary's "today" number in sync.
-    const todayEl = document.getElementById('dash-stat-today');
-    if (todayEl) todayEl.textContent = String(todayCount);
     if (!events.length) {
       wrap.innerHTML = '<div class="card activity"><h2>' + esc(t('act_title')) + '</h2><p class="sub">' + esc(t('act_empty')) + '</p></div>';
       return;
@@ -3059,7 +3050,7 @@
 
   // ---- router ----
   async function route() {
-    // The app shell (sidebar + top bar) lives on signed-in
+    // The app shell (sidebar) lives on signed-in
     // photographer pages only; every public page leaves it and shows
     // the global site nav again. The demo gallery stays public even
     // when signed in — it is a client preview.
@@ -3111,6 +3102,9 @@
     if (parts[0] === 'dashboard' || parts[0] === '') {
       ensureShell('dashboard');
       await renderDashboard();
+    } else if (parts[0] === 'galleries') {
+      ensureShell('galleries');
+      await renderGalleries();
     } else if (parts[0] === 'gallery' && parts[1]) {
       ensureShell('galleries');
       await renderGalleryDetail(parts[1]);

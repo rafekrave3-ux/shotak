@@ -20,6 +20,8 @@
   --accent: #b08d57;
   --accent2: #c9a86f;
   --accent-soft: rgba(176, 141, 87, .12);
+  --bark: #6f3b2a;
+  --dash-bg: #faf9f7;
   --danger: #dc2626;
   --ok: #15803d;
   --radius: 14px;
@@ -291,50 +293,58 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .page-head h1 { font-size: 26px; margin: 0; font-family: "Playfair Display", "Amiri", serif; background: var(--bronze-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .page-head p { color: var(--muted); margin: 0; }
 
-/* Dashboard shell (Pixells-style): a thin rail on the inline-start
+/* Dashboard shell (Pixells-style): a white rail on the inline-start
    side (right in Arabic, left in English) with the logo, nav and user
-   chip, next to a main column with its own top bar (search, activity
-   bell, profile), a welcome heading, quick-action cards and a
-   performance summary. The shell breaks out of the page wrap so the
-   rail sits flush at the viewport edge, and the global site nav is
-   hidden while the photographer shell is shown (body.app-shell). All colors
-   come from the light-cream theme tokens; the bronze accent marks
-   the active nav item. On phones the sidebar hides behind a toggle
+   chip, next to a main column with a welcome heading, a storage pill,
+   quick-action cards and a performance summary. The shell breaks out
+   of the page wrap so the rail sits flush at the viewport edge, and
+   the global site nav is hidden while the photographer shell is shown
+   (body.app-shell). There is no top bar on desktop — only a slim
+   mobile bar with the drawer toggle. The active nav item is a dark
+   brown filled pill. On phones the sidebar hides behind a toggle
    and slides in as a drawer from the inline-start side. */
 body.app-shell .topbar { display: none; }
-.dash-shell { display: flex; gap: 28px; align-items: flex-start; width: 100vw; margin-inline: calc(50% - 50vw); margin-top: -36px; margin-bottom: -64px; }
+/* Pixells dashboard: white sidebar on the inline-end side (right in
+   Arabic), very light warm page background, dark brown filled pill
+   for the active nav item, white cards. No top bar on desktop — only
+   a slim mobile bar with the drawer toggle. */
+.dash-shell { display: flex; gap: 0; align-items: flex-start; width: 100vw; margin-inline: calc(50% - 50vw); margin-top: -36px; margin-bottom: -64px; background: var(--dash-bg); }
 .dash-side {
-  flex: 0 0 208px;
+  flex: 0 0 248px;
   position: sticky; top: 0; height: 100vh;
-  background: var(--surface); border-inline-end: 1px solid var(--line);
-  padding: 20px 14px; display: flex; flex-direction: column; gap: 18px;
+  background: #fff; border-inline-end: 1px solid #ece6dd;
+  padding: 28px 18px 20px; display: flex; flex-direction: column; gap: 26px;
   overflow: auto;
 }
-.dash-main { flex: 1 1 auto; min-width: 0; padding-block: 24px 28px; padding-inline-end: 24px; }
+.dash-main { flex: 1 1 auto; min-width: 0; padding: 36px 40px 40px; }
 .dash-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .dash-brand:hover { text-decoration: none; }
 .dash-brand .brand-mark { width: 36px; height: 36px; }
 .dash-brand .brand-name { font-size: 22px; }
-.dash-nav { display: flex; flex-direction: column; gap: 2px; }
-.dash-nav a { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); padding: 10px 12px; border-radius: 10px; font-size: 15px; }
-.dash-nav a:hover { background: var(--accent-soft); text-decoration: none; }
-.dash-nav a.active { background: var(--accent-soft); color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--bronze); }
-[dir="rtl"] .dash-nav a.active { box-shadow: inset -3px 0 0 var(--bronze); }
-.dash-nav-count { margin-inline-start: auto; background: var(--accent-soft); color: var(--ink); border-radius: 999px; font-size: 12px; font-weight: 700; padding: 1px 8px; }
-.dash-user { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--ink); margin-top: auto; }
+.dash-nav { display: flex; flex-direction: column; gap: 6px; }
+.dash-nav a { display: flex; align-items: center; gap: 12px; color: #6d6256; padding: 0 14px; height: 46px; border-radius: 10px; font-size: 15px; }
+.dash-nav a:hover { background: #f5f1ea; text-decoration: none; }
+.dash-nav a svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.dash-nav a.active { background: var(--bark); color: #fff; font-weight: 700; }
+.dash-nav a.active .dash-nav-count { background: rgba(255, 255, 255, .22); color: #fff; }
+.dash-nav-count { margin-inline-start: auto; background: #f0ebe2; color: #6d6256; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 1px 8px; }
+.dash-user { display: flex; align-items: center; gap: 10px; border-top: 1px solid #ece6dd; padding-top: 16px; color: var(--ink); margin-top: auto; }
 .dash-user:hover { text-decoration: none; }
-.dash-user-meta { min-width: 0; }
+.dash-user-meta { min-width: 0; flex: 1 1 auto; }
 .dash-user-meta b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dash-user-meta span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-user-chev { color: var(--muted); font-size: 20px; line-height: 1; flex: 0 0 auto; }
 .dash-avatar {
   flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
   background: var(--bronze-grad); color: #1c130a; font-weight: 900;
   display: inline-flex; align-items: center; justify-content: center; font-size: 16px;
 }
 .dash-avatar-img { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--bronze-line); }
-.dash-topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+/* Slim mobile bar (drawer toggle + brand): hidden on desktop, the
+   only top chrome inside the shell. */
+.dash-mobilebar { display: none; align-items: center; gap: 12px; margin-bottom: 20px; }
 .dash-side-toggle {
-  display: none; background: var(--surface); border: 1px solid var(--bronze-line);
+  display: none; background: #fff; border: 1px solid var(--line);
   border-radius: 10px; color: var(--ink); font-size: 20px; line-height: 1;
   padding: 8px 12px; cursor: pointer; flex: 0 0 auto;
 }
@@ -342,43 +352,58 @@ body.app-shell .topbar { display: none; }
 .dash-search { flex: 1 1 auto; min-width: 0; }
 .dash-search input {
   width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--surface); color: var(--ink); font: inherit; font-size: 15px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 15px;
 }
 .dash-search input:focus { outline: 2px solid var(--bronze); outline-offset: 1px; }
-.dash-bell {
-  flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
-  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  font-size: 19px; cursor: pointer; line-height: 1;
-}
-.dash-bell:hover { background: var(--accent-soft); }
-.dash-profile { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 700; font-size: 14px; white-space: nowrap; }
-.dash-profile:hover { text-decoration: none; }
-.dash-profile .dash-avatar { width: 34px; height: 34px; font-size: 14px; }
-.dash-profile .dash-avatar-img { width: 34px; height: 34px; }
-.dash-welcome { margin-bottom: 20px; }
+/* Dashboard overview: welcome + storage pill on one top row, then
+   quick actions and the two-card performance summary. */
+.dash-top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 28px; flex-wrap: wrap; }
 .dash-welcome h1 { font-family: "Playfair Display", "Amiri", serif; font-size: 30px; margin: 0 0 4px; }
 .dash-welcome p { color: var(--muted); margin: 0; }
-.dash-section { margin-bottom: 24px; }
-.dash-section > h2 { font-size: 17px; margin: 0 0 10px; font-family: "Playfair Display", "Amiri", serif; }
-.dash-qa-row, .dash-perf-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.dash-storage-pill {
+  display: flex; align-items: center; gap: 10px; background: #fff;
+  border: 1px solid #ece6dd; border-radius: 999px;
+  padding-block: 6px; padding-inline-start: 16px; padding-inline-end: 6px;
+  font-size: 14px; color: var(--ink-soft); white-space: nowrap; box-shadow: var(--shadow);
+}
+.dash-storage-pill-ic { display: inline-flex; color: var(--ink-soft); }
+.dash-storage-pill-ic svg { width: 20px; height: 20px; }
+.dash-storage-pill .btn { border-radius: 999px; padding: 8px 18px; }
+.dash-section { margin-bottom: 28px; }
+.dash-section > h2 { font-size: 17px; margin: 0 0 12px; font-weight: 700; }
+.dash-qa-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.dash-perf-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .dash-qa-card {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 14px 16px; cursor: pointer; color: var(--ink); font: inherit; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  background: #fff; border: 1px solid #ece6dd; border-radius: var(--radius);
+  padding: 20px 14px 16px; cursor: pointer; color: var(--ink); font: inherit; box-shadow: var(--shadow);
 }
 .dash-qa-card:hover { border-color: var(--bronze); text-decoration: none; }
-.dash-qa-card .qa-ic { font-size: 22px; }
+.dash-qa-card .qa-ic {
+  width: 52px; height: 52px; border-radius: 12px; background: var(--bark); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px;
+}
+.dash-qa-card .qa-ic svg { width: 24px; height: 24px; }
 .dash-qa-card b { font-size: 15px; }
 .dash-qa-card span { font-size: 13px; color: var(--muted); }
-.dash-stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
-.dash-stat-num { display: block; font-family: "Playfair Display", "Amiri", serif; font-size: 28px; font-weight: 900; line-height: 1.2; }
-.dash-stat-label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 2px; }
-.dash-storage-bar { height: 10px; border-radius: 999px; background: var(--surface-warm); overflow: hidden; margin-top: 12px; }
-.dash-storage-fill { height: 100%; background: var(--bronze-grad); border-radius: 999px; }
+.dash-stat {
+  display: flex; align-items: center; gap: 16px;
+  background: #fff; border: 1px solid #ece6dd; border-radius: var(--radius);
+  padding: 20px; box-shadow: var(--shadow);
+}
+.dash-stat-ic {
+  width: 52px; height: 52px; border-radius: 12px; background: var(--bark); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+}
+.dash-stat-ic svg { width: 24px; height: 24px; }
+.dash-stat-tx { display: flex; flex-direction: column; }
+.dash-stat-num { font-family: "Playfair Display", "Amiri", serif; font-size: 30px; font-weight: 900; line-height: 1.15; }
+.dash-stat-label { font-size: 14px; color: var(--muted); }
 .gcard-thumb { display: block; width: calc(100% + 40px); margin: -20px -20px 12px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface-warm); }
 @media (max-width: 720px) {
   .dash-shell { flex-direction: column; gap: 0; margin-top: -24px; }
-  .dash-main { padding-inline: 24px; }
+  .dash-main { padding: 20px 16px 28px; }
+  .dash-mobilebar { display: flex; }
   .dash-side {
     position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: min(280px, 84vw);
     z-index: 30; border-radius: 0; border: 0; border-inline-end: 1px solid var(--line);
@@ -387,9 +412,11 @@ body.app-shell .topbar { display: none; }
   [dir="rtl"] .dash-side { transform: translateX(105%); }
   .dash-side.open { transform: none; }
   .dash-side-toggle { display: inline-flex; align-items: center; justify-content: center; }
-  .dash-qa-row, .dash-perf-row { grid-template-columns: repeat(2, 1fr); }
+  .dash-qa-row { grid-template-columns: repeat(2, 1fr); }
+  .dash-perf-row { grid-template-columns: 1fr; }
   .dash-welcome h1 { font-size: 24px; }
-  .dash-profile-name { display: none; }
+  .dash-top-row { flex-direction: column; margin-bottom: 20px; }
+  .dash-storage-pill { white-space: normal; }
 }
 #dash-body .hint { color: var(--muted); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }

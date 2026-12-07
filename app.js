@@ -1369,8 +1369,14 @@ app.get('/api/galleries/:id/album-picks', requireAuth, ah(async (req, res) => {
 }));
 
 // ---- activity (photographer notifications, in-app only) ----
+// The activity feed (last 50 events) plus the exact monthly-views
+// count (gallery opens since the start of the current month) for the
+// dashboard's performance summary. The feed alone is capped at 50,
+// so the count is a real DB count, not derived from the feed.
 app.get('/api/me/activity', requireAuth, ah(async (req, res) => {
-  res.json({ events: await db.listActivity(req.photographer.id, 50) });
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  res.json({ events: await db.listActivity(req.photographer.id, 50), monthlyOpens: await db.countOpensSince(req.photographer.id, monthStart) });
 }));
 
 // ---- owner admin panel (ADMIN_EMAIL only) ----
