@@ -123,7 +123,7 @@ function cleanCoupleName(value) {
 }
 
 // Couple-name slugs: the public gallery link reads the couple's names
-// (e.g. /#/g/sara-ahmed) instead of the random code. Arabic first names
+// (e.g. /g/sara-ahmed) instead of the random code. Arabic first names
 // are transliterated with Egyptian pronunciation. The common-names table
 // covers the names people actually use; the letter map is the fallback
 // (Arabic script omits short vowels, so a rare name comes out as a
@@ -206,7 +206,7 @@ async function ensureGallerySlug(gallery) {
   } catch { return gallery && gallery.slug ? gallery.slug : null; }
 }
 function publicGalleryLink(g) {
-  return `${SITE_URL}/#/g/${g.slug || g.code}`;
+  return `${SITE_URL}/g/${g.slug || g.code}`;
 }
 
 // Album pick limit: null = unlimited, otherwise an integer 1-500.
@@ -533,13 +533,66 @@ app.get('/api/cron/cleanup', ah(async (req, res) => {
   res.json(await deleteExpiredGalleries());
 }));
 
-// Site logo + favicon (paper-plane character). Served from base64 text;
+// Site logo + favicon (bronze aperture mark). Served from base64 text;
 // the ?v= hash changes only when the logo file changes.
 app.get('/api/site-logo.png', (req, res) => {
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.end(Buffer.from(SITE_LOGO_PNG, 'base64'));
 });
+
+// Gallery share preview: Vercel rewrites /g/:code here (see vercel.json).
+// Crawlers (WhatsApp, Telegram, ...) cannot run the SPA, so this returns
+// a small HTML shell carrying Open Graph tags for the gallery; real
+// browsers are sent on to the hash route instantly (JS + meta refresh).
+// The cover photo is deliberately NOT the preview image: gallery photos
+// are password-protected and have no public URL, so the site logo is
+// the preview image for every gallery. Unknown or expired galleries get
+// the clean site-wide card and a redirect home instead of an error page.
+function ogShell({ title, desc, url, redirect }) {
+  const e = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const logo = SITE_URL + '/api/site-logo.png';
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    '<title>' + e(title) + '</title>' +
+    '<meta property="og:type" content="website">' +
+    '<meta property="og:site_name" content="Shotak">' +
+    '<meta property="og:title" content="' + e(title) + '">' +
+    '<meta property="og:description" content="' + e(desc) + '">' +
+    '<meta property="og:url" content="' + e(url) + '">' +
+    '<meta property="og:image" content="' + e(logo) + '">' +
+    '<meta property="og:image:width" content="512">' +
+    '<meta property="og:image:height" content="512">' +
+    '<meta name="twitter:card" content="summary_large_image">' +
+    '<meta name="twitter:title" content="' + e(title) + '">' +
+    '<meta name="twitter:description" content="' + e(desc) + '">' +
+    '<meta name="twitter:image" content="' + e(logo) + '">' +
+    '<meta http-equiv="refresh" content="0; url=' + e(redirect) + '">' +
+    '<link rel="canonical" href="' + e(url) + '">' +
+    '</head><body><p><a href="' + e(redirect) + '">Open the gallery</a></p>' +
+    '<script>location.replace(' + JSON.stringify(redirect) + ');</script>' +
+    '</body></html>';
+}
+const SITE_OG = {
+  title: 'Shotak — سلّم صورك لعملائك بسهولة',
+  desc: 'Shotak — موقع تسليم الصور للمصورين: جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ. الصور الأصلية بجودتها الكاملة.',
+};
+app.get('/g/:code', ah(async (req, res) => {
+  const code = String(req.params.code || '');
+  const gallery = code ? ((await db.getGalleryByCode(code)) || (await db.getGalleryBySlug(code))) : null;
+  if (!gallery || isExpired(gallery)) {
+    if (gallery) cleanupExpiredGallery(gallery);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(ogShell({ title: SITE_OG.title, desc: SITE_OG.desc, url: SITE_URL + '/', redirect: '/' }));
+  }
+  const canon = gallery.slug || gallery.code;
+  const b = (gallery.bride_name || '').trim(), g = (gallery.groom_name || '').trim();
+  const couple = (b && g) ? (b + ' & ' + g) : (b || g || gallery.title || 'Gallery');
+  const files = await db.listGalleryFiles(gallery.id).catch(() => []);
+  const title = couple + ' — Shotak';
+  const desc = files.length + ' photos · Shotak — photo delivery for photographers';
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(ogShell({ title, desc, url: SITE_URL + '/g/' + canon, redirect: '/#/g/' + canon }));
+}));
 
 // ---- auth ----
 app.post('/api/auth/signup', ah(async (req, res) => {

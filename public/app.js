@@ -104,7 +104,7 @@
       nav_home: 'الرئيسية', nav_examples: 'أمثلة', nav_contact: 'تواصل معانا',
       nav_login: 'دخول / تسجيل', nav_galleries: 'معارضي', nav_settings: 'الإعدادات',
       nav_logout: 'تسجيل الخروج',
-      hero_title: 'ابعت صورك <em>بطيّارة</em>',
+      hero_title: 'سلّم صورك <em>لعملائك</em> بسهولة',
       hero_sub: 'جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ.',
       hero_cta: 'يلا نبدأ',
       feat_quality: 'جودة كاملة', feat_quality_d: 'الصور الأصلية بتتحفظ زي ما هي، من غير أي ضغط يقلل جودتها.',
@@ -150,19 +150,19 @@
       pub_join_sub: 'ابدأ مجانًا وإلى الأبد — رقّ فقط عندما تحتاج المزيد',
       pub_join_btn: 'ابدأ الآن',
       pub_hero_sub: '{n} صورة · متاح لحد {date}',
-      ex_title: 'أمثلة', ex_sub: 'شوف شكل معرض شوتك عند العميل — غلاف، شبكة صور، مفضلة، وآراء.',
+      ex_title: 'أمثلة', ex_sub: 'شوف شكل معرض Shotak عند العميل — غلاف، شبكة صور، مفضلة، وآراء.',
       ex_wedding: 'فرح', ex_wedding_d: 'معرض فرح كامل: غلاف بصورة العرسان، شبكة صور متعرجة، والضيوف يعلّموا على صورهم المفضلة بالقلب.',
       ex_portrait: 'بورتريه', ex_portrait_d: 'جلسة بورتريه: صور بجودتها الكاملة، تحميل فردي أو ZIP، ورأي العميل بيظهر تحت المعرض.',
       ex_event: 'مناسبة', ex_event_d: 'حفلة أو مناسبة: مئات الصور في معرض واحد، والعميل يلاقي صوره بسرعة من غير ما يدوّر.',
       ct_title: 'تواصل معانا', ct_sub: 'عندك سؤال أو اقتراح؟ ابعتلنا رسالة وهنرد عليك.',
       ct_name: 'الاسم', ct_email: 'الإيميل', ct_msg: 'رسالتك', ct_send: 'إرسال الرسالة',
       ct_sent: 'وصلت رسالتك! شكراً — هنرد عليك قريب.',
-      ft_tag: 'شوتك — تسليم الصور للمصورين',
-      ft_about: 'عن شوتك', ft_privacy: 'الخصوصية', ft_terms: 'الشروط',
+      ft_tag: 'Shotak — تسليم الصور للمصورين',
+      ft_about: 'عن Shotak', ft_privacy: 'الخصوصية', ft_terms: 'الشروط',
       // document + generic
-      doc_title: 'شوتك — ابعت صورك بطيّارة',
-      doc_desc: 'شوتك — موقع تسليم الصور للمصورين: جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ. الصور الأصلية بجودتها الكاملة.',
-      brand: 'شوتك', nav_menu: 'القائمة',
+      doc_title: 'Shotak — سلّم صورك لعملائك بسهولة',
+      doc_desc: 'Shotak — موقع تسليم الصور للمصورين: جلسة التصوير توصل لعميلك بلينك وباسورد، بسرعة وبدون وجع دماغ. الصور الأصلية بجودتها الكاملة.',
+      brand: 'Shotak', nav_menu: 'القائمة',
       loading: 'جارٍ التحميل…', delete_btn: 'حذف', copied: 'تم النسخ',
       err_http: 'خطأ {status}',
       // relative time + file sizes
@@ -273,7 +273,7 @@
       toast_name_saved: 'تم حفظ الاسم',
       toast_logo_saved: 'تم حفظ الشعار — هيظهر على صفحة العميل',
       // public gallery
-      pub_not_found: 'المعرض غير موجود', pub_home_link: 'شوتك — الرئيسية',
+      pub_not_found: 'المعرض غير موجود', pub_home_link: 'Shotak — الرئيسية',
       pub_logo_alt: 'شعار {name}',
       testi_need_text: 'اكتب رأيك الأول', toast_testi_thanks: 'شكراً لرأيك! ❤',
       // OAuth return errors
@@ -293,7 +293,7 @@
       adm_storage_title: 'التخزين',
       adm_storage_used: 'مستخدم {used} من {total}',
       adm_storage_free: 'الحد المجاني: 10 جيجا',
-      adm_storage_shotak: 'شوتك', adm_storage_mirsal: 'مرسال',
+      adm_storage_shotak: 'Shotak', adm_storage_mirsal: 'مرسال',
       adm_storage_refresh: 'تحديث الأرقام',
       adm_storage_over: 'تعديت الحد المجاني!',
       adm_storage_db_note: 'الأرقام من قاعدة البيانات — تعذرت قراءة الباكت',
@@ -319,7 +319,7 @@
       nav_home: 'Home', nav_examples: 'Examples', nav_contact: 'Contact',
       nav_login: 'Sign in / Sign up', nav_galleries: 'My galleries', nav_settings: 'Settings',
       nav_logout: 'Log out',
-      hero_title: 'Send your photos <em>by paper plane</em>',
+      hero_title: 'Deliver your photos <em>to your clients</em>, easily',
       hero_sub: 'Your photo session reaches your client with a link and a password — fast and hassle-free.',
       hero_cta: "Let's start",
       feat_quality: 'Full quality', feat_quality_d: 'Originals are kept exactly as they are, with no compression.',
@@ -375,7 +375,7 @@
       ft_tag: 'Shotak — photo delivery for photographers',
       ft_about: 'About Shotak', ft_privacy: 'Privacy', ft_terms: 'Terms',
       // document + generic
-      doc_title: 'Shotak — Send your photos by paper plane',
+      doc_title: 'Shotak — Deliver your photos to your clients, easily',
       doc_desc: 'Shotak — photo delivery for photographers: your session reaches your client with a link and password, fast and hassle-free. Originals at full quality.',
       brand: 'Shotak', nav_menu: 'Menu',
       loading: 'Loading…', delete_btn: 'Delete', copied: 'Copied',
@@ -763,7 +763,6 @@
       '<section class="hero">' +
         '<h1>' + t('hero_title') + '</h1>' +
         '<p>' + esc(t('hero_sub')) + '</p>' +
-        '<div class="hero-plane"><svg width="56" height="42" viewBox="0 0 54 40" aria-hidden="true"><polygon points="2,16 52,2 34,38 26,24" fill="#fff"/><polygon points="2,16 52,2 26,24" fill="#c9a86f"/></svg></div>' +
         '<div class="hero-cards">' +
           '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2418"/><stop offset="1" stop-color="#8a6a3e"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk1)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_wedding')) + '</span></div>' +
           '<div class="mini-card"><svg viewBox="0 0 150 120"><defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2823"/><stop offset="1" stop-color="#b08d57"/></linearGradient></defs><rect width="150" height="120" fill="url(#sk2)"/><circle cx="118" cy="26" r="12" fill="#c9a86f"/><polygon points="0,120 45,55 90,120" fill="#171310"/><polygon points="60,120 105,70 150,120" fill="#2e2823"/></svg><span>' + esc(t('ex_portrait')) + '</span></div>' +
@@ -875,7 +874,7 @@
     let tiles = '';
     for (let i = 0; i < 12; i++) {
       const pid = d.photos[i % d.photos.length];
-      tiles += '<div class="file ex-tile t' + ((i % 4) + 1) + '" style="height:' + heights[i % heights.length] + 'px">' + sessionImg(pid, 800, d.bride + ' & ' + d.groom) + '<div class="ex-tile-label">' + esc(d.sections[i % d.sections.length]) + ' ' + (Math.floor(i / 2) + 1) + '</div></div>';
+      tiles += '<div class="file ex-tile t' + ((i % 4) + 1) + '" style="height:' + heights[i % heights.length] + 'px">' + sessionImg(pid, 800, d.bride + ' & ' + d.groom) + '</div>';
     }
     const avg = (d.reviews.reduce((a, r) => a + r.rating, 0) / d.reviews.length).toFixed(1);
     const avgStars = '★'.repeat(Math.round(avg)) + '☆'.repeat(5 - Math.round(avg));
@@ -1408,7 +1407,7 @@
           '<div class="story-text">“' + esc(rv.text) + '”</div>' +
           (rv.rating ? '<div class="story-stars">' + stars + '</div>' : '') +
           '<div class="story-name">— ' + esc(rv.client_name || t('anon_client')) + '</div>' +
-          '<div class="story-foot">' + esc(t('brand')) + ' ✈</div>' +
+          '<div class="story-foot">' + esc(t('brand')) + '</div>' +
         '</div>' +
         '<div class="story-actions">' +
           '<button class="btn ghost sm" data-copy-t="' + rv.id + '" type="button"">' + esc(t('testi_copy')) + '</button>' +
@@ -1447,7 +1446,7 @@
   // Story card → 1080×1920 PNG, drawn on a plain canvas (no deps):
   // brown background + thin double bronze frame, photographer logo + name
   // in bronze serif, bronze stars, the client's words big in bronze serif,
-  // and a "شوتك" footer.
+  // and a "Shotak" footer.
   function loadImageAnon(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -1531,7 +1530,7 @@
     ctx.fillText('— ' + (rv.client_name || t('anon_client')), W / 2, H - 300);
     ctx.font = '900 60px "Playfair Display", "Amiri", serif';
     ctx.fillStyle = bronzeGrad;
-    ctx.fillText(t('brand') + ' ✈', W / 2, H - 160);
+    ctx.fillText(t('brand'), W / 2, H - 160);
     cv.toBlob((blob) => {
       if (!blob) { toast(t('toast_story_fail')); return; }
       const a = document.createElement('a');
@@ -1550,7 +1549,7 @@
     // top-right, delete bottom-left (physical sides, same in RTL/LTR).
     return '<div class="files">' + g.files.map((f) => {
       return '<div class="file"><div class="ph">' +
-      '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
+      '<img loading="lazy" src="' + esc(ownerFileUrl(g.id, f.id, true)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
       '<a class="corner-btn tr" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
       '<button class="corner-btn bl danger" data-delfile="' + f.id + '" type="button" aria-label="' + esc(t('aria_del_photo')) + '">' + ICO_TRASH + '</button>' +
       '</div></div>';
@@ -1817,7 +1816,7 @@
       '<div class="pub">' +
         '<section class="pub-hero">' +
           '<div class="pub-hero-photo" id="pub-hero-photo">' +
-            (meta.logo_url ? '<img src="' + esc(meta.logo_url) + '" alt="">' : '<span class="pub-hero-plane">✈️</span>') +
+            (meta.logo_url ? '<img src="' + esc(meta.logo_url) + '" alt="">' : '<img class="pub-hero-mark" src="/api/site-logo.png" alt="Shotak">') +
           '</div>' +
           '<div class="pub-hero-panel">' +
             '<div class="pub-hero-frame">' +
@@ -2042,7 +2041,7 @@
           const picked = pub.picks.has(f.id);
           const directUrl = f.url + '&direct=1';
           return '<div class="file"><div class="ph">' +
-            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" title="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
+            '<img loading="lazy" src="' + esc(f.url) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(directUrl) + '">' +
             '<a class="corner-btn tr" href="' + esc(f.url) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
             '<button class="corner-btn tl pick-btn' + (picked ? ' on' : '') + '" data-pick="' + f.id + '" type="button" aria-label="' + esc(t('aria_pick_album')) + '">✓</button>' +
             '<button class="corner-btn bl fav-btn' + (on ? ' on' : '') + '" data-fav="' + f.id + '" type="button" aria-label="' + esc(t('aria_fav')) + '">' + (on ? '❤️' : '🤍') + '</button>' +
@@ -2222,6 +2221,16 @@
     const hash = location.hash || '#/';
     const parts = hash.replace(/^#\/?/, '').split('/');
     renderNav();
+    // Real-path gallery links (/g/<code>) open the public gallery too:
+    // the server normally answers them with share-preview HTML, but if
+    // index.html is ever served at that path directly, the gallery still
+    // opens instead of the landing page. Only when no hash route is set —
+    // once the user navigates inside the app, the hash always wins.
+    const pathGal = location.pathname.match(/^\/g\/([^/]+)$/);
+    if (pathGal && parts[0] === '') {
+      await renderPublicGallery(decodeURIComponent(pathGal[1]));
+      return;
+    }
     if (parts[0] === 'g' && parts[1]) {
       await renderPublicGallery(parts[1]);
       return;

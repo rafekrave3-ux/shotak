@@ -213,7 +213,7 @@ try {
   // --- gallery create/list/detail ---
   r = await json('POST', '/api/galleries', { title: 'فرح أحمد وسارة', password: 'client99', expiresInDays: 30 }, token1);
   const gallery = await r.json();
-  check('gallery created (201 + code + link)', r.status === 201 && /^[A-Za-z0-9]{8}$/.test(gallery.code) && gallery.link.includes('/#/g/' + gallery.code), `code=${gallery.code}`);
+  check('gallery created (201 + code + real-path link)', r.status === 201 && /^[A-Za-z0-9]{8}$/.test(gallery.code) && gallery.link.endsWith('/g/' + gallery.code), `code=${gallery.code}`);
   const gid = gallery.id;
   const code = gallery.code;
   r = await json('GET', '/api/galleries', undefined, token1);
@@ -228,7 +228,7 @@ try {
   // --- couple-name slugs ---
   r = await json('POST', '/api/galleries', { title: 'فرح سارة وأحمد', password: 'client99', expiresInDays: 30, bride_name: 'سارة', groom_name: 'أحمد' }, token1);
   const slugGal = await r.json();
-  check('gallery with couple names gets a readable slug link', r.status === 201 && slugGal.slug === 'sara-ahmed' && slugGal.link.endsWith('/#/g/sara-ahmed'), slugGal.slug || '');
+  check('gallery with couple names gets a readable slug link', r.status === 201 && slugGal.slug === 'sara-ahmed' && slugGal.link.endsWith('/g/sara-ahmed'), slugGal.slug || '');
   r = await json('POST', '/api/galleries', { title: 'فرح سارة وأحمد 2', password: 'client99', expiresInDays: 30, bride_name: 'سارة', groom_name: 'أحمد' }, token1);
   const slugGal2 = await r.json();
   check('duplicate couple names get a numbered slug', r.status === 201 && slugGal2.slug === 'sara-ahmed-2', slugGal2.slug || '');
@@ -237,6 +237,14 @@ try {
   check('public gallery resolves by slug', r.status === 200 && pubSlug.code === slugGal.code, pubSlug.code || '');
   r = await json('GET', `/api/g/${slugGal.code}`);
   check('public gallery still resolves by code', r.status === 200 && (await r.json()).code === slugGal.code);
+
+  // --- gallery share preview (OG shell on the real-path route) ---
+  r = await fetch(`${BASE}/g/sara-ahmed`);
+  const ogHtml = await r.text();
+  check('gallery /g/:slug serves OG shell (200, couple names + logo image + redirect)', r.status === 200 && (r.headers.get('content-type') || '').includes('text/html') && ogHtml.includes('og:title') && ogHtml.includes('سارة &amp; أحمد — Shotak') && ogHtml.includes('/api/site-logo.png') && ogHtml.includes('/#/g/sara-ahmed'), `status=${r.status}`);
+  r = await fetch(`${BASE}/g/does-not-exist`);
+  const ogMiss = await r.text();
+  check('unknown /g/:code serves the clean site-wide OG shell (200, no error page)', r.status === 200 && ogMiss.includes('Shotak — سلّم صورك لعملائك بسهولة') && ogMiss.includes('/api/site-logo.png') && ogMiss.includes('url=/'), `status=${r.status}`);
   r = await json('POST', '/api/galleries', { title: 'فرح محمد وليلى', password: 'client99', expiresInDays: 30, bride_name: 'ليلى', groom_name: 'محمد' }, token1);
   const slugGal3 = await r.json();
   check('Arabic names transliterate (layla-mohamed)', r.status === 201 && slugGal3.slug === 'layla-mohamed', slugGal3.slug || '');
@@ -519,7 +527,7 @@ try {
   // localStorage 'shotak_lang' (same key as the SPA) and applies the
   // strings + lang/dir + <title>, with a toggle button in the header.
   const staticPages = [
-    { path: '/about', en: ['About Shotak', 'The idea', 'What makes it different?', 'Full quality:', 'Your identity:', 'Is it free?', 'Back to home →'], ar: ['عن شوتك', 'الفكرة', 'إيه اللي يميزه؟'] },
+    { path: '/about', en: ['About Shotak', 'The idea', 'What makes it different?', 'Full quality:', 'Your identity:', 'Is it free?', 'Back to home →'], ar: ['عن Shotak', 'الفكرة', 'إيه اللي يميزه؟'] },
     { path: '/privacy', en: ['Privacy Policy', 'The data we collect', 'Who sees your photos?', 'How long we keep data', 'Cookies', 'Back to home →'], ar: ['سياسة الخصوصية', 'البيانات اللي بنجمعها', 'مين يشوف صورك؟'] },
     { path: '/terms', en: ['Terms of Use', 'Using the site', 'Your account', 'Galleries and photos', 'Service limits', 'Back to home →'], ar: ['شروط الاستخدام', 'استخدامك للموقع', 'حسابك'] },
   ];
@@ -548,7 +556,9 @@ try {
     const arKeys = Object.keys(arDict);
     const missingEn = arKeys.filter((k) => !(k in enDict));
     const emptyEn = arKeys.filter((k) => enDict[k] !== undefined && enDict[k].trim() === '');
-    const sameAsAr = arKeys.filter((k) => enDict[k] !== undefined && enDict[k] === arDict[k]);
+    // Exception: 'brand' is the proper name 'Shotak' — identical in both
+    // languages by design, so it is not a missing translation.
+    const sameAsAr = arKeys.filter((k) => k !== 'brand' && enDict[k] !== undefined && enDict[k] === arDict[k]);
     check(`${p.path} dictionary parity: every AR key has a non-empty, different EN value`, arKeys.length > 0 && missingEn.length === 0 && emptyEn.length === 0 && sameAsAr.length === 0, `keys=${arKeys.length} missing=${missingEn.join(',')} empty=${emptyEn.join(',')} same=${sameAsAr.join(',')}`);
     check(`${p.path} EN dictionary has no Arabic text`, !arabicReStatic.test(JSON.stringify(enDict)));
   }
@@ -1033,7 +1043,7 @@ try {
   check('client has public reviews (average + cards + public note)', clientJs.includes('reviews-wrap') && clientJs.includes('pub_reviews_title') && clientJs.includes('هيظهر للكل في صفحة المعرض') && clientJs.includes('reviews-avg'));
   check('client has join banner (heading + signup link)', clientJs.includes('انضم إلى أفضل المصورين') && clientJs.includes('join-banner') && clientJs.includes('#/signup'));
   check('css has join banner with animated icons', clientCss.includes('join-banner') && clientCss.includes('join-float') && clientCss.includes('@keyframes join-float'));
-  check('client has i18n dictionary (ar + en) + persisted toggle + RTL flip', clientJs.includes('I18N') && clientJs.includes('shotak_lang') && clientJs.includes('lang-toggle') && clientJs.includes('document.documentElement.dir') && clientJs.includes('Send your photos') && clientJs.includes('Join the best photographers'));
+  check('client has i18n dictionary (ar + en) + persisted toggle + RTL flip', clientJs.includes('I18N') && clientJs.includes('shotak_lang') && clientJs.includes('lang-toggle') && clientJs.includes('document.documentElement.dir') && clientJs.includes('Deliver your photos') && clientJs.includes('Join the best photographers'));
   check('client has top bar links (home, examples, contact) + new routes', clientJs.includes("t('nav_examples')") && clientJs.includes("t('nav_contact')") && clientJs.includes('#/examples') && clientJs.includes('#/contact') && clientJs.includes('renderExamples') && clientJs.includes('renderContact'));
   check('client has examples showcase (3 styles) + contact form', clientJs.includes('ex_wedding') && clientJs.includes('ex_portrait') && clientJs.includes('ex_event') && clientJs.includes('/api/contact') && clientJs.includes('f-contact'));
   const indexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -1228,9 +1238,27 @@ try {
   const i18nKeys = ['dash_title', 'dash_new_title', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing'];
   const i18nMissing = i18nKeys.filter((k) => !i18nSrc.includes("t('" + k + "'"));
   check('EN dictionary covers dashboard + forms + toasts + settings (keys used via t())', i18nMissing.length === 0, 'missing: ' + i18nMissing.join(', '));
-  check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Send your photos by paper plane') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));
+  check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Deliver your photos') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));
   // document.title + meta description switch with the language
   check('client switches document.title + meta description with the language', i18nSrc.includes("document.title = t('doc_title')") && i18nSrc.includes("querySelector('meta[name=\"description\"]')") && i18nSrc.includes("t('doc_desc')"));
+
+  // --- rebrand: Shotak in English, no paper plane, Pinterest grid, clean share preview ---
+  const brandIndexHtml = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const rebrandCss = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  const rebrandLogoJs = fs.readFileSync(new URL('../lib/logo-png.js', import.meta.url), 'utf8');
+  const rebrandServerJs = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const rebrandVercelJson = fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8');
+  const planeRe = /طيّارة|طيارة|طياره|paper plane|✈/i;
+  const rebrandStaticPages = ['about.html', 'privacy.html', 'terms.html'].map((f) => fs.readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'));
+  check('no paper-plane wording or plane emoji anywhere user-facing', !planeRe.test(i18nSrc) && !planeRe.test(brandIndexHtml) && !planeRe.test(rebrandCss) && !rebrandStaticPages.some((s) => planeRe.test(s)) && !planeRe.test(rebrandServerJs));
+  check('brand is Shotak (English) in title, header, footer and OG tags', brandIndexHtml.includes('<span class="brand-name">Shotak</span>') && brandIndexHtml.includes('<title>Shotak') && brandIndexHtml.includes('og:site_name" content="Shotak"') && brandIndexHtml.includes('og:title" content="Shotak'));
+  check('share preview tags present with the logo image', brandIndexHtml.includes('property="og:image" content="https://shotak.codersapp.site/api/site-logo.png"') && brandIndexHtml.includes('name="twitter:card" content="summary_large_image"') && brandIndexHtml.includes('property="og:description"'));
+  check('photo grids carry no titles under photos (no ex-tile-label, no title= on grid images)', !i18nSrc.includes('ex-tile-label') && !rebrandCss.includes('ex-tile-label') && !i18nSrc.includes('title="\' + esc(f.filename) + \'" onerror='));
+  check('site logo is the new aperture mark (not the old plane base64)', !rebrandLogoJs.includes('paper-plane') && !rebrandLogoJs.includes('eNT6') && rebrandLogoJs.includes('bronze camera-aperture'));
+  const rebrandLogoB64 = (rebrandLogoJs.match(/export default "([A-Za-z0-9+/=]+)"/) || [])[1] || '';
+  const rebrandLogoBuf = Buffer.from(rebrandLogoB64, 'base64');
+  check('site logo is a 512x512 PNG', rebrandLogoBuf.length > 10000 && rebrandLogoBuf.readUInt32BE(16) === 512 && rebrandLogoBuf.readUInt32BE(20) === 512);
+  check('gallery links use the real path (/g/<slug>) and the OG route exists', rebrandServerJs.includes('return `${SITE_URL}/g/${g.slug || g.code}`;') && rebrandServerJs.includes("app.get('/g/:code'") && rebrandVercelJson.includes('"/g/:code"') && rebrandVercelJson.includes('"/api/index"'));
 } catch (e) {
   console.error('TEST ERROR', e);
   failures++;
