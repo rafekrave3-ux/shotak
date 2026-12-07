@@ -1147,6 +1147,7 @@ try {
   // --- demo cover: bigger frame + fits one viewport (no scroll) ---
   check('demo cover has a bigger framed panel (max-width + padding + larger title)', clientCss.includes('.pub-hero-demo .pub-hero-frame') && clientCss.includes('max-width: 660px') && clientCss.includes('padding: 64px 48px') && clientCss.includes('clamp(36px, 5.5vw, 68px)'));
   check('demo cover fits one viewport (exact height, badge overlays the hero corner)', clientCss.includes('.pub-hero-demo { height: calc(100vh - 60px); }') && clientCss.includes('.pub-hero-demo .ex-demo-badge') && clientJs.includes('pub-hero-demo') && clientJs.includes('<span class="badge ex-demo-badge">') && !clientJs.includes('<p><span class="badge">'));
+  check('gallery covers fit one viewport (hero cancels #view top padding)', clientCss.includes('margin-top: -36px') && clientCss.includes('margin-top: -24px'));
   check('demo cover stacks on mobile (photo first, auto height)', clientCss.includes('.pub-hero-demo { height: auto; }'));
   check('public big-names cover is untouched by the demo restyle', pubGalJs.length > 0 && pubGalJs.includes('pub-hero-bignames') && !pubGalJs.includes('pub-hero-demo'));
   // --- big-names cover: text at the bottom over a black shadow ---

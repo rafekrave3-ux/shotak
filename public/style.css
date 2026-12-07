@@ -415,6 +415,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
 .pub-hero {
   display: grid; grid-template-columns: 46% 54%; align-items: stretch;
   width: 100vw; margin-inline: calc(50% - 50vw); margin-bottom: 24px;
+  /* cancel #view's top padding so the hero starts right under the
+     topbar and calc(100vh - 60px) fits one viewport exactly */
+  margin-top: -36px;
   min-height: calc(100vh - 60px);
   background: var(--bg); position: relative; text-align: start; direction: ltr;
 }
@@ -457,7 +460,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--bronze); ou
   50% { transform: translateX(-50%) translateY(7px); }
 }
 @media (max-width: 720px) {
-  .pub-hero { grid-template-columns: 1fr; min-height: 0; }
+  .pub-hero { grid-template-columns: 1fr; min-height: 0; margin-top: -24px; }
   .pub-hero-photo { min-height: 240px; padding: 20px; }
   .pub-hero-panel { padding: 28px 20px; }
   .pub-hero-frame { padding: 30px 20px; }
