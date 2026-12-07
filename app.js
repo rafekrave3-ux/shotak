@@ -239,6 +239,20 @@ function cleanAlbumPickLimit(value) {
   return n;
 }
 
+// Event date (wedding / session date): undefined = not sent, null / '' =
+// clear it, a YYYY-MM-DD string with a real calendar date = keep it,
+// anything else = false (rejected with 400).
+function cleanEventDate(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return false;
+  return value.trim();
+}
+
 // Photographer social links (instagram/facebook/tiktok/whatsapp/website):
 // stored as given, rendered as https links client-side. Only filled
 // ones are exposed — an empty profile shows nothing.
@@ -887,13 +901,14 @@ app.get('/api/galleries', requireAuth, ah(async (req, res) => {
   res.json({ galleries: withSlugs.map((g) => ({
     id: g.id, code: g.code, title: g.title, expires_at: g.expires_at,
     created_at: g.created_at, file_count: g.file_count,
+    event_date: g.event_date ?? null,
     slug: g.slug ?? null, thumb_file_id: g.thumb_file_id ?? null,
     link: publicGalleryLink(g),
   })) });
 }));
 
 app.post('/api/galleries', requireAuth, ah(async (req, res) => {
-  const { title, password, expiresInDays, expiresInHours, bride_name, groom_name } = req.body || {};
+  const { title, password, expiresInDays, expiresInHours, bride_name, groom_name, event_date } = req.body || {};
   if (!title || String(title).trim().length < 1 || String(title).length > 100) {
     return res.status(400).json({ error: 'title is required (1-100 characters)' });
   }
@@ -904,6 +919,10 @@ app.post('/api/galleries', requireAuth, ah(async (req, res) => {
   const groom = cleanCoupleName(groom_name);
   if (bride === false || groom === false) {
     return res.status(400).json({ error: 'bride/groom names must be 1-100 characters' });
+  }
+  const eventDate = cleanEventDate(event_date);
+  if (eventDate === false) {
+    return res.status(400).json({ error: 'event_date must be a valid YYYY-MM-DD date' });
   }
   let days = Number(expiresInDays);
   if (!EXPIRY_DAYS.includes(days)) days = DEFAULT_EXPIRY_DAYS;
@@ -916,6 +935,7 @@ app.post('/api/galleries', requireAuth, ah(async (req, res) => {
     photographer_id: req.photographer.id,
     title: String(title).trim(),
     bride_name: bride, groom_name: groom,
+    event_date: eventDate === undefined ? null : eventDate,
     password_hash: hashPassword(String(password)),
     expires_at: new Date(Date.now() + ttlMs).toISOString(),
   });
@@ -923,6 +943,7 @@ app.post('/api/galleries', requireAuth, ah(async (req, res) => {
   res.status(201).json({
     id: gallery.id, code: gallery.code, title: gallery.title,
     bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
+    event_date: gallery.event_date ?? null,
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     expires_at: gallery.expires_at, slug: slug ?? null,
     link: publicGalleryLink({ ...gallery, slug }),
@@ -947,6 +968,7 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   res.json({
     id: gallery.id, code: gallery.code, title: gallery.title,
     bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
+    event_date: gallery.event_date ?? null,
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     expires_at: gallery.expires_at, created_at: gallery.created_at,
     cover_file_id: gallery.cover_file_id ?? null,
@@ -964,7 +986,7 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
 app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  const { title, bride_name, groom_name, album_pick_limit } = req.body || {};
+  const { title, bride_name, groom_name, album_pick_limit, event_date } = req.body || {};
   const patch = {};
   if (title !== undefined) {
     if (!title || String(title).trim().length < 1 || String(title).length > 100) {
@@ -987,6 +1009,11 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     if (v === false) return res.status(400).json({ error: 'album limit must be 1-500 (or empty for unlimited)' });
     patch.album_pick_limit = v;
   }
+  if (event_date !== undefined) {
+    const v = cleanEventDate(event_date);
+    if (v === false) return res.status(400).json({ error: 'event_date must be a valid YYYY-MM-DD date' });
+    patch.event_date = v;
+  }
   if (!Object.keys(patch).length) {
     return res.status(400).json({ error: 'nothing to update' });
   }
@@ -998,6 +1025,7 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   res.json({
     id: updated.id, code: updated.code, title: updated.title,
     bride_name: updated.bride_name ?? null, groom_name: updated.groom_name ?? null,
+    event_date: updated.event_date ?? null,
     cover_font: updated.cover_font || DEFAULT_COVER_FONT,
     album_pick_limit: updated.album_pick_limit ?? null,
     slug: slug ?? null,

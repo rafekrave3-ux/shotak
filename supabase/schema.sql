@@ -37,6 +37,7 @@ create table if not exists galleries (
   groom_name text,
   cover_font text default 'Playfair Display',
   album_pick_limit integer check (album_pick_limit is null or (album_pick_limit between 1 and 500)),
+  event_date date,
   created_at timestamptz not null default now()
 );
 

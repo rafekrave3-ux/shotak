@@ -222,12 +222,25 @@
       ex_rev_sara_1: 'أحلى صور فرح شفتها — كل صورة أحلى من اللي قبلها.',
       ex_rev_sara_2: 'التحميل كان سريع والجودة ممتازة.',
       // dashboard
-      dash_title: 'معارضي', dash_sub: 'كل جلسة تصوير ليها معرض خاص بلينك وباسوورد.',
+      dash_title: 'المعارض',
       dash_photos: '{n} صورة', dash_expires: 'ينتهي {date}',
       badge_expired: 'منتهي', badge_active: 'نشط',
       copy_link: 'نسخ اللينك', open_gallery: 'فتح المعرض',
-      dash_new_title: 'معرض جديد',
-      dash_new_sub: 'اعمل معرض لجلسة تصوير جديدة وشارك لينكه مع العميل.',
+      gal_tab: 'المعارض',
+      gal_search_ph: 'بحث',
+      gal_filter_event: 'تاريخ الحدث',
+      gal_filter_status: 'الحالة',
+      gal_status_all: 'الكل', gal_status_active: 'نشط', gal_status_expired: 'منتهي',
+      gal_sort_newest: 'الأحدث', gal_sort_oldest: 'الأقدم',
+      gal_create_card: 'إنشاء معرض',
+      gal_no_results: 'مفيش معارض مطابقة — جرّب كلمة أو فلتر تاني',
+      gal_modal_title: 'معرض جديد',
+      gal_modal_name: 'اسم المعرض',
+      gal_modal_name_ph: 'مثال: زفاف أحمد وسارة',
+      gal_modal_date: 'تاريخ المناسبة',
+      gal_modal_date_bad: 'اختار تاريخ مناسبة صحيح',
+      gal_cancel: 'إلغاء',
+      gal_clear_date: 'مسح التاريخ',
       f_title: 'عنوان المعرض', f_groom: 'اسم العريس', f_bride: 'اسم العروسة',
       f_password: 'باسوورد العميل', f_duration: 'المدة',
       ph_title_ex: 'مثال: فرح أحمد وسارة', ph_groom_ex: 'اختياري — مثال: أحمد',
@@ -237,7 +250,6 @@
       dash_empty: 'لسه مفيش معارض — اعمل أول معرض لجلسة تصوير من فوق 👆',
       dash_welcome: 'أهلاً بعودتك، {name}!',
       dash_welcome_sub: 'نظرة عامة على الاستوديو الخاص بك.',
-      dash_search_ph: 'دوّر على معرض…',
       dash_qa_title: 'إجراءات سريعة',
       dash_qa_new: 'معرض جديد',
       dash_qa_new_d: 'اعمل معرض لجلسة تصوير جديدة',
@@ -257,7 +269,6 @@
       dash_mb_unit: 'ميجابايت',
       dash_gb_unit: 'جيجابايت',
       dash_load_err: 'تعذّر تحميل المعارض — حدّث الصفحة وحاول تاني',
-      dash_no_results: 'مفيش معرض بالاسم ده — جرّب كلمة تانية',
       dash_side_dash: 'لوحة التحكم',
       toast_gallery_created: 'تم إنشاء المعرض — انسخ لينكه وابعته للعميل',
       toast_gallery_created_copied: 'تم إنشاء المعرض — اللينك اتنسخ',
@@ -491,12 +502,25 @@
       ex_rev_sara_1: 'The most beautiful wedding photos I have ever seen — every photo better than the last.',
       ex_rev_sara_2: 'Download was fast and the quality is excellent.',
       // dashboard
-      dash_title: 'My galleries', dash_sub: 'Every photo session has its own gallery with a link and password.',
+      dash_title: 'Galleries',
       dash_photos: '{n} photos', dash_expires: 'Expires {date}',
       badge_expired: 'Expired', badge_active: 'Active',
       copy_link: 'Copy link', open_gallery: 'Open gallery',
-      dash_new_title: 'New gallery',
-      dash_new_sub: 'Create a gallery for a new photo session and share its link with your client.',
+      gal_tab: 'Galleries',
+      gal_search_ph: 'Search',
+      gal_filter_event: 'Event date',
+      gal_filter_status: 'Status',
+      gal_status_all: 'All', gal_status_active: 'Active', gal_status_expired: 'Expired',
+      gal_sort_newest: 'Newest', gal_sort_oldest: 'Oldest',
+      gal_create_card: 'Create gallery',
+      gal_no_results: 'No galleries match — try another word or filter',
+      gal_modal_title: 'New gallery',
+      gal_modal_name: 'Gallery name',
+      gal_modal_name_ph: 'Example: Ahmed & Sara’s wedding',
+      gal_modal_date: 'Event date',
+      gal_modal_date_bad: 'Choose a valid event date',
+      gal_cancel: 'Cancel',
+      gal_clear_date: 'Clear date',
       f_title: 'Gallery title', f_groom: 'Groom’s name', f_bride: 'Bride’s name',
       f_password: 'Client password', f_duration: 'Duration',
       ph_title_ex: 'Example: Ahmed & Sara’s wedding', ph_groom_ex: 'Optional — e.g. Ahmed',
@@ -506,7 +530,6 @@
       dash_empty: 'No galleries yet — create your first gallery for a photo session above 👆',
       dash_welcome: 'Welcome back, {name}!',
       dash_welcome_sub: 'An overview of your studio.',
-      dash_search_ph: 'Search galleries…',
       dash_qa_title: 'Quick Actions',
       dash_qa_new: 'New gallery',
       dash_qa_new_d: 'Create a gallery for a new photo session',
@@ -526,7 +549,6 @@
       dash_mb_unit: 'MB',
       dash_gb_unit: 'GB',
       dash_load_err: 'Could not load galleries — refresh the page and try again',
-      dash_no_results: 'No gallery matches that name — try another word',
       dash_side_dash: 'Dashboard',
       toast_gallery_created: 'Gallery created — copy its link and send it to your client',
       toast_gallery_created_copied: 'Gallery created — link copied',
@@ -722,6 +744,14 @@
     try {
       return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
     } catch { return String(iso || ''); }
+  }
+
+  // Event date on the gallery card, Pixells-style: "DEC 09, 2026"
+  // (English month abbreviation, uppercase, in both languages).
+  function fmtEventDate(isoDate) {
+    try {
+      return new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(new Date(isoDate + 'T00:00:00')).toUpperCase();
+    } catch { return String(isoDate || ''); }
   }
 
   function relTime(iso) {
@@ -1414,7 +1444,7 @@
   let shellLang = null;
   let shellDocBound = false;
   let shellGalleryCount = null;
-  let pendingFocusNew = false;
+  let pendingOpenNew = false;
 
   function shellAvatarHtml() {
     const who = me.name || me.email || '';
@@ -1438,6 +1468,10 @@
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
     upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
+    sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"/><path d="M4 13l3 3 3-3"/><path d="M17 20V4"/><path d="M14 7l3-3 3 3"/></svg>',
   };
 
   function shellHtml() {
@@ -1504,20 +1538,6 @@
       shellGalleryCount = d.galleries.length;
     } catch { shellGalleryCount = 0; }
     updateNavCountBadge();
-  }
-
-  // Filter the galleries grid by gallery title (case-insensitive).
-  function applyDashFilter(q) {
-    const grid = document.getElementById('dash-grid');
-    if (!grid) return;
-    let visible = 0;
-    grid.querySelectorAll('.gcard').forEach((c) => {
-      const show = !q || (c.getAttribute('data-title') || '').includes(q);
-      c.hidden = !show;
-      if (show) visible++;
-    });
-    const nr = document.getElementById('dash-noresults');
-    if (nr) nr.hidden = visible !== 0;
   }
 
   function bindShellElements() {
@@ -1614,7 +1634,7 @@
           ? '<a class="dash-qa-card" href="#/admin"><span class="qa-ic">' + IC.shield + '</span><b>' + esc(t('dash_qa_admin')) + '</b><span>' + esc(t('dash_qa_admin_d')) + '</span></a>'
           : '<a class="dash-qa-card" href="#/settings"><span class="qa-ic">' + IC.sliders + '</span><b>' + esc(t('dash_qa_settings')) + '</b><span>' + esc(t('dash_qa_settings_d')) + '</span></a>') +
       '</div></section>';
-    document.getElementById('qa-new').onclick = () => { pendingFocusNew = true; location.hash = '#/galleries'; };
+    document.getElementById('qa-new').onclick = () => { pendingOpenNew = true; location.hash = '#/galleries'; };
     const qaCopy = document.getElementById('qa-copy');
     if (qaCopy) qaCopy.onclick = () => copyText(data.galleries[0].link, t('toast_link_copied'));
     // Performance summary: active galleries + monthly views (real
@@ -1641,11 +1661,16 @@
     }
   }
   // ---- my galleries ----
-  // The gallery work: create form, search, gallery cards with cover
-  // thumbnails, and the activity feed. Reached from the sidebar.
+  // Pixells-style galleries page: title + one real tab, a filter row
+  // (search / event date / status / sort), a dashed create card first
+  // in the grid, then one card per gallery — big cover photo, event
+  // date, title + status dot — and the activity feed below. Creating
+  // a gallery opens the "new gallery" modal (name + event date +
+  // client password + duration). Reached from the sidebar.
   async function renderGalleries() {
     contentEl().innerHTML =
-      '<div class="page-head"><div><h1>' + esc(t('dash_title')) + '</h1><p>' + esc(t('dash_sub')) + '</p></div></div>' +
+      '<div class="page-head"><div><h1>' + esc(t('dash_title')) + '</h1></div></div>' +
+      '<div class="gal-tabs" role="tablist"><span class="gal-tab on" role="tab" aria-selected="true">' + esc(t('gal_tab')) + '</span></div>' +
       '<div id="dash-body"><p class="hint">' + esc(t('loading')) + '</p></div>';
     const body = document.getElementById('dash-body');
     let data;
@@ -1659,78 +1684,174 @@
     // the count badge on Pixells' Galleries item).
     shellGalleryCount = data.galleries.length;
     updateNavCountBadge();
-    const cards = data.galleries.map((g) => {
-      const expired = Date.now() > new Date(g.expires_at).getTime();
-      // Sample image at the top of the card: the gallery's cover photo
-      // when one is set, else the first photo's thumbnail (same owner
-      // thumb path the grids use); a neutral block when empty.
-      const thumb = g.thumb_file_id
-        ? '<img class="gcard-thumb" loading="lazy" src="' + esc(ownerThumbUrl(g.id, g.thumb_file_id)) + '" alt="" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, g.thumb_file_id, false)) + '">'
-        : '<div class="gcard-thumb gcard-thumb-empty" aria-hidden="true"></div>';
-      return '<article class="gcard" data-title="' + esc(g.title.toLowerCase()) + '">' +
-        thumb +
-        '<h3>' + esc(g.title) + '</h3>' +
-        '<p class="meta">' + esc(t('dash_photos', { n: g.file_count })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + ' ' +
-          (expired ? '<span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '<span class="badge">' + esc(t('badge_active')) + '</span>') + '</p>' +
-        '<div class="actions">' +
-          '<button class="btn sm" data-copy-link="' + esc(g.link) + '">' + esc(t('copy_link')) + '</button>' +
-          '<a class="btn sm ghost" href="#/gallery/' + g.id + '">' + esc(t('open_gallery')) + '</a>' +
-          '<button class="btn sm danger" data-del="' + g.id + '">' + esc(t('delete_btn')) + '</button>' +
-        '</div></article>';
-    }).join('');
-    body.innerHTML =
-      '<div class="dash-search" style="margin-bottom:16px"><input id="dash-search" type="search" placeholder="' + esc(t('dash_search_ph')) + '" aria-label="' + esc(t('dash_search_ph')) + '"></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('dash_new_title')) + '</h2><p class="sub">' + esc(t('dash_new_sub')) + '</p>' +
-        '<form id="f-new"><div class="form-row">' +
-          '<div><label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" placeholder="' + esc(t('ph_title_ex')) + '"></label></div>' +
-          '<div><label>' + esc(t('f_groom')) + '<input type="text" name="groom_name" maxlength="100" placeholder="' + esc(t('ph_groom_ex')) + '"></label></div>' +
-          '<div><label>' + esc(t('f_bride')) + '<input type="text" name="bride_name" maxlength="100" placeholder="' + esc(t('ph_bride_ex')) + '"></label></div>' +
-          '<div><label>' + esc(t('f_password')) + '<input type="text" name="password" required minlength="4" maxlength="32" placeholder="' + esc(t('ph_password_min4')) + '"></label></div>' +
-          '<div><label>' + esc(t('f_duration')) + '<select name="expiresInDays"><option value="7">' + esc(t('dur_7')) + '</option><option value="30" selected>' + esc(t('dur_30')) + '</option><option value="90">' + esc(t('dur_90')) + '</option></select></label></div>' +
-          '<div style="flex:0 0 auto"><button class="btn accent" type="submit"">' + esc(t('create_gallery')) + '</button></div>' +
-        '</div><p class="err" id="e-new"></p></form></div>' +
-      (data.galleries.length
-        ? '<div class="grid" id="dash-grid">' + cards + '</div><div id="dash-noresults" class="empty" hidden>' + esc(t('dash_no_results')) + '</div>'
-        : '<div class="empty">' + esc(t('dash_empty')) + '</div>') +
-      '<div id="activity-wrap" style="margin-top:28px"><p class="hint">' + esc(t('loading')) + '</p></div>';
+    const galData = data.galleries;
+    const filters = { q: '', status: 'all', date: '', sort: 'newest' };
 
-    // The search box filters the gallery cards by title
-    // (case-insensitive).
-    const search = document.getElementById('dash-search');
-    if (search) search.oninput = (e) => applyDashFilter(e.target.value.trim().toLowerCase());
-    document.getElementById('f-new').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const errEl = document.getElementById('e-new');
-      errEl.textContent = '';
-      try {
-        const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
-        toast(t('toast_gallery_created'));
-        copyText(d.link, t('toast_gallery_created_copied'));
-        renderGalleries();
-      } catch (err) { errEl.textContent = err.message; }
+    // One gallery card: big cover photo (or a neutral block when the
+    // gallery is empty), the event date under it, then the title with
+    // a status dot. Corner icon buttons copy the client link / delete
+    // the gallery; clicking the card itself opens it.
+    function galCardHtml(g) {
+      const expired = Date.now() > new Date(g.expires_at).getTime();
+      const photo = g.thumb_file_id
+        ? '<img class="gal-photo" loading="lazy" src="' + esc(ownerThumbUrl(g.id, g.thumb_file_id)) + '" alt="" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, g.thumb_file_id, false)) + '">'
+        : '<div class="gal-photo gal-photo-empty" aria-hidden="true"></div>';
+      return '<article class="gal-card" data-title="' + esc(g.title.toLowerCase()) + '" data-status="' + (expired ? 'expired' : 'active') + '" data-event="' + esc(g.event_date || '') + '" data-id="' + g.id + '">' +
+        '<div class="gal-photo-wrap">' + photo +
+          '<button class="gal-corner" type="button" data-copy-link="' + esc(g.link) + '" aria-label="' + esc(t('copy_link')) + '">' + IC.link + '</button>' +
+          '<button class="gal-corner gal-corner-del" type="button" data-del="' + g.id + '" aria-label="' + esc(t('delete_btn')) + '">' + ICO_TRASH + '</button>' +
+        '</div>' +
+        (g.event_date ? '<p class="gal-date">' + esc(fmtEventDate(g.event_date)) + '</p>' : '') +
+        '<h3 class="gal-title"><span class="gal-dot ' + (expired ? 'expired' : 'active') + '" title="' + esc(t(expired ? 'badge_expired' : 'badge_active')) + '"></span>' + esc(g.title) + '</h3>' +
+      '</article>';
+    }
+
+    function renderGalCards() {
+      const grid = document.getElementById('dash-grid');
+      if (!grid) return;
+      let list = galData.filter((g) => {
+        if (filters.q && !g.title.toLowerCase().includes(filters.q)) return false;
+        if (filters.status !== 'all') {
+          const expired = Date.now() > new Date(g.expires_at).getTime();
+          if (filters.status === 'active' && expired) return false;
+          if (filters.status === 'expired' && !expired) return false;
+        }
+        if (filters.date && g.event_date !== filters.date) return false;
+        return true;
+      });
+      if (filters.sort === 'oldest') list = list.slice().reverse();
+      grid.innerHTML =
+        '<button class="gal-create" type="button" id="gal-create-card"><span class="gal-create-plus" aria-hidden="true">+</span><span>' + esc(t('gal_create_card')) + '</span></button>' +
+        list.map(galCardHtml).join('');
+      const nr = document.getElementById('dash-noresults');
+      if (nr) nr.hidden = list.length !== 0;
+      const createBtn = document.getElementById('gal-create-card');
+      if (createBtn) createBtn.onclick = () => openNewGalleryModal();
+    }
+
+    body.innerHTML =
+      '<div class="gal-filters">' +
+        '<label class="gal-search"><span class="gal-search-ic">' + IC.search + '</span><input id="gal-search" type="search" placeholder="' + esc(t('gal_search_ph')) + '" aria-label="' + esc(t('gal_search_ph')) + '"></label>' +
+        '<span class="gal-date-filter gal-filter-btn"><span class="gal-filter-ic">' + IC.calendar + '</span><span id="gal-date-label">' + esc(t('gal_filter_event')) + '</span><input type="date" id="gal-date" aria-label="' + esc(t('gal_filter_event')) + '"></span>' +
+        '<button class="gal-clear-date" type="button" id="gal-date-clear" aria-label="' + esc(t('gal_clear_date')) + '" hidden>×</button>' +
+        '<label class="gal-filter-btn gal-status-wrap"><span class="gal-filter-ic">' + IC.filter + '</span><span>' + esc(t('gal_filter_status')) + '</span><select id="gal-status" aria-label="' + esc(t('gal_filter_status')) + '">' +
+          '<option value="all">' + esc(t('gal_status_all')) + '</option>' +
+          '<option value="active">' + esc(t('gal_status_active')) + '</option>' +
+          '<option value="expired">' + esc(t('gal_status_expired')) + '</option>' +
+        '</select></label>' +
+        '<button class="gal-filter-btn" type="button" id="gal-sort"><span class="gal-filter-ic">' + IC.sort + '</span><span id="gal-sort-label">' + esc(t('gal_sort_newest')) + '</span></button>' +
+      '</div>' +
+      (galData.length
+        ? '<div class="gal-grid" id="dash-grid"></div><div id="dash-noresults" class="empty" hidden>' + esc(t('gal_no_results')) + '</div>'
+        : '<div class="gal-grid" id="dash-grid"></div><div class="empty">' + esc(t('dash_empty')) + '</div>') +
+      '<div id="activity-wrap" style="margin-top:28px"><p class="hint">' + esc(t('loading')) + '</p></div>' +
+      // New-gallery modal (Pixells-style): name + event date +
+      // client password + duration, Create / Cancel.
+      '<div class="gal-modal-backdrop" id="gal-modal" hidden><div class="gal-modal" role="dialog" aria-modal="true" aria-labelledby="gal-modal-title">' +
+        '<h2 id="gal-modal-title">' + esc(t('gal_modal_title')) + '</h2>' +
+        '<form id="f-new">' +
+          '<div class="gal-field"><label for="gal-new-title">' + esc(t('gal_modal_name')) + '</label><input type="text" id="gal-new-title" name="title" required maxlength="100" placeholder="' + esc(t('gal_modal_name_ph')) + '"></div>' +
+          '<div class="gal-field"><label for="gal-new-date">' + esc(t('gal_modal_date')) + ' *</label><input type="date" id="gal-new-date" name="event_date" required></div>' +
+          '<div class="gal-field"><label for="gal-new-password">' + esc(t('f_password')) + '</label><input type="text" id="gal-new-password" name="password" required minlength="4" maxlength="32" placeholder="' + esc(t('ph_password_min4')) + '"></div>' +
+          '<div class="gal-field"><label for="gal-new-duration">' + esc(t('f_duration')) + '</label><select id="gal-new-duration" name="expiresInDays"><option value="7">' + esc(t('dur_7')) + '</option><option value="30" selected>' + esc(t('dur_30')) + '</option><option value="90">' + esc(t('dur_90')) + '</option></select></div>' +
+          '<p class="err" id="e-new"></p>' +
+          '<div class="gal-modal-actions"><button class="btn ghost" type="button" id="gal-modal-cancel">' + esc(t('gal_cancel')) + '</button><button class="btn accent" type="submit">' + esc(t('create_gallery')) + '</button></div>' +
+        '</form></div></div>';
+
+    renderGalCards();
+
+    // Filters: search by title, event date, status, newest/oldest.
+    const search = document.getElementById('gal-search');
+    if (search) search.oninput = (e) => { filters.q = e.target.value.trim().toLowerCase(); renderGalCards(); };
+    const dateInput = document.getElementById('gal-date');
+    const dateLabel = document.getElementById('gal-date-label');
+    const dateClear = document.getElementById('gal-date-clear');
+    if (dateInput) dateInput.onchange = () => {
+      filters.date = dateInput.value;
+      if (dateLabel) dateLabel.textContent = filters.date ? fmtEventDate(filters.date) : t('gal_filter_event');
+      if (dateClear) dateClear.hidden = !filters.date;
+      renderGalCards();
     };
-    body.querySelectorAll('[data-copy-link]').forEach((b) => {
-      b.onclick = () => copyText(b.getAttribute('data-copy-link'), t('toast_link_copied'));
-    });
-    body.querySelectorAll('[data-del]').forEach((b) => {
-      b.onclick = async () => {
+    if (dateClear) dateClear.onclick = () => {
+      filters.date = '';
+      if (dateInput) dateInput.value = '';
+      if (dateLabel) dateLabel.textContent = t('gal_filter_event');
+      dateClear.hidden = true;
+      renderGalCards();
+    };
+    const statusSel = document.getElementById('gal-status');
+    if (statusSel) statusSel.onchange = () => { filters.status = statusSel.value; renderGalCards(); };
+    const sortBtn = document.getElementById('gal-sort');
+    const sortLabel = document.getElementById('gal-sort-label');
+    if (sortBtn) sortBtn.onclick = () => {
+      filters.sort = filters.sort === 'newest' ? 'oldest' : 'newest';
+      if (sortLabel) sortLabel.textContent = filters.sort === 'newest' ? t('gal_sort_newest') : t('gal_sort_oldest');
+      renderGalCards();
+    };
+
+    // Card clicks (delegated, so re-renders keep working): corner
+    // buttons copy / delete, anywhere else opens the gallery.
+    const grid = document.getElementById('dash-grid');
+    if (grid) grid.onclick = async (e) => {
+      const copyBtn = e.target.closest('[data-copy-link]');
+      if (copyBtn) { e.stopPropagation(); copyText(copyBtn.getAttribute('data-copy-link'), t('toast_link_copied')); return; }
+      const delBtn = e.target.closest('[data-del]');
+      if (delBtn) {
+        e.stopPropagation();
         if (!confirm(t('confirm_del_gallery'))) return;
         try {
-          const del = await api('/api/galleries/' + b.getAttribute('data-del'), { method: 'DELETE' });
+          const del = await api('/api/galleries/' + delBtn.getAttribute('data-del'), { method: 'DELETE' });
           if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_gallery'));
           else toast(t('toast_gallery_deleted'));
           renderGalleries();
         } catch (err) { toast(err.message); }
-      };
-    });
+        return;
+      }
+      const card = e.target.closest('.gal-card');
+      if (card) location.hash = '#/gallery/' + card.getAttribute('data-id');
+    };
+
+    // New-gallery modal: open / close / submit.
+    const modal = document.getElementById('gal-modal');
+    const modalForm = document.getElementById('f-new');
+    function openNewGalleryModal() {
+      if (!modal) return;
+      modal.hidden = false;
+      const inp = document.getElementById('gal-new-title');
+      if (inp) inp.focus({ preventScroll: true });
+    }
+    function closeNewGalleryModal() { if (modal) modal.hidden = true; }
+    if (modal) {
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeNewGalleryModal(); });
+      modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNewGalleryModal(); });
+    }
+    const cancelBtn = document.getElementById('gal-modal-cancel');
+    if (cancelBtn) cancelBtn.onclick = () => closeNewGalleryModal();
+    if (modalForm) modalForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const errEl = document.getElementById('e-new');
+      errEl.textContent = '';
+      const dateVal = String(fd.get('event_date') || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal) || Number.isNaN(new Date(dateVal + 'T00:00:00').getTime())) {
+        errEl.textContent = t('gal_modal_date_bad');
+        return;
+      }
+      try {
+        const d = await api('/api/galleries', { method: 'POST', body: JSON.stringify({ title: fd.get('title'), event_date: dateVal, password: fd.get('password'), expiresInDays: Number(fd.get('expiresInDays')) }) });
+        toast(t('toast_gallery_created'));
+        copyText(d.link, t('toast_gallery_created_copied'));
+        closeNewGalleryModal();
+        renderGalleries();
+      } catch (err) { errEl.textContent = err.message; }
+    };
+
     loadActivity();
     // The dashboard's "new gallery" quick action lands here and
-    // focuses the title field.
-    if (pendingFocusNew) {
-      pendingFocusNew = false;
-      const f = document.getElementById('f-new');
-      if (f) { const inp = f.querySelector('input[name="title"]'); if (inp) inp.focus({ preventScroll: true }); }
+    // opens the create modal.
+    if (pendingOpenNew) {
+      pendingOpenNew = false;
+      openNewGalleryModal();
     }
   }
 
@@ -1955,6 +2076,7 @@
       '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('gd_details')) + '</h2><p class="sub">' + esc(t('gd_details_sub')) + '</p>' +
         '<form id="f-edit-gallery"><div class="form-row">' +
           '<div><label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label></div>' +
+          '<div><label>' + esc(t('gal_modal_date')) + '<input type="date" name="event_date" value="' + esc(g.event_date || '') + '"></label></div>' +
           '<div><label>' + esc(t('f_groom')) + '<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label></div>' +
           '<div><label>' + esc(t('f_bride')) + '<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label></div>' +
           '<div><label>' + esc(t('pub_album_limit_label')) + '<input type="number" name="album_pick_limit" min="1" max="500" value="' + (g.album_pick_limit == null ? '' : esc(g.album_pick_limit)) + '" placeholder="' + esc(t('pub_album_no_limit')) + '"></label></div>' +
@@ -2114,8 +2236,14 @@
         errEl.textContent = t('pub_album_limit_bad');
         return;
       }
+      // Event date: empty clears it; otherwise it must be YYYY-MM-DD.
+      const dateRaw = String(fd.get('event_date') ?? '').trim();
+      if (dateRaw !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) {
+        errEl.textContent = t('gal_modal_date_bad');
+        return;
+      }
       try {
-        await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), album_pick_limit: limitVal }) });
+        await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), album_pick_limit: limitVal, event_date: dateRaw === '' ? null : dateRaw }) });
         toast(t('toast_details_saved'));
         renderGalleryDetail(id);
       } catch (err) { errEl.textContent = err.message; }
