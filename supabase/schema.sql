@@ -38,6 +38,7 @@ create table if not exists galleries (
   cover_font text default 'Playfair Display',
   album_pick_limit integer check (album_pick_limit is null or (album_pick_limit between 1 and 500)),
   event_date date,
+  published boolean not null default true,
   created_at timestamptz not null default now()
 );
 
@@ -47,6 +48,19 @@ create table if not exists gallery_files (
   r2_key text not null,
   filename text not null,
   size_bytes integer not null,
+  section_id bigint references gallery_sections(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- Gallery sections (Pixells-style "إضافة قسم"): named groups inside
+-- one gallery ("التحضيرات", "الحفل", ...). Deleting a section NEVER
+-- deletes photos — its photos move back to uncategorized (section_id
+-- NULL) via the ON DELETE SET NULL above.
+create table if not exists gallery_sections (
+  id bigint generated always as identity primary key,
+  gallery_id bigint not null references galleries(id) on delete cascade,
+  title text not null,
+  sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
 
@@ -100,6 +114,8 @@ create table if not exists gallery_testimonials (
 
 create index if not exists galleries_photographer_id_idx on galleries(photographer_id);
 create index if not exists gallery_files_gallery_id_idx on gallery_files(gallery_id);
+create index if not exists gallery_sections_gallery_id_idx on gallery_sections(gallery_id);
+create index if not exists gallery_files_section_id_idx on gallery_files(section_id);
 create index if not exists gallery_favorites_gallery_id_idx on gallery_favorites(gallery_id);
 create index if not exists gallery_album_picks_gallery_id_idx on gallery_album_picks(gallery_id);
 create index if not exists gallery_events_gallery_id_idx on gallery_events(gallery_id);

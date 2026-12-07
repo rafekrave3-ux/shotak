@@ -253,6 +253,15 @@ function cleanEventDate(value) {
   return value.trim();
 }
 
+// Section title: 1-100 characters after trimming, anything else =
+// false (rejected with 400).
+function cleanSectionTitle(value) {
+  if (value === undefined || value === null) return false;
+  const s = String(value).trim();
+  if (s.length < 1 || s.length > 100) return false;
+  return s;
+}
+
 // Photographer social links (instagram/facebook/tiktok/whatsapp/website):
 // stored as given, rendered as https links client-side. Only filled
 // ones are exposed — an empty profile shows nothing.
@@ -494,15 +503,18 @@ function coverFileFor(gallery, files) {
   return files.find((f) => f.id === Number(gallery.cover_file_id)) || files[0] || null;
 }
 
-// Public gallery lookup: 404 unknown or expired. Never leaks the
-// file list or the password hash. An expired gallery is deleted
-// in the background (files verified gone from the cloud first, then
-// rows) so its photos never linger after the deadline — the 404 is
-// sent immediately either way.
+// Public gallery lookup: 404 unknown, expired, or unpublished. Never
+// leaks the file list or the password hash. An expired gallery is
+// deleted in the background (files verified gone from the cloud
+// first, then rows) so its photos never linger after the deadline —
+// the 404 is sent immediately either way. An unpublished gallery is
+// NOT deleted — the photographer only hid it; it comes back when
+// they publish it again.
 async function loadPublicGallery(code, res) {
   // The public address accepts the couple-name slug or the original code.
   const gallery = (await db.getGalleryByCode(code)) || (await db.getGalleryBySlug(code));
   if (!gallery) { res.status(404).json({ error: 'gallery not found' }); return null; }
+  if (gallery.published === false) { res.status(404).json({ error: 'gallery not found' }); return null; }
   if (isExpired(gallery)) {
     cleanupExpiredGallery(gallery);
     res.status(404).json({ error: 'gallery not found' });
@@ -901,7 +913,7 @@ app.get('/api/galleries', requireAuth, ah(async (req, res) => {
   res.json({ galleries: withSlugs.map((g) => ({
     id: g.id, code: g.code, title: g.title, expires_at: g.expires_at,
     created_at: g.created_at, file_count: g.file_count,
-    event_date: g.event_date ?? null,
+    event_date: g.event_date ?? null, published: g.published !== false,
     slug: g.slug ?? null, thumb_file_id: g.thumb_file_id ?? null,
     link: publicGalleryLink(g),
   })) });
@@ -965,28 +977,33 @@ app.get('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   if (!gallery) return;
   const slug = await ensureGallerySlug(gallery);
   const files = await db.listGalleryFiles(gallery.id);
+  const sections = await db.listGallerySections(gallery.id);
   res.json({
     id: gallery.id, code: gallery.code, title: gallery.title,
     bride_name: gallery.bride_name ?? null, groom_name: gallery.groom_name ?? null,
     event_date: gallery.event_date ?? null,
     cover_font: gallery.cover_font || DEFAULT_COVER_FONT,
     expires_at: gallery.expires_at, created_at: gallery.created_at,
+    published: gallery.published !== false,
     cover_file_id: gallery.cover_file_id ?? null,
     album_pick_limit: gallery.album_pick_limit ?? null,
     slug: slug ?? null,
     link: publicGalleryLink({ ...gallery, slug }),
-    files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
+    sections: sections.map((s) => ({ id: s.id, title: s.title, sort_order: s.sort_order })),
+    files: files.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at, section_id: f.section_id ?? null })),
   });
 }));
 
-// Edit a gallery's title / bride & groom names / album pick limit
-// (owner only). At least one field must be present; names are optional
-// and clearable (empty = null); the limit is null (unlimited) or an
-// integer 1-500 — anything else is rejected.
+// Edit a gallery's title / bride & groom names / album pick limit /
+// publish state / client password (owner only). At least one field
+// must be present; names are optional and clearable (empty = null);
+// the limit is null (unlimited) or an integer 1-500; published must
+// be a boolean; a new password must be 4-32 characters — anything
+// else is rejected.
 app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   const gallery = await loadOwnedGallery(req, res);
   if (!gallery) return;
-  const { title, bride_name, groom_name, album_pick_limit, event_date } = req.body || {};
+  const { title, bride_name, groom_name, album_pick_limit, event_date, published, password } = req.body || {};
   const patch = {};
   if (title !== undefined) {
     if (!title || String(title).trim().length < 1 || String(title).length > 100) {
@@ -1014,6 +1031,16 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
     if (v === false) return res.status(400).json({ error: 'event_date must be a valid YYYY-MM-DD date' });
     patch.event_date = v;
   }
+  if (published !== undefined) {
+    if (typeof published !== 'boolean') return res.status(400).json({ error: 'published must be a boolean' });
+    patch.published = published;
+  }
+  if (password !== undefined) {
+    if (!password || String(password).length < 4 || String(password).length > 32) {
+      return res.status(400).json({ error: 'gallery password must be 4-32 characters' });
+    }
+    patch.password_hash = hashPassword(String(password));
+  }
   if (!Object.keys(patch).length) {
     return res.status(400).json({ error: 'nothing to update' });
   }
@@ -1025,7 +1052,7 @@ app.patch('/api/galleries/:id', requireAuth, ah(async (req, res) => {
   res.json({
     id: updated.id, code: updated.code, title: updated.title,
     bride_name: updated.bride_name ?? null, groom_name: updated.groom_name ?? null,
-    event_date: updated.event_date ?? null,
+    event_date: updated.event_date ?? null, published: updated.published !== false,
     cover_font: updated.cover_font || DEFAULT_COVER_FONT,
     album_pick_limit: updated.album_pick_limit ?? null,
     slug: slug ?? null,
@@ -1059,6 +1086,80 @@ app.patch('/api/galleries/:id/cover', requireAuth, ah(async (req, res) => {
     updated = await db.setGalleryCover(gallery.id, null);
   }
   res.json({ cover_file_id: updated.cover_file_id ?? null, cover_font: updated.cover_font || DEFAULT_COVER_FONT });
+}));
+
+// ---- gallery sections (Pixells-style "إضافة قسم") ----
+// A section is only a label on photos. Owner only, scoped to the
+// gallery: a section id from another gallery is a 404, never a leak.
+// Deleting a section NEVER deletes photos — they move back to
+// uncategorized (section_id null).
+async function loadOwnedSection(gallery, sectionId, res) {
+  const section = await db.getGallerySection(sectionId);
+  if (!section || Number(section.gallery_id) !== Number(gallery.id)) {
+    res.status(404).json({ error: 'section not found' });
+    return null;
+  }
+  return section;
+}
+
+app.post('/api/galleries/:id/sections', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const title = cleanSectionTitle(req.body?.title);
+  if (title === false) return res.status(400).json({ error: 'section title must be 1-100 characters' });
+  let section;
+  try {
+    section = await db.createGallerySection(gallery.id, title);
+  } catch (err) {
+    if (/missing \(run the migration\)/.test(err.message)) return res.status(503).json({ error: 'sections are not available yet' });
+    throw err;
+  }
+  res.status(201).json({ id: section.id, title: section.title, sort_order: section.sort_order });
+}));
+
+app.patch('/api/galleries/:id/sections/:sectionId', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const section = await loadOwnedSection(gallery, req.params.sectionId, res);
+  if (!section) return;
+  const title = cleanSectionTitle(req.body?.title);
+  if (title === false) return res.status(400).json({ error: 'section title must be 1-100 characters' });
+  const updated = await db.updateGallerySection(section.id, { title });
+  res.json({ id: updated.id, title: updated.title, sort_order: updated.sort_order });
+}));
+
+app.delete('/api/galleries/:id/sections/:sectionId', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const section = await loadOwnedSection(gallery, req.params.sectionId, res);
+  if (!section) return;
+  const deleted = await db.deleteGallerySection(section.id);
+  res.json({ ok: true, moved: deleted ? deleted.moved : 0 });
+}));
+
+// Move one photo into a section (or back to uncategorized with
+// section_id null). The photo and the section must both belong to
+// this gallery.
+app.patch('/api/galleries/:id/photos/:fileId/section', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const file = await db.getGalleryFile(req.params.fileId);
+  if (!file || Number(file.gallery_id) !== Number(gallery.id)) {
+    return res.status(404).json({ error: 'photo not found' });
+  }
+  const sectionId = req.body?.section_id;
+  if (sectionId !== null && sectionId !== undefined && sectionId !== '') {
+    const section = await loadOwnedSection(gallery, sectionId, res);
+    if (!section) return;
+  }
+  let updated;
+  try {
+    updated = await db.setGalleryFileSection(file.id, sectionId == null || sectionId === '' ? null : Number(sectionId));
+  } catch (err) {
+    if (/missing \(run the migration\)/.test(err.message)) return res.status(503).json({ error: 'sections are not available yet' });
+    throw err;
+  }
+  res.json({ id: updated.id, section_id: updated.section_id ?? null });
 }));
 
 app.delete('/api/galleries/:id', requireAuth, ah(async (req, res) => {
@@ -1151,6 +1252,15 @@ app.post('/api/galleries/:id/upload-confirm', requireAuth, ah(async (req, res) =
   const keys = req.body?.keys;
   if (!Array.isArray(keys) || !keys.length) return res.status(400).json({ error: 'no uploaded photos to confirm' });
   if (keys.length > MAX_UPLOAD_BATCH) return res.status(400).json({ error: `too many photos in one batch (max ${MAX_UPLOAD_BATCH})` });
+  // New uploads land in the selected section (null = uncategorized).
+  // A section id from another gallery is rejected, never trusted.
+  let sectionId = null;
+  const rawSection = req.body?.section_id;
+  if (rawSection !== null && rawSection !== undefined && rawSection !== '') {
+    const section = await loadOwnedSection(gallery, rawSection, res);
+    if (!section) return;
+    sectionId = Number(section.id);
+  }
   const rows = [];
   const skipped = [];
   for (const key of keys) {
@@ -1158,11 +1268,11 @@ app.post('/api/galleries/:id/upload-confirm', requireAuth, ah(async (req, res) =
     const head = await storage.headObject(key).catch(() => ({ exists: false, size: 0 }));
     if (!head.exists) { skipped.push({ key, reason: 'not found in storage' }); continue; }
     const filename = String(key).split('/').pop().replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/, '');
-    rows.push({ r2_key: key, filename, size_bytes: head.size });
+    rows.push({ r2_key: key, filename, size_bytes: head.size, section_id: sectionId });
   }
   const saved = rows.length ? await db.addGalleryFiles(gallery.id, rows) : [];
   res.status(201).json({
-    added: saved.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at })),
+    added: saved.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size_bytes, created_at: f.created_at, section_id: f.section_id ?? null })),
     skipped,
   });
 }));
@@ -1283,27 +1393,26 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   return streamStoredFile(req, res, file, disposition);
 }));
 
-// Download all as ONE zip. Before streaming, every file is checked; if
-// any is missing the request fails with the missing names instead of
-// silently delivering a short zip.
-app.get('/api/g/:code/zip', ah(async (req, res) => {
-  const gallery = await loadPublicGallery(req.params.code, res);
-  if (!gallery) return;
-  if (!verifyGalleryToken(gallery.code, req.query.token, SECRET)) {
-    return res.status(401).json({ error: 'access token required' });
-  }
+// Stream one gallery as a ZIP: HEAD-check every photo first (the
+// 409 missing-file check is unchanged: a short ZIP is never
+// delivered silently), then fetch originals in small parallel
+// batches and append them as they land. Shared by the public
+// download (gallery token) and the owner download (signed in).
+// `log` fires the 'zip' activity event — only for client downloads;
+// the owner's own download is not client activity.
+async function streamGalleryZip(res, gallery, log) {
   const files = await db.listGalleryFiles(gallery.id);
   // HEAD checks run 8 at a time (was: one by one, a round-trip per
-  // photo before the ZIP even started). The 409 missing-file check is
-  // unchanged: a short ZIP is never delivered silently.
+  // photo before the ZIP even started).
   const heads = await mapLimit(files, 8, (f) => storage.headObject(f.r2_key));
   const missing = [];
   let totalBytes = 0;
   heads.forEach((h, i) => { if (!h.exists) missing.push(files[i].filename); else totalBytes += h.size; });
   if (missing.length) {
-    return res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
+    res.status(409).json({ error: 'some photos are missing on the server and were not included', missing, expectedCount: files.length });
+    return;
   }
-  fireEvent(gallery.id, 'zip', null, null);
+  if (log) fireEvent(gallery.id, 'zip', null, null);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="shotak-${gallery.code}.zip"`);
   res.setHeader('X-Total-Bytes', String(totalBytes));
@@ -1320,6 +1429,30 @@ app.get('/api/g/:code/zip', ah(async (req, res) => {
     for (let j = 0; j < batch.length; j++) archive.append(objs[j].stream, { name: batch[j].filename });
   }
   await archive.finalize();
+}
+
+// Download all as ONE zip. Before streaming, every file is checked; if
+// any is missing the request fails with the missing names instead of
+// silently delivering a short zip.
+app.get('/api/g/:code/zip', ah(async (req, res) => {
+  const gallery = await loadPublicGallery(req.params.code, res);
+  if (!gallery) return;
+  if (!verifyGalleryToken(gallery.code, req.query.token, SECRET)) {
+    return res.status(401).json({ error: 'access token required' });
+  }
+  await streamGalleryZip(res, gallery, true);
+}));
+
+// Owner download-all: the same ZIP as the public one, but for the
+// signed-in photographer — no gallery token needed, and no activity
+// event (the owner's own download is not client activity). The
+// session token may ride in ?token= because the download starts
+// from a plain link, which cannot send an Authorization header
+// (same reason as the owner file endpoint).
+app.get('/api/galleries/:id/zip', requireAuthOrQueryToken, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  await streamGalleryZip(res, gallery, false);
 }));
 
 // ---- favorites (client picks) ----
@@ -1405,6 +1538,23 @@ app.get('/api/me/activity', requireAuth, ah(async (req, res) => {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   res.json({ events: await db.listActivity(req.photographer.id, 50), monthlyOpens: await db.countOpensSince(req.photographer.id, monthStart) });
+}));
+
+// Per-gallery analytics for the detail page's rail: real counts from
+// gallery_events (opens, opens since month start, downloads, ZIPs).
+// Zero when nothing happened yet — never invented.
+app.get('/api/galleries/:id/stats', requireAuth, ah(async (req, res) => {
+  const gallery = await loadOwnedGallery(req, res);
+  if (!gallery) return;
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const [opens, opensMonth, downloads, zips] = await Promise.all([
+    db.countGalleryEvents(gallery.id, 'open'),
+    db.countGalleryEvents(gallery.id, 'open', monthStart),
+    db.countGalleryEvents(gallery.id, 'download'),
+    db.countGalleryEvents(gallery.id, 'zip'),
+  ]);
+  res.json({ opens, opensMonth, downloads, zips });
 }));
 
 // ---- owner admin panel (ADMIN_EMAIL only) ----

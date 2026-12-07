@@ -462,19 +462,25 @@ body.app-shell .topbar { display: none; }
   .dash-storage-pill { white-space: normal; }
   .gal-grid { grid-template-columns: repeat(2, 1fr); gap: 20px 12px; }
   .gal-modal { padding: 22px 18px; }
+  .gd-rail-collapse { display: none; }
+  .gd-title-text h1 { font-size: 22px; }
+  .gd-title-input { font-size: 20px; }
 }
 #dash-body .hint { color: var(--muted); }
 .empty { text-align: center; color: var(--muted); padding: 48px 16px; border: 1px dashed var(--bronze-line); border-radius: var(--radius); background: var(--surface); }
 .badge { display: inline-block; font-size: 12px; font-weight: 700; background: var(--accent-soft); color: var(--bronze-deep); border-radius: 999px; padding: 2px 10px; }
 .badge.expired { background: rgba(220, 38, 38, .10); color: var(--danger); }
 
-/* file grid — Pinterest-style masonry: images only, no borders, no
-   captions under the photos; varied heights from the photos' own aspect
-   ratios (CSS columns), 2 columns on phones, 3 on tablets, 4-5 desktop */
-.files { columns: 2; column-gap: 8px; margin-top: 16px; }
-@media (min-width: 640px) { .files { columns: 3; } }
-@media (min-width: 960px) { .files { columns: 4; } }
-.files .file { display: inline-block; width: 100%; margin: 0 0 8px; break-inside: avoid; }
+/* Owner file grid — Pixells-style uniform tiles (NOT the public
+   masonry grid, which is .pubgrid): identical square tiles on a
+   light background, the photo centered inside with a light frame
+   around it. .file/.ph are shared with the public grid, so every
+   owner-only override is scoped under .files. */
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin-top: 16px; }
+.files.compact { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; }
+.files .file { margin: 0; aspect-ratio: 1; background: #f4f1ec; }
+.files .ph { height: 100%; padding: 6px; }
+.files .ph > img { width: 100%; height: 100%; object-fit: contain; }
 .file { border-radius: 12px; overflow: hidden; }
 .ph { position: relative; overflow: hidden; }
 .ph > img { width: 100%; height: auto; object-fit: cover; display: block; background: var(--surface-warm); }
@@ -498,6 +504,143 @@ body.app-shell .topbar { display: none; }
 .corner-btn.tr { top: 10px; right: 10px; }
 .corner-btn.bl { bottom: 10px; left: 10px; }
 .corner-btn.tl { top: 10px; left: 10px; }
+.corner-btn.br { bottom: 10px; right: 10px; }
+/* Per-photo "move to section" menu: opens upward from the
+   bottom-right corner button, lists Uncategorized + the gallery's
+   sections with a check on the photo's current one. Anchored inside
+   the tile (the tile clips it) with a capped height so it scrolls
+   instead of overflowing on small tiles. */
+.gd-move-menu { position: absolute; bottom: 56px; right: 10px; z-index: 3; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); padding: 6px; min-width: 170px; max-width: calc(100% - 20px); max-height: calc(100% - 66px); overflow-y: auto; }
+.gd-move-menu[hidden] { display: none; }
+.gd-move-menu button { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 8px; cursor: pointer; color: var(--ink); text-align: start; }
+.gd-move-menu button:hover { background: #f5f1ea; }
+.gd-move-menu button.on { font-weight: 700; }
+.gd-move-check { visibility: hidden; color: var(--bark); font-weight: 700; flex: 0 0 auto; }
+.gd-move-menu button.on .gd-move-check { visibility: visible; }
+/* Small "Cover" badge on the cover photo's tile (top-left corner,
+   where no action button lives). */
+.cover-badge {
+  position: absolute; top: 10px; left: 10px; z-index: 2;
+  background: rgba(23, 19, 16, .65); color: #fff;
+  font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+}
+
+/* ---- gallery detail page (Pixells layout) ---- */
+/* Top bar: back + editable title + date on the inline-start side,
+   publish status + globe + preview on the inline-end side. */
+.gd-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid #ece6dd; margin-bottom: 16px; flex-wrap: wrap; }
+.gd-title-block { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.gd-back { flex: 0 0 auto; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 10px; margin-top: 2px; }
+.gd-back:hover { background: #f5f1ea; text-decoration: none; }
+.gd-back svg { width: 22px; height: 22px; }
+[dir="ltr"] .gd-back svg { transform: scaleX(-1); }
+.gd-title-text { min-width: 0; }
+.gd-title-text h1 { font-family: "Playfair Display", "Amiri", serif; font-size: 26px; margin: 0; line-height: 1.2; }
+.gd-date { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
+.gd-title-edit { flex: 0 0 auto; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 8px 4px; margin-top: 2px; }
+.gd-title-edit:hover { color: var(--ink); }
+.gd-title-edit svg { width: 18px; height: 18px; display: block; }
+.gd-title-input { font-family: "Playfair Display", "Amiri", serif; font-size: 24px; border: 1px solid var(--bronze-line); border-radius: 8px; padding: 2px 8px; width: min(420px, 60vw); background: #fff; color: var(--ink); }
+.gd-top-actions { display: flex; align-items: center; gap: 10px; position: relative; }
+.gd-status { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
+.gd-dot { width: 9px; height: 9px; border-radius: 50%; background: #9a938a; flex: 0 0 auto; }
+.gd-dot.on { background: #2f9e44; }
+.gd-dot.off { background: #9a938a; }
+.gd-chev { color: var(--muted); font-size: 13px; }
+.gd-status-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .14); padding: 6px; z-index: 20; min-width: 170px; }
+.gd-status-menu[hidden] { display: none; }
+.gd-status-menu button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 8px; cursor: pointer; color: var(--ink); text-align: start; }
+.gd-status-menu button:hover { background: #f5f1ea; }
+.gd-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: #fff; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; flex: 0 0 auto; }
+.gd-icon-btn:hover { background: #f5f1ea; }
+.gd-icon-btn svg { width: 19px; height: 19px; }
+.gd-unpub-hint { color: var(--muted); font-size: 14px; margin: -8px 0 12px; }
+/* Toolbar: tile size + filter on the inline-start side, upload on
+   the inline-end side. */
+.gd-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.gd-tools { display: flex; align-items: center; gap: 10px; }
+.gd-tool-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: #fff; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; flex: 0 0 auto; }
+.gd-tool-btn:hover { background: #f5f1ea; }
+.gd-tool-btn[aria-pressed="true"] { background: var(--bark); color: #fff; border-color: var(--bark); }
+.gd-tool-btn svg { width: 19px; height: 19px; }
+.gd-filter-wrap { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 38px; color: var(--ink); }
+.gd-filter-wrap select { border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; height: 100%; padding: 0; }
+.gd-filter-ic { display: inline-flex; color: var(--muted); }
+.gd-filter-ic svg { width: 17px; height: 17px; }
+.gd-upload-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--bark); color: #fff; border-radius: 10px; padding: 0 16px; height: 38px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.gd-upload-btn:hover { filter: brightness(1.07); }
+.gd-upload-btn svg { width: 18px; height: 18px; }
+.gd-upload-btn.disabled { opacity: .5; cursor: not-allowed; }
+.gd-upload-btn.drag { outline: 2px dashed #fff; outline-offset: -6px; }
+.gd-upstatus { margin-bottom: 8px; }
+.gd-upstatus:empty { display: none; }
+.gd-uphint { margin: -12px 0 16px; font-size: 13px; }
+/* Gallery sections (Pixells "Add section"): upload-side picker next
+   to the upload button, grouped grid with a header per section. */
+.gd-upside { display: flex; align-items: center; gap: 10px; }
+.gd-section-select-wrap { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 38px; color: var(--ink); font-size: 14px; }
+.gd-section-select-wrap select { border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; height: 100%; padding: 0; max-width: 180px; }
+.gd-section-select-wrap select:disabled { opacity: .5; cursor: not-allowed; }
+button.gd-upload-btn { border: 0; font: inherit; }
+.gd-group { margin-bottom: 28px; }
+.gd-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 0; }
+.gd-group-head h3 { font-size: 16px; margin: 0; }
+.gd-group-count { color: var(--muted); font-weight: 400; font-size: 14px; }
+.gd-group-actions { display: flex; gap: 4px; }
+.gd-group-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; padding: 4px 6px; }
+.gd-group-btn:hover { color: var(--ink); }
+.gd-group-btn.danger:hover { color: #a33; }
+.gd-group-empty { margin: 4px 0 0; }
+.up-picked { display: block; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+.up-picked:empty { display: none; }
+/* Right settings rail (replaces the sidebar on #/gallery/:id): cover
+   preview, analytics/design/settings tabs, user chip at the bottom. */
+.gd-rail { gap: 18px; }
+.gd-rail-collapse { align-self: flex-end; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 4px; line-height: 0; }
+.gd-rail-collapse:hover { color: var(--ink); }
+.gd-rail-collapse svg { width: 20px; height: 20px; }
+[dir="ltr"] .gd-rail-collapse svg { transform: scaleX(-1); }
+.gd-rail-cover { aspect-ratio: 4 / 3; background: #ece6dd; border-radius: 12px; overflow: hidden; flex: 0 0 auto; }
+.gd-rail-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gd-rail-cover-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; padding: 12px; text-align: center; }
+.gd-rail-tabs { display: flex; justify-content: space-around; border-bottom: 1px solid #ece6dd; flex: 0 0 auto; }
+.gd-rail-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: #8a8073; cursor: pointer; padding: 10px 8px; margin-bottom: -1px; }
+.gd-rail-tab:hover { color: var(--ink); }
+.gd-rail-tab.on { color: var(--bark); border-bottom-color: var(--bark); }
+.gd-rail-tab svg { width: 20px; height: 20px; display: block; }
+.gd-rail-panel { flex: 1 1 auto; min-height: 0; }
+.gd-rail-h { font-size: 15px; margin: 0 0 14px; }
+.gd-rail-block { margin-bottom: 22px; }
+.gd-rail-block h4 { font-size: 14px; margin: 0 0 4px; }
+.gd-rail-block .sub { font-size: 13px; }
+.gd-rail-row { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--ink); margin-bottom: 10px; }
+.gd-rail-ic { color: var(--muted); display: inline-flex; }
+.gd-rail-ic svg { width: 18px; height: 18px; }
+.gd-rail-btn { width: 100%; margin-bottom: 8px; justify-content: center; }
+.gd-rail-line { font-size: 13px; color: var(--muted); margin: 10px 0; }
+.gd-rail-panel .hint { font-size: 12px; margin: 6px 0 0; }
+.gd-rail-panel .err { font-size: 13px; margin: 8px 0 0; }
+.gd-rail-actions { margin-top: 10px; }
+.gd-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0; font-size: 14px; font-weight: 700; }
+.gd-switch { width: 44px; height: 24px; border-radius: 999px; border: 0; background: #d8d0c4; cursor: pointer; position: relative; padding: 0; flex: 0 0 auto; }
+.gd-switch span { position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .18s ease; }
+.gd-switch.on { background: var(--bark); }
+[dir="rtl"] .gd-switch.on span { transform: translateX(-20px); }
+[dir="ltr"] .gd-switch.on span { transform: translateX(20px); }
+.gd-stat-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid #f0ebe2; font-size: 14px; }
+.gd-stat-row span { color: var(--muted); }
+.gd-stat-row b { font-size: 16px; }
+/* Collapsed rail: slim icon strip — cover box, panel and user meta
+   hide; the tabs stack vertically and re-expand on click. */
+.dash-side.rail-collapsed { flex-basis: 64px; padding-inline: 8px; }
+.dash-side.rail-collapsed .gd-rail-cover,
+.dash-side.rail-collapsed .gd-rail-panel,
+.dash-side.rail-collapsed .dash-user-meta,
+.dash-side.rail-collapsed .dash-user-chev { display: none; }
+.dash-side.rail-collapsed .gd-rail-tabs { flex-direction: column; align-items: center; border-bottom: 0; gap: 6px; }
+.dash-side.rail-collapsed .gd-rail-tab { border-bottom: 0; }
+.dash-side.rail-collapsed .gd-rail-collapse svg { transform: scaleX(-1); }
+[dir="ltr"] .dash-side.rail-collapsed .gd-rail-collapse svg { transform: none; }
 /* album pick check (top-left corner circle): plain ✓ when unpicked,
    filled bronze when picked — same circle language as the other corners. */
 .pick-btn { font-size: 20px; line-height: 1; font-weight: 700; }

@@ -108,6 +108,7 @@
   // with a trash icon; the heart stays a glyph.
   const ICO_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v14"/><path d="M6 12l6 6 6-6"/></svg>';
   const ICO_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+  const ICO_MOVE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
 
   // ---- bilingual UI (the whole app) ----
   // Small dictionary for every UI string in the app. User content
@@ -335,6 +336,61 @@
       toast_cover_set: 'تم تعيين صورة الغلاف',
       confirm_cover_remove: 'تشيل صورة الغلاف؟ هيرجع الغلاف لأول صورة في المعرض.',
       toast_cover_removed: 'تم إزالة صورة الغلاف',
+      // gallery detail page (Pixells layout): top bar, toolbar, rail
+      gd_back: 'رجوع للمعارض',
+      gd_preview: 'معاينة',
+      gd_status_published: 'منشور',
+      gd_status_unpublished: 'غير منشور',
+      gd_status_hint_unpub: 'الرابط العام مخفي لحد ما تنشر المعرض تاني.',
+      gd_upload_files: 'رفع الملفات',
+      gd_tile_size: 'تغيير حجم الصور',
+      gd_filter: 'تصفية',
+      gd_filter_all: 'الكل',
+      gd_filter_fav: 'المفضلة',
+      gd_filter_picks: 'مختارة للألبوم',
+      gd_filter_cover: 'الغلاف',
+      // gallery sections (Pixells "إضافة قسم")
+      gd_add_section: 'إضافة قسم',
+      gd_section_name: 'اسم القسم',
+      gd_section_name_ph: 'مثال: التحضيرات',
+      gd_section_create: 'إنشاء القسم',
+      gd_section_rename_title: 'إعادة تسمية القسم',
+      gd_section_rename: 'إعادة تسمية',
+      gd_section_delete: 'حذف القسم',
+      gd_section_uncategorized: 'بدون قسم',
+      gd_section_upload_to: 'ارفع في:',
+      gd_section_empty: 'لسه مفيش صور في القسم ده',
+      gd_section_delete_confirm: 'تحذف القسم ده؟ الصور اللي فيه هتتنقل لـ "بدون قسم" ومش هتتمسح.',
+      gd_section_created: 'تم إنشاء القسم',
+      gd_section_renamed: 'تم تعديل اسم القسم',
+      gd_section_deleted: 'تم حذف القسم — الصور اتنقلت لبدون قسم',
+      gd_section_name_bad: 'اسم القسم لازم يكون من حرف لـ ١٠٠ حرف',
+      gd_section_move: 'نقل إلى قسم',
+      gd_section_moved: 'تم نقل الصورة إلى {section}',
+      gd_rail_settings: 'الإعدادات',
+      gd_rail_design: 'التصميم',
+      gd_rail_analytics: 'التحليلات',
+      gd_rail_sharing: 'المشاركة والخصوصية',
+      gd_rail_downloads: 'التنزيلات',
+      gd_rail_delete: 'حذف المعرض',
+      gd_rail_password: 'باسوورد العميل',
+      gd_rail_dl_zip: 'تحميل الكل (ZIP)',
+      gd_rail_dl_nozip: 'تحميل بدون ضغط',
+      gd_rail_stats_photos: 'الصور',
+      gd_rail_stats_opens: 'الفتحات',
+      gd_rail_stats_opens_month: 'فتحات الشهر',
+      gd_rail_stats_downloads: 'التحميلات',
+      gd_rail_stats_zips: 'تحميل الكل (ZIP)',
+      gd_rail_stats_favs: 'المفضلة',
+      gd_rail_stats_picks: 'اختيارات الألبوم',
+      gd_rail_collapse: 'طي القائمة',
+      gd_rail_cover_badge: 'الغلاف',
+      gd_rail_no_cover: 'مفيش صورة غلاف',
+      gd_published_toast: 'تم نشر المعرض — الرابط العام شغال دلوقتي',
+      gd_unpublished_toast: 'المعرض بقى غير منشور — الرابط العام مخفي',
+      gd_password_changed: 'تم تغيير باسوورد العميل',
+      gd_password_bad: 'الباسوورد لازم يكون من ٤ لـ ٣٢ حرف',
+      gal_status_unpublished: 'غير منشور',
       // settings
       set_sub: 'اسمك وشعارك — الشعار بيظهر على صفحة تحميل العميل.',
       set_save_name: 'حفظ الاسم', set_logo_title: 'الشعار',
@@ -615,6 +671,61 @@
       toast_cover_set: 'Cover photo set',
       confirm_cover_remove: 'Remove the cover photo? The cover will go back to the first photo in the gallery.',
       toast_cover_removed: 'Cover photo removed',
+      // gallery detail page (Pixells layout): top bar, toolbar, rail
+      gd_back: 'Back to galleries',
+      gd_preview: 'Preview',
+      gd_status_published: 'Published',
+      gd_status_unpublished: 'Unpublished',
+      gd_status_hint_unpub: 'The public link is hidden until you publish the gallery again.',
+      gd_upload_files: 'Upload files',
+      gd_tile_size: 'Change tile size',
+      gd_filter: 'Filter',
+      gd_filter_all: 'All',
+      gd_filter_fav: 'Favorites',
+      gd_filter_picks: 'Album picks',
+      gd_filter_cover: 'Cover',
+      // gallery sections (Pixells "Add section")
+      gd_add_section: 'Add section',
+      gd_section_name: 'Section name',
+      gd_section_name_ph: 'e.g. Getting ready',
+      gd_section_create: 'Create section',
+      gd_section_rename_title: 'Rename section',
+      gd_section_rename: 'Rename',
+      gd_section_delete: 'Delete section',
+      gd_section_uncategorized: 'Uncategorized',
+      gd_section_upload_to: 'Upload to:',
+      gd_section_empty: 'No photos in this section yet',
+      gd_section_delete_confirm: 'Delete this section? Its photos will move to "Uncategorized" — they will not be deleted.',
+      gd_section_created: 'Section created',
+      gd_section_renamed: 'Section renamed',
+      gd_section_deleted: 'Section deleted — photos moved to Uncategorized',
+      gd_section_name_bad: 'Section name must be 1–100 characters',
+      gd_section_move: 'Move to section',
+      gd_section_moved: 'Photo moved to {section}',
+      gd_rail_settings: 'Settings',
+      gd_rail_design: 'Design',
+      gd_rail_analytics: 'Analytics',
+      gd_rail_sharing: 'Sharing & privacy',
+      gd_rail_downloads: 'Downloads',
+      gd_rail_delete: 'Delete gallery',
+      gd_rail_password: 'Client password',
+      gd_rail_dl_zip: 'Download all (ZIP)',
+      gd_rail_dl_nozip: 'Download without ZIP',
+      gd_rail_stats_photos: 'Photos',
+      gd_rail_stats_opens: 'Opens',
+      gd_rail_stats_opens_month: 'Opens this month',
+      gd_rail_stats_downloads: 'Downloads',
+      gd_rail_stats_zips: 'Download-all (ZIP)',
+      gd_rail_stats_favs: 'Favorites',
+      gd_rail_stats_picks: 'Album picks',
+      gd_rail_collapse: 'Collapse panel',
+      gd_rail_cover_badge: 'Cover',
+      gd_rail_no_cover: 'No cover photo',
+      gd_published_toast: 'Gallery published — the public link works now',
+      gd_unpublished_toast: 'Gallery unpublished — the public link is hidden',
+      gd_password_changed: 'Client password changed',
+      gd_password_bad: 'Password must be 4–32 characters',
+      gal_status_unpublished: 'Unpublished',
       // settings
       set_sub: 'Your name and logo — the logo appears on the client download page.',
       set_save_name: 'Save name', set_logo_title: 'Logo',
@@ -752,6 +863,15 @@
     try {
       return new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(new Date(isoDate + 'T00:00:00')).toUpperCase();
     } catch { return String(isoDate || ''); }
+  }
+
+  // Short numeric date under the gallery title, Pixells-style:
+  // "09/12/2026" (MM/DD/YYYY in both languages).
+  function fmtShortDate(iso) {
+    try {
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? new Date(iso + 'T00:00:00') : new Date(iso);
+      return new Intl.DateTimeFormat('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }).format(d);
+    } catch { return String(iso || ''); }
   }
 
   function relTime(iso) {
@@ -1442,9 +1562,22 @@
   // bell and the profile chip — exactly as the dashboard had them.
   let shellOn = false;
   let shellLang = null;
+  let shellMode = null;
   let shellDocBound = false;
   let shellGalleryCount = null;
   let pendingOpenNew = false;
+  // Gallery detail page state: which rail tab is open ('settings' by
+  // default, like Pixells), the loaded gallery + summaries the rail
+  // renders from, and the photo-grid filter / tile size.
+  let railTab = 'settings';
+  let gdData = null;
+  let gdFilter = 'all';
+  let gdCompact = false;
+  // Gallery sections: which section new uploads go to (null =
+  // uncategorized). Survives re-renders like the filter; resets when
+  // switching galleries or when the section no longer exists.
+  let gdSection = null;
+  let gdSectionGalId = null;
 
   function shellAvatarHtml() {
     const who = me.name || me.email || '';
@@ -1472,10 +1605,41 @@
     calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
     filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
     sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"/><path d="M4 13l3 3 3-3"/><path d="M17 20V4"/><path d="M14 7l3-3 3 3"/></svg>',
+    chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22C6.49 22 2 16.97 2 12S6.49 2 12 2s10 4.04 10 9c0 3-2.5 5-5 5h-2.5c-1.1 0-2 .9-2 2 0 1.1.9 2 2 2H17c.55 0 1 .45 1 1 0 1.1-.9 1-2 1z"/><circle cx="7.5" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="11" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>',
+    chevR: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   };
 
-  function shellHtml() {
+  // The sidebar is the main nav on most photographer pages — but on
+  // the gallery detail page (Pixells) it becomes the gallery's
+  // settings rail instead: cover preview, analytics/design/settings
+  // tabs, and the user chip at the bottom. Same element, same
+  // position, same mobile drawer — only the content swaps. The rail
+  // panels are filled by renderRail() once the gallery loads.
+  function shellHtml(mode) {
     const who = me.name || me.email || '';
+    const mobilebar = '<div class="dash-mobilebar"><button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button><a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a></div>';
+    const userChip = '<a class="dash-user" href="#/settings">' + shellAvatarHtml() +
+      '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span><span class="dash-user-chev" aria-hidden="true">‹</span></a>';
+    if (mode === 'rail') return '<div class="dash-shell">' +
+      '<aside class="dash-side gd-rail" id="dash-side">' +
+        '<button class="gd-rail-collapse" id="gd-rail-collapse" type="button" aria-label="' + esc(t('gd_rail_collapse')) + '">' + IC.chevR + '</button>' +
+        '<div class="gd-rail-cover" id="gd-rail-cover"></div>' +
+        '<div class="gd-rail-tabs" role="tablist">' +
+          '<button class="gd-rail-tab" type="button" data-rail-tab="analytics" role="tab" aria-label="' + esc(t('gd_rail_analytics')) + '">' + IC.chart + '</button>' +
+          '<button class="gd-rail-tab" type="button" data-rail-tab="design" role="tab" aria-label="' + esc(t('gd_rail_design')) + '">' + IC.palette + '</button>' +
+          '<button class="gd-rail-tab on" type="button" data-rail-tab="settings" role="tab" aria-label="' + esc(t('gd_rail_settings')) + '">' + IC.gear + '</button>' +
+        '</div>' +
+        '<div class="gd-rail-panel" id="gd-rail-panel"></div>' +
+        userChip +
+      '</aside>' +
+      '<div class="dash-main">' + mobilebar + '<div id="app-content"></div></div>' +
+    '</div>';
     return '<div class="dash-shell">' +
       '<aside class="dash-side" id="dash-side">' +
         '<a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a>' +
@@ -1486,13 +1650,9 @@
           '<a href="#/settings" data-shell-nav="settings">' + IC.sliders + '<span>' + esc(t('nav_settings')) + '</span></a>' +
           (me.isAdmin ? '<a href="#/admin" data-shell-nav="admin">' + IC.shield + '<span>' + esc(t('nav_admin')) + '</span></a>' : '') +
         '</nav>' +
-        '<a class="dash-user" href="#/settings">' + shellAvatarHtml() +
-          '<span class="dash-user-meta"><b>' + esc(who) + '</b><span>' + esc(me.email || '') + '</span></span><span class="dash-user-chev" aria-hidden="true">‹</span></a>' +
+        userChip +
       '</aside>' +
-      '<div class="dash-main">' +
-        '<div class="dash-mobilebar"><button class="dash-side-toggle" id="dash-side-toggle" type="button" aria-label="' + esc(t('nav_menu')) + '">☰</button><a class="dash-brand" href="#/dashboard"><img class="brand-mark" src="/api/site-logo.png" alt="Shotak"><span class="brand-name">Shotak</span></a></div>' +
-        '<div id="app-content"></div>' +
-      '</div>' +
+      '<div class="dash-main">' + mobilebar + '<div id="app-content"></div></div>' +
     '</div>';
   }
 
@@ -1547,6 +1707,19 @@
       side.classList.toggle('open');
     };
     side.querySelectorAll('a').forEach((a) => { a.addEventListener('click', () => side.classList.remove('open')); });
+    // Gallery rail: collapse to a slim icon strip (desktop only), and
+    // the three tabs switch the panel. Clicking a tab while collapsed
+    // expands the rail first.
+    const collapseBtn = document.getElementById('gd-rail-collapse');
+    if (collapseBtn) collapseBtn.onclick = () => side.classList.toggle('rail-collapsed');
+    document.querySelectorAll('[data-rail-tab]').forEach((b) => {
+      b.onclick = () => {
+        side.classList.remove('rail-collapsed');
+        railTab = b.getAttribute('data-rail-tab');
+        document.querySelectorAll('[data-rail-tab]').forEach((x) => x.classList.toggle('on', x === b));
+        renderRail();
+      };
+    });
   }
 
   // Sidebar drawer on phones: it closes on Escape or on a tap outside
@@ -1569,13 +1742,14 @@
   }
 
   // Enter the shell for a photographer page: build it once (or rebuild
-  // it when the language changed so its strings follow), then only
-  // switch the active nav item — the sidebar never re-renders or
-  // flickers between shell pages.
-  function ensureShell(activeKey) {
-    if (!shellOn || shellLang !== lang) {
-      view.innerHTML = shellHtml();
+  // it when the language changed or the mode switched between the main
+  // nav and the gallery rail), then only switch the active nav item —
+  // the sidebar never re-renders or flickers between shell pages.
+  function ensureShell(activeKey, mode = 'nav') {
+    if (!shellOn || shellLang !== lang || shellMode !== mode) {
+      view.innerHTML = shellHtml(mode);
       shellLang = lang;
+      shellMode = mode;
       shellOn = true;
       document.body.classList.add('app-shell');
       bindShellElements();
@@ -1591,6 +1765,7 @@
   function exitShell() {
     if (!shellOn) return;
     shellOn = false;
+    shellMode = null;
     document.body.classList.remove('app-shell');
     view.innerHTML = '';
   }
@@ -1693,16 +1868,18 @@
     // the gallery; clicking the card itself opens it.
     function galCardHtml(g) {
       const expired = Date.now() > new Date(g.expires_at).getTime();
+      const published = g.published !== false;
+      const status = expired ? 'expired' : (published ? 'active' : 'unpublished');
       const photo = g.thumb_file_id
         ? '<img class="gal-photo" loading="lazy" src="' + esc(ownerThumbUrl(g.id, g.thumb_file_id)) + '" alt="" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, g.thumb_file_id, false)) + '">'
         : '<div class="gal-photo gal-photo-empty" aria-hidden="true"></div>';
-      return '<article class="gal-card" data-title="' + esc(g.title.toLowerCase()) + '" data-status="' + (expired ? 'expired' : 'active') + '" data-event="' + esc(g.event_date || '') + '" data-id="' + g.id + '">' +
+      return '<article class="gal-card" data-title="' + esc(g.title.toLowerCase()) + '" data-status="' + status + '" data-event="' + esc(g.event_date || '') + '" data-id="' + g.id + '">' +
         '<div class="gal-photo-wrap">' + photo +
           '<button class="gal-corner" type="button" data-copy-link="' + esc(g.link) + '" aria-label="' + esc(t('copy_link')) + '">' + IC.link + '</button>' +
           '<button class="gal-corner gal-corner-del" type="button" data-del="' + g.id + '" aria-label="' + esc(t('delete_btn')) + '">' + ICO_TRASH + '</button>' +
         '</div>' +
         (g.event_date ? '<p class="gal-date">' + esc(fmtEventDate(g.event_date)) + '</p>' : '') +
-        '<h3 class="gal-title"><span class="gal-dot ' + (expired ? 'expired' : 'active') + '" title="' + esc(t(expired ? 'badge_expired' : 'badge_active')) + '"></span>' + esc(g.title) + '</h3>' +
+        '<h3 class="gal-title"><span class="gal-dot ' + (status === 'active' ? 'active' : 'expired') + '" title="' + esc(t(status === 'active' ? 'badge_active' : (status === 'expired' ? 'badge_expired' : 'gal_status_unpublished'))) + '"></span>' + esc(g.title) + '</h3>' +
       '</article>';
     }
 
@@ -1713,8 +1890,10 @@
         if (filters.q && !g.title.toLowerCase().includes(filters.q)) return false;
         if (filters.status !== 'all') {
           const expired = Date.now() > new Date(g.expires_at).getTime();
-          if (filters.status === 'active' && expired) return false;
+          const published = g.published !== false;
+          if (filters.status === 'active' && (expired || !published)) return false;
           if (filters.status === 'expired' && !expired) return false;
+          if (filters.status === 'unpublished' && (expired || published)) return false;
         }
         if (filters.date && g.event_date !== filters.date) return false;
         return true;
@@ -1738,6 +1917,7 @@
           '<option value="all">' + esc(t('gal_status_all')) + '</option>' +
           '<option value="active">' + esc(t('gal_status_active')) + '</option>' +
           '<option value="expired">' + esc(t('gal_status_expired')) + '</option>' +
+          '<option value="unpublished">' + esc(t('gal_status_unpublished')) + '</option>' +
         '</select></label>' +
         '<button class="gal-filter-btn" type="button" id="gal-sort"><span class="gal-filter-ic">' + IC.sort + '</span><span id="gal-sort-label">' + esc(t('gal_sort_newest')) + '</span></button>' +
       '</div>' +
@@ -2041,56 +2221,450 @@
   }
 
   // ---- gallery detail ----
+  // ---- gallery detail rail (Pixells settings rail) ----
+  // The sidebar becomes this rail on #/gallery/:id: cover preview on
+  // top, analytics / design / settings tabs, user chip at the bottom.
+  // Only real Shotak features appear — no store, no AI search (those
+  // do not exist in Shotak). The panels render from gdData, set by
+  // renderGalleryDetail; switching tabs re-renders in place.
+  function renderRail() {
+    const panel = document.getElementById('gd-rail-panel');
+    const coverBox = document.getElementById('gd-rail-cover');
+    if (!panel) return;
+    const d = gdData;
+    if (coverBox) {
+      if (d && d.g) {
+        const cover = d.g.files.find((f) => f.id === Number(d.g.cover_file_id));
+        const first = cover || d.g.files[0];
+        coverBox.innerHTML = first
+          ? '<img src="' + esc(ownerThumbUrl(d.g.id, first.id)) + '" alt="">'
+          : '<div class="gd-rail-cover-empty">' + esc(t('gd_rail_no_cover')) + '</div>';
+      } else {
+        coverBox.innerHTML = '<div class="gd-rail-cover-empty"></div>';
+      }
+    }
+    if (!d || !d.g) { panel.innerHTML = ''; return; }
+    if (railTab === 'design') panel.innerHTML = railDesignHtml(d);
+    else if (railTab === 'analytics') panel.innerHTML = railAnalyticsHtml(d);
+    else panel.innerHTML = railSettingsHtml(d);
+    bindRailPanel(d);
+  }
+
+  function railSettingsHtml(d) {
+    const g = d.g;
+    const published = g.published !== false;
+    const expired = Date.now() > new Date(g.expires_at).getTime();
+    return '<h3 class="gd-rail-h">' + esc(t('gd_rail_settings')) + '</h3>' +
+      '<div class="gd-rail-block"><div class="gd-rail-row"><span class="gd-rail-ic">' + IC.share + '</span><span>' + esc(t('gd_rail_sharing')) + '</span></div>' +
+      '<button class="btn sm gd-rail-btn" id="gd-rail-copy-link" type="button">' + esc(t('copy_client_link')) + '</button>' +
+      '<label class="gd-switch-row"><span>' + esc(t(published ? 'gd_status_published' : 'gd_status_unpublished')) + '</span>' +
+      '<button class="gd-switch' + (published ? ' on' : '') + '" id="gd-rail-pub" type="button" role="switch" aria-checked="' + (published ? 'true' : 'false') + '" aria-label="' + esc(t('gd_status_published')) + '"><span></span></button></label>' +
+      (published ? '' : '<p class="hint">' + esc(t('gd_status_hint_unpub')) + '</p>') +
+      '<p class="gd-rail-line">' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p>' +
+      '<label>' + esc(t('pub_album_limit_label')) + '<input type="number" id="gd-rail-limit" min="1" max="500" value="' + (g.album_pick_limit == null ? '' : esc(g.album_pick_limit)) + '" placeholder="' + esc(t('pub_album_no_limit')) + '"></label>' +
+      '<p class="hint">' + esc(t('pub_album_limit_hint')) + '</p>' +
+      '<label>' + esc(t('gd_rail_password')) + '<input type="text" id="gd-rail-password" minlength="4" maxlength="32" placeholder="' + esc(t('ph_password_min4')) + '" autocomplete="off"></label>' +
+      '<div class="gd-rail-actions"><button class="btn sm" id="gd-rail-save-privacy" type="button">' + esc(t('save_details')) + '</button></div>' +
+      '<p class="err" id="e-rail-privacy"></p></div>' +
+      '<div class="gd-rail-block"><div class="gd-rail-row"><span class="gd-rail-ic">' + IC.download + '</span><span>' + esc(t('gd_rail_downloads')) + '</span></div>' +
+      '<button class="btn sm gd-rail-btn" id="gd-rail-zip" type="button"' + (g.files.length ? '' : ' disabled') + '>' + esc(t('gd_rail_dl_zip')) + '</button>' +
+      '<button class="btn ghost sm gd-rail-btn" id="gd-rail-nozip" type="button"' + (g.files.length ? '' : ' disabled') + '>' + esc(t('gd_rail_dl_nozip')) + '</button>' +
+      '<p class="hint" id="gd-rail-dl-status"></p></div>' +
+      '<div class="gd-rail-block"><button class="btn danger sm gd-rail-btn" id="gd-rail-delete" type="button">' + esc(t('gd_rail_delete')) + '</button></div>';
+  }
+
+  function railDesignHtml(d) {
+    const g = d.g;
+    return '<h3 class="gd-rail-h">' + esc(t('gd_rail_design')) + '</h3>' +
+      '<div class="gd-rail-block"><h4>' + esc(t('cover_title')) + '</h4><p class="sub">' + esc(t('cover_sub')) + '</p>' + coverSectionHtml(g) + '</div>' +
+      '<div class="gd-rail-block"><h4>' + esc(t('font_title')) + '</h4><p class="sub">' + esc(t('font_sub')) + '</p>' +
+        '<div class="font-pick">' + COVER_FONTS.map((f) => '<button class="font-opt' + (f === (g.cover_font || DEFAULT_COVER_FONT) ? ' on' : '') + '" data-font="' + esc(f) + '" type="button" style="font-family:\'' + esc(f) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(f) + '</button>').join('') + '</div></div>' +
+      '<div class="gd-rail-block"><h4>' + esc(t('gd_details')) + '</h4><p class="sub">' + esc(t('gd_details_sub')) + '</p>' +
+        '<form id="f-edit-gallery">' +
+          '<label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label>' +
+          '<label>' + esc(t('gal_modal_date')) + '<input type="date" name="event_date" value="' + esc(g.event_date || '') + '"></label>' +
+          '<label>' + esc(t('f_groom')) + '<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label>' +
+          '<label>' + esc(t('f_bride')) + '<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label>' +
+          '<button class="btn sm" type="submit">' + esc(t('save_details')) + '</button>' +
+          '<p class="err" id="e-edit-gallery"></p>' +
+        '</form></div>';
+  }
+
+  function railAnalyticsHtml(d) {
+    const g = d.g;
+    const s = d.stats || {};
+    const favTotal = (d.favSum.byFile || []).reduce((n, x) => n + (x.count || 0), 0);
+    const pickTotal = (d.albumSum.byClient || []).reduce((n, c) => n + (c.file_ids || []).length, 0);
+    const row = (label, value) => '<div class="gd-stat-row"><span>' + esc(label) + '</span><b>' + esc(String(value)) + '</b></div>';
+    return '<h3 class="gd-rail-h">' + esc(t('gd_rail_analytics')) + '</h3>' +
+      row(t('gd_rail_stats_photos'), g.files.length) +
+      row(t('gd_rail_stats_opens'), s.opens ?? '—') +
+      row(t('gd_rail_stats_opens_month'), s.opensMonth ?? '—') +
+      row(t('gd_rail_stats_downloads'), s.downloads ?? '—') +
+      row(t('gd_rail_stats_zips'), s.zips ?? '—') +
+      row(t('gd_rail_stats_favs'), favTotal) +
+      row(t('gd_rail_stats_picks'), pickTotal);
+  }
+
+  // Bind the controls of whichever rail panel is showing.
+  function bindRailPanel(d) {
+    const g = d.g;
+    if (railTab === 'settings') {
+      const copyBtn = document.getElementById('gd-rail-copy-link');
+      if (copyBtn) copyBtn.onclick = () => copyText(g.link, t('toast_link_copied'));
+      const pubBtn = document.getElementById('gd-rail-pub');
+      if (pubBtn) pubBtn.onclick = async () => {
+        const pub = !(g.published !== false);
+        try {
+          await api('/api/galleries/' + g.id, { method: 'PATCH', body: JSON.stringify({ published: pub }) });
+          if (pub) toast(t('gd_published_toast')); else toast(t('gd_unpublished_toast'));
+          renderGalleryDetail(g.id);
+        } catch (err) { toast(err.message); }
+      };
+      const saveBtn = document.getElementById('gd-rail-save-privacy');
+      if (saveBtn) saveBtn.onclick = async () => {
+        const errEl = document.getElementById('e-rail-privacy');
+        if (errEl) errEl.textContent = '';
+        const limitRaw = String((document.getElementById('gd-rail-limit') || {}).value ?? '').trim();
+        const limitVal = limitRaw === '' ? null : Number(limitRaw);
+        if (limitRaw !== '' && (!Number.isInteger(limitVal) || limitVal < 1 || limitVal > 500)) {
+          if (errEl) errEl.textContent = t('pub_album_limit_bad');
+          return;
+        }
+        const pwRaw = String((document.getElementById('gd-rail-password') || {}).value ?? '').trim();
+        if (pwRaw !== '' && (pwRaw.length < 4 || pwRaw.length > 32)) {
+          if (errEl) errEl.textContent = t('gd_password_bad');
+          return;
+        }
+        const patch = { album_pick_limit: limitVal };
+        if (pwRaw !== '') patch.password = pwRaw;
+        try {
+          await api('/api/galleries/' + g.id, { method: 'PATCH', body: JSON.stringify(patch) });
+          if (pwRaw !== '') toast(t('gd_password_changed')); else toast(t('toast_details_saved'));
+          renderGalleryDetail(g.id);
+        } catch (err) { if (errEl) errEl.textContent = err.message; }
+      };
+      const zipBtn = document.getElementById('gd-rail-zip');
+      if (zipBtn) zipBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = '/api/galleries/' + g.id + '/zip?token=' + encodeURIComponent(getToken() || '');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+      const nozipBtn = document.getElementById('gd-rail-nozip');
+      if (nozipBtn) nozipBtn.onclick = async () => {
+        const files = g.files;
+        if (!files.length || nozipBtn.disabled) return;
+        nozipBtn.disabled = true;
+        const label = nozipBtn.textContent;
+        const status = document.getElementById('gd-rail-dl-status');
+        try {
+          for (let i = 0; i < files.length; i++) {
+            if (status) status.textContent = t('pub_nozip_progress', { done: i + 1, total: files.length });
+            const a = document.createElement('a');
+            a.href = ownerFileUrl(g.id, files[i].id, false);
+            a.download = files[i].filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
+          }
+          if (status) status.textContent = t('pub_nozip_done', { n: files.length });
+        } finally {
+          setTimeout(() => { nozipBtn.disabled = false; nozipBtn.textContent = label; }, 2500);
+        }
+      };
+      const delBtn = document.getElementById('gd-rail-delete');
+      if (delBtn) delBtn.onclick = async () => {
+        if (!confirm(t('confirm_del_gallery'))) return;
+        try {
+          const del = await api('/api/galleries/' + g.id, { method: 'DELETE' });
+          if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_gallery'));
+          else toast(t('toast_gallery_deleted'));
+          location.hash = '#/galleries';
+        } catch (err) { toast(err.message); }
+      };
+      return;
+    }
+    if (railTab === 'design') {
+      bindCoverUpload(g.id);
+      document.querySelectorAll('[data-font]').forEach((b) => {
+        b.onclick = async () => {
+          try {
+            await api('/api/galleries/' + g.id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_font: b.getAttribute('data-font') }) });
+            document.querySelectorAll('[data-font]').forEach((x) => x.classList.toggle('on', x === b));
+            toast(t('toast_font_changed'));
+          } catch (err) { toast(err.message); }
+        };
+      });
+      const editForm = document.getElementById('f-edit-gallery');
+      if (editForm) editForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const errEl = document.getElementById('e-edit-gallery');
+        errEl.textContent = '';
+        // Event date: empty clears it; otherwise it must be YYYY-MM-DD.
+        const dateRaw = String(fd.get('event_date') ?? '').trim();
+        if (dateRaw !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) {
+          errEl.textContent = t('gal_modal_date_bad');
+          return;
+        }
+        try {
+          await api('/api/galleries/' + g.id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), event_date: dateRaw === '' ? null : dateRaw }) });
+          toast(t('toast_details_saved'));
+          renderGalleryDetail(g.id);
+        } catch (err) { errEl.textContent = err.message; }
+      };
+    }
+    // Analytics tab: static numbers, nothing to bind.
+  }
+
   async function renderGalleryDetail(id) {
     contentEl().innerHTML = '<p class="hint">' + esc(t('loading')) + '</p>';
     let g;
     try {
       g = await api('/api/galleries/' + id);
     } catch (err) {
+      gdData = null;
+      renderRail();
       contentEl().innerHTML = '<p class="err">' + esc(err.message) + '</p><p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>';
       return;
     }
     const expired = Date.now() > new Date(g.expires_at).getTime();
-    // Favorites + album picks + testimonials (best-effort — the page works without them).
+    // Favorites + album picks + testimonials + stats (best-effort —
+    // the page works without them).
     let favSum = { byFile: [], byClient: [] };
     let albumSum = { limit: null, byClient: [] };
     let testis = { testimonials: [] };
+    let stats = null;
     try { favSum = await api('/api/galleries/' + id + '/favorites'); } catch {}
     try { albumSum = await api('/api/galleries/' + id + '/album-picks'); } catch {}
     try { testis = await api('/api/galleries/' + id + '/testimonials'); } catch {}
+    try { stats = await api('/api/galleries/' + id + '/stats'); } catch {}
     const favCounts = {};
     (favSum.byFile || []).forEach((x) => { favCounts[x.file_id] = x.count; });
+    const pickedSet = new Set();
+    (albumSum.byClient || []).forEach((c) => (c.file_ids || []).forEach((fid) => pickedSet.add(Number(fid))));
+    gdData = { g, favSum, albumSum, stats };
+    // The upload-section pick survives re-renders (like the filter),
+    // but resets when switching galleries or when the section is gone.
+    if (gdSectionGalId !== g.id) { gdSectionGalId = g.id; gdSection = null; }
+    else if (gdSection != null && !(g.sections || []).some((s) => Number(s.id) === Number(gdSection))) gdSection = null;
+    const sectionOpts = ((g.sections || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id)))
+      .map((s) => '<option value="' + s.id + '">' + esc(s.title) + '</option>').join('');
+    // Pixells gallery detail: top bar (back, editable title + event
+    // date, publish status, globe, preview), toolbar (tile size,
+    // filter, add section, upload + section picker), then the uniform
+    // photo grid. The details, cover, fonts and settings live in the
+    // right rail (renderRail).
+    const published = g.published !== false;
+    const dateShown = g.event_date || (g.created_at ? String(g.created_at).slice(0, 10) : '');
     contentEl().innerHTML =
-      '<p><a class="back-link" href="#/dashboard">' + esc(t('back_galleries')) + '</a></p>' +
-      '<div class="page-head"><div><h1>' + esc(g.title) + '</h1><p>' + esc(t('dash_photos', { n: g.files.length })) + ' · ' + esc(t('dash_expires', { date: fmtDate(g.expires_at) })) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p></div>' +
-      '<button class="btn sm" id="copy-link">' + esc(t('copy_client_link')) + '</button></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('up_title')) + '</h2><p class="sub">' + esc(t('up_sub')) + '</p>' +
-        '<label class="upload-drop' + (expired ? ' disabled' : '') + '" id="up-drop" for="up-files">' +
-          '<span class="up-ic">📤</span>' +
-          '<span class="up-title">' + esc(t('up_pick')) + '</span>' +
-          '<span class="up-hint">' + esc(t('up_drop_hint')) + '</span>' +
-          '<span class="up-picked" id="up-picked"></span>' +
-        '</label>' +
+      '<div class="gd-topbar">' +
+        '<div class="gd-title-block">' +
+          '<a class="gd-back" href="#/galleries" aria-label="' + esc(t('gd_back')) + '">' + IC.chevR + '</a>' +
+          '<div class="gd-title-text"><h1 id="gd-title">' + esc(g.title) + '</h1>' +
+          '<p class="gd-date">' + esc(fmtShortDate(dateShown)) + (expired ? ' · <span class="badge expired">' + esc(t('badge_expired')) + '</span>' : '') + '</p></div>' +
+          '<button class="gd-title-edit" id="gd-title-edit" type="button" aria-label="' + esc(t('f_title')) + '">' + IC.pencil + '</button>' +
+        '</div>' +
+        '<div class="gd-top-actions">' +
+          '<button class="gd-status" id="gd-status" type="button" aria-haspopup="true"><span class="gd-dot ' + (published ? 'on' : 'off') + '"></span><span>' + esc(t(published ? 'gd_status_published' : 'gd_status_unpublished')) + '</span><span class="gd-chev" aria-hidden="true">⌄</span></button>' +
+          '<div class="gd-status-menu" id="gd-status-menu" hidden>' +
+            '<button type="button" data-pub="true"><span class="gd-dot on"></span>' + esc(t('gd_status_published')) + '</button>' +
+            '<button type="button" data-pub="false"><span class="gd-dot off"></span>' + esc(t('gd_status_unpublished')) + '</button>' +
+          '</div>' +
+          '<button class="gd-icon-btn" id="gd-globe" type="button" aria-label="' + esc(t('copy_client_link')) + '">' + IC.globe + '</button>' +
+          '<button class="btn sm" id="gd-preview" type="button">' + esc(t('gd_preview')) + '</button>' +
+        '</div>' +
+      '</div>' +
+      (published ? '' : '<p class="gd-unpub-hint">' + esc(t('gd_status_hint_unpub')) + '</p>') +
+      '<div class="gd-toolbar">' +
+        '<div class="gd-tools">' +
+          '<button class="gd-tool-btn" id="gd-size" type="button" aria-pressed="' + (gdCompact ? 'true' : 'false') + '" aria-label="' + esc(t('gd_tile_size')) + '">' + IC.grid + '</button>' +
+          '<label class="gd-filter-wrap"><span class="gd-filter-ic">' + IC.filter + '</span><select id="gd-filter" aria-label="' + esc(t('gd_filter')) + '">' +
+            '<option value="all">' + esc(t('gd_filter_all')) + '</option>' +
+            '<option value="fav">' + esc(t('gd_filter_fav')) + '</option>' +
+            '<option value="picks">' + esc(t('gd_filter_picks')) + '</option>' +
+            '<option value="cover">' + esc(t('gd_filter_cover')) + '</option>' +
+          '</select></label>' +
+          '<button class="gd-upload-btn" id="gd-add-section" type="button">' + IC.plus + '<span>' + esc(t('gd_add_section')) + '</span></button>' +
+        '</div>' +
+        '<div class="gd-upside">' +
+          '<label class="gd-section-select-wrap"><span>' + esc(t('gd_section_upload_to')) + '</span><select id="gd-upload-section" aria-label="' + esc(t('gd_section_upload_to')) + '"' + (expired ? ' disabled' : '') + '>' +
+            '<option value="">' + esc(t('gd_section_uncategorized')) + '</option>' + sectionOpts +
+          '</select></label>' +
+          '<label class="gd-upload-btn up-drop' + (expired ? ' disabled' : '') + '" id="up-drop" for="up-files" aria-label="' + esc(t('up_title')) + '">' + IC.upload + '<span>' + esc(t('gd_upload_files')) + '</span></label>' +
+        '</div>' +
         '<input type="file" id="up-files" class="up-input" accept="image/*" multiple' + (expired ? ' disabled' : '') + '>' +
-        '<div class="upload-status" id="up-status"></div></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('gd_details')) + '</h2><p class="sub">' + esc(t('gd_details_sub')) + '</p>' +
-        '<form id="f-edit-gallery"><div class="form-row">' +
-          '<div><label>' + esc(t('f_title')) + '<input type="text" name="title" required maxlength="100" value="' + esc(g.title) + '"></label></div>' +
-          '<div><label>' + esc(t('gal_modal_date')) + '<input type="date" name="event_date" value="' + esc(g.event_date || '') + '"></label></div>' +
-          '<div><label>' + esc(t('f_groom')) + '<input type="text" name="groom_name" maxlength="100" value="' + esc(g.groom_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label></div>' +
-          '<div><label>' + esc(t('f_bride')) + '<input type="text" name="bride_name" maxlength="100" value="' + esc(g.bride_name || '') + '" placeholder="' + esc(t('ph_optional')) + '"></label></div>' +
-          '<div><label>' + esc(t('pub_album_limit_label')) + '<input type="number" name="album_pick_limit" min="1" max="500" value="' + (g.album_pick_limit == null ? '' : esc(g.album_pick_limit)) + '" placeholder="' + esc(t('pub_album_no_limit')) + '"></label></div>' +
-          '<div style="flex:0 0 auto"><button class="btn" type="submit"">' + esc(t('save_details')) + '</button></div>' +
-        '</div><p class="hint">' + esc(t('pub_album_limit_hint')) + '</p><p class="err" id="e-edit-gallery"></p></form></div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('cover_title')) + '</h2><p class="sub">' + esc(t('cover_sub')) + '</p>' + coverSectionHtml(g) + '</div>' +
-      '<div class="card" style="margin-bottom:20px"><h2>' + esc(t('font_title')) + '</h2><p class="sub">' + esc(t('font_sub')) + '</p>' +
-        '<div class="font-pick">' + COVER_FONTS.map((f) => '<button class="font-opt' + (f === (g.cover_font || DEFAULT_COVER_FONT) ? ' on' : '') + '" data-font="' + esc(f) + '" type="button" style="font-family:\'' + esc(f) + '\', \'Playfair Display\', \'Amiri\', serif">' + esc(f) + '</button>').join('') + '</div></div>' +
-      '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id) + '</div>' +
+      '</div>' +
+      '<p class="hint gd-uphint">' + esc(t('up_sub')) + '</p>' +
+      '<div class="gd-upstatus" id="up-status"></div>' +
+      '<span class="up-picked" id="up-picked"></span>' +
+      '<div id="files-wrap">' + filesHtml(g, favCounts, g.cover_file_id, pickedSet) + '</div>' +
       '<div id="fav-section">' + favoritesSectionHtml(favSum, g) + '</div>' +
       '<div id="album-section">' + albumPicksSectionHtml(albumSum, g) + '</div>' +
-      '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>';
+      '<div id="testi-section">' + testimonialsSectionHtml(testis) + '</div>' +
+      // Section modal (create / rename): one small modal, same pattern
+      // as the new-gallery modal.
+      '<div class="gal-modal-backdrop" id="gd-sec-modal" hidden><div class="gal-modal" role="dialog" aria-modal="true" aria-labelledby="gd-sec-modal-title">' +
+        '<h2 id="gd-sec-modal-title">' + esc(t('gd_section_create')) + '</h2>' +
+        '<form id="f-sec">' +
+          '<div class="gal-field"><label for="gd-sec-name">' + esc(t('gd_section_name')) + '</label><input type="text" id="gd-sec-name" required maxlength="100" placeholder="' + esc(t('gd_section_name_ph')) + '"></div>' +
+          '<p class="err" id="e-sec"></p>' +
+          '<div class="gal-modal-actions"><button class="btn ghost" type="button" id="gd-sec-cancel">' + esc(t('gal_cancel')) + '</button><button class="btn accent" type="submit" id="gd-sec-submit">' + esc(t('gd_section_create')) + '</button></div>' +
+        '</form></div></div>';
+    renderRail();
 
-    document.getElementById('copy-link').onclick = () => copyText(g.link, t('toast_link_copied'));
+    document.getElementById('gd-globe').onclick = () => copyText(g.link, t('toast_link_copied'));
+    document.getElementById('gd-preview').onclick = () => window.open(g.link, '_blank', 'noopener');
+    // Inline title edit (pencil): Enter or blur saves, Escape cancels.
+    const titleEl = document.getElementById('gd-title');
+    document.getElementById('gd-title-edit').onclick = () => {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 100;
+      input.value = g.title;
+      input.className = 'gd-title-input';
+      input.setAttribute('aria-label', t('f_title'));
+      titleEl.replaceWith(input);
+      input.focus();
+      input.select();
+      let done = false;
+      const finish = async (cancel) => {
+        if (done) return;
+        done = true;
+        const v = input.value.trim();
+        if (!cancel && v && v !== g.title) {
+          try {
+            await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: v }) });
+            toast(t('toast_details_saved'));
+          } catch (err) { toast(err.message); }
+        }
+        renderGalleryDetail(id);
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') finish(false);
+        if (e.key === 'Escape') finish(true);
+      });
+      input.addEventListener('blur', () => finish(false));
+    };
+    // Publish status pill: a small menu with the two states.
+    const statusBtn = document.getElementById('gd-status');
+    const statusMenu = document.getElementById('gd-status-menu');
+    statusBtn.onclick = (e) => {
+      e.stopPropagation();
+      statusMenu.hidden = !statusMenu.hidden;
+      if (!statusMenu.hidden) {
+        const closeMenu = (ev) => {
+          if (!statusMenu.contains(ev.target) && ev.target !== statusBtn && !statusBtn.contains(ev.target)) {
+            statusMenu.hidden = true;
+            document.removeEventListener('click', closeMenu);
+          }
+        };
+        document.addEventListener('click', closeMenu);
+      }
+    };
+    statusMenu.querySelectorAll('[data-pub]').forEach((b) => {
+      b.onclick = async () => {
+        statusMenu.hidden = true;
+        const pub = b.getAttribute('data-pub') === 'true';
+        if (pub === published) return;
+        try {
+          await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ published: pub }) });
+          if (pub) toast(t('gd_published_toast')); else toast(t('gd_unpublished_toast'));
+          renderGalleryDetail(id);
+        } catch (err) { toast(err.message); }
+      };
+    });
+    // Tile size toggle + photo filter (favorites / album picks /
+    // cover). The filter state survives re-renders (upload refresh).
+    // Grouped grids have one .files per section — toggle them all.
+    const sizeBtn = document.getElementById('gd-size');
+    sizeBtn.onclick = () => {
+      gdCompact = !gdCompact;
+      sizeBtn.setAttribute('aria-pressed', String(gdCompact));
+      document.querySelectorAll('#files-wrap .files').forEach((el) => el.classList.toggle('compact', gdCompact));
+    };
+    const filterSel = document.getElementById('gd-filter');
+    filterSel.value = gdFilter;
+    filterSel.onchange = () => { gdFilter = filterSel.value; applyGdFilter(); };
+
+    // Section picker next to the upload button: new uploads land in
+    // the selected section ('' = uncategorized).
+    const secSel = document.getElementById('gd-upload-section');
+    if (secSel) {
+      secSel.value = gdSection == null ? '' : String(gdSection);
+      secSel.onchange = () => { gdSection = secSel.value ? Number(secSel.value) : null; };
+    }
+
+    // Section modal (create / rename): one small modal, same pattern
+    // as the new-gallery modal. secModalId null = create, id = rename.
+    let secModalId = null;
+    const secModal = document.getElementById('gd-sec-modal');
+    function openSectionModal(section) {
+      secModalId = section ? Number(section.id) : null;
+      const titleEl = document.getElementById('gd-sec-modal-title');
+      const submitEl = document.getElementById('gd-sec-submit');
+      if (titleEl) titleEl.textContent = section ? t('gd_section_rename_title') : t('gd_section_create');
+      if (submitEl) submitEl.textContent = section ? t('gd_section_rename') : t('gd_section_create');
+      const inp = document.getElementById('gd-sec-name');
+      if (inp) inp.value = section ? section.title : '';
+      const errEl = document.getElementById('e-sec');
+      if (errEl) errEl.textContent = '';
+      if (secModal) { secModal.hidden = false; if (inp) inp.focus({ preventScroll: true }); }
+    }
+    function closeSectionModal() { if (secModal) secModal.hidden = true; }
+    if (secModal) {
+      secModal.addEventListener('click', (e) => { if (e.target === secModal) closeSectionModal(); });
+      secModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSectionModal(); });
+    }
+    const secCancel = document.getElementById('gd-sec-cancel');
+    if (secCancel) secCancel.onclick = () => closeSectionModal();
+    const secForm = document.getElementById('f-sec');
+    if (secForm) secForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('e-sec');
+      const name = String(document.getElementById('gd-sec-name').value || '').trim();
+      if (name.length < 1 || name.length > 100) { if (errEl) errEl.textContent = t('gd_section_name_bad'); return; }
+      try {
+        if (secModalId == null) {
+          await api('/api/galleries/' + id + '/sections', { method: 'POST', body: JSON.stringify({ title: name }) });
+          toast(t('gd_section_created'));
+        } else {
+          await api('/api/galleries/' + id + '/sections/' + secModalId, { method: 'PATCH', body: JSON.stringify({ title: name }) });
+          toast(t('gd_section_renamed'));
+        }
+        closeSectionModal();
+        renderGalleryDetail(id);
+      } catch (err) { if (errEl) errEl.textContent = err.message; }
+    };
+    const addSecBtn = document.getElementById('gd-add-section');
+    if (addSecBtn) addSecBtn.onclick = () => openSectionModal(null);
+
+    // Section header controls (rename / delete). The headers live
+    // inside #files-wrap, so this re-binds after upload refreshes too.
+    function bindSectionHeaders(gg) {
+      document.querySelectorAll('#files-wrap [data-sec-rename]').forEach((b) => {
+        b.onclick = () => {
+          const s = (gg.sections || []).find((x) => Number(x.id) === Number(b.getAttribute('data-sec-rename')));
+          if (s) openSectionModal(s);
+        };
+      });
+      document.querySelectorAll('#files-wrap [data-sec-delete]').forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm(t('gd_section_delete_confirm'))) return;
+          try {
+            await api('/api/galleries/' + gg.id + '/sections/' + b.getAttribute('data-sec-delete'), { method: 'DELETE' });
+            if (gdSection === Number(b.getAttribute('data-sec-delete'))) gdSection = null;
+            toast(t('gd_section_deleted'));
+            renderGalleryDetail(gg.id);
+          } catch (err) { toast(err.message); }
+        };
+      });
+    }
+    bindSectionHeaders(g);
+
     const input = document.getElementById('up-files');
     const drop = document.getElementById('up-drop');
     const picked = document.getElementById('up-picked');
@@ -2101,6 +2675,16 @@
         const dt = e.dataTransfer;
         if (dt && dt.files && dt.files.length) { input.files = dt.files; input.dispatchEvent(new Event('change')); }
       });
+      // Dropping straight onto the photo grid works too.
+      const gridWrap = document.getElementById('files-wrap');
+      if (gridWrap) {
+        ['dragover', 'dragenter'].forEach((ev) => gridWrap.addEventListener(ev, (e) => { e.preventDefault(); }));
+        gridWrap.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const dt = e.dataTransfer;
+          if (dt && dt.files && dt.files.length) { input.files = dt.files; input.dispatchEvent(new Event('change')); }
+        });
+      }
     }
     input.onchange = async () => {
       const selected = Array.from(input.files || []);
@@ -2198,7 +2782,7 @@
       let confirmed = 0, skipped = [];
       if (succeededKeys.length) {
         try {
-          const res = await api('/api/galleries/' + id + '/upload-confirm', { method: 'POST', body: JSON.stringify({ keys: succeededKeys }) });
+          const res = await api('/api/galleries/' + id + '/upload-confirm', { method: 'POST', body: JSON.stringify({ keys: succeededKeys, section_id: gdSection }) });
           confirmed = (res.added || []).length;
           skipped = res.skipped || [];
         } catch (err) {
@@ -2216,48 +2800,19 @@
       if (picked) picked.textContent = '';
       try {
         const fresh = await api('/api/galleries/' + id);
-        document.getElementById('files-wrap').innerHTML = filesHtml(fresh, favCounts, fresh.cover_file_id);
+        document.getElementById('files-wrap').innerHTML = filesHtml(fresh, favCounts, fresh.cover_file_id, pickedSet);
         bindFileDeletes(fresh);
+        bindFileMoves(fresh);
+        bindSectionHeaders(fresh);
+        // The rail shows the live photo count + cover: refresh it too.
+        if (gdData) { gdData.g = fresh; renderRail(); }
       } catch { /* keep current list */ }
     };
     bindFileDeletes(g);
-    bindCoverUpload(id);
+    bindFileMoves(g);
     bindStoryActions(id, testis);
-    const editForm = document.getElementById('f-edit-gallery');
-    if (editForm) editForm.onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const errEl = document.getElementById('e-edit-gallery');
-      errEl.textContent = '';
-      // Album limit: empty = unlimited (null); otherwise an integer 1-500.
-      const limitRaw = String(fd.get('album_pick_limit') ?? '').trim();
-      const limitVal = limitRaw === '' ? null : Number(limitRaw);
-      if (limitRaw !== '' && (!Number.isInteger(limitVal) || limitVal < 1 || limitVal > 500)) {
-        errEl.textContent = t('pub_album_limit_bad');
-        return;
-      }
-      // Event date: empty clears it; otherwise it must be YYYY-MM-DD.
-      const dateRaw = String(fd.get('event_date') ?? '').trim();
-      if (dateRaw !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) {
-        errEl.textContent = t('gal_modal_date_bad');
-        return;
-      }
-      try {
-        await api('/api/galleries/' + id, { method: 'PATCH', body: JSON.stringify({ title: fd.get('title'), bride_name: fd.get('bride_name'), groom_name: fd.get('groom_name'), album_pick_limit: limitVal, event_date: dateRaw === '' ? null : dateRaw }) });
-        toast(t('toast_details_saved'));
-        renderGalleryDetail(id);
-      } catch (err) { errEl.textContent = err.message; }
-    };
-    document.querySelectorAll('[data-font]').forEach((b) => {
-      b.onclick = async () => {
-        try {
-          await api('/api/galleries/' + id + '/cover', { method: 'PATCH', body: JSON.stringify({ cover_font: b.getAttribute('data-font') }) });
-          // Update only the picker state in place — no full page re-render.
-          document.querySelectorAll('[data-font]').forEach((x) => x.classList.toggle('on', x === b));
-          toast(t('toast_font_changed'));
-        } catch (err) { toast(err.message); }
-      };
-    });
+    // The details form, cover upload and font picker live in the
+    // rail's Design tab now — bound by bindRailPanel via renderRail.
   }
 
   // ---- favorites + testimonials (owner view) ----
@@ -2439,18 +2994,92 @@
     }, 'image/png');
   }
 
-  function filesHtml(g, favCounts, coverFileId) {
-    if (!g.files.length) return '<div class="empty">' + esc(t('files_empty')) + '</div>';
-    // Nothing under the photos: no filename/size caption. The only
-    // actions are two corner circles on the photo itself — download
-    // top-right, delete bottom-left (physical sides, same in RTL/LTR).
-    return '<div class="files">' + g.files.map((f) => {
-      return '<div class="file"><div class="ph">' +
+  // Owner photo grid (Pixells-style): every photo in an identical
+  // square tile on a light background — NOT the public masonry grid.
+  // Nothing under the photos: no filename/size caption. The only
+  // actions are two corner circles on the photo itself — download
+  // top-right, delete bottom-left (physical sides, same in RTL/LTR)
+  // — plus a small "Cover" badge on the cover photo. Tiles carry
+  // data-fav / data-pick / data-cover so the toolbar filter can hide
+  // the ones that do not match; the filter state survives re-renders.
+  // One tile (same markup everywhere): uniform square, cover badge,
+  // download + delete corner buttons, filter data attributes.
+  function fileTileHtml(f, g, favCounts, coverFileId, pickedSet) {
+    const isCover = Number(f.id) === Number(coverFileId);
+    const isFav = (favCounts[f.id] || 0) > 0;
+    const isPick = pickedSet.has(Number(f.id));
+    const show = gdFilter === 'all'
+      || (gdFilter === 'fav' && isFav)
+      || (gdFilter === 'picks' && isPick)
+      || (gdFilter === 'cover' && isCover);
+    // Per-photo "move to section": a third corner circle (bottom-right,
+    // next to download + delete) that opens a small menu with
+    // "Uncategorized" + the gallery's sections, the photo's current
+    // one checked. With zero sections there is nothing to move to, so
+    // the button and menu are omitted entirely and the tile is exactly
+    // the old markup.
+    const sections = (g.sections || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id));
+    const moveMenu = !sections.length ? '' :
+      '<button class="corner-btn br" data-movebtn="' + f.id + '" type="button" aria-label="' + esc(t('gd_section_move')) + '" aria-haspopup="true" aria-expanded="false">' + ICO_MOVE + '</button>' +
+      '<div class="gd-move-menu" data-movemenu="' + f.id + '" hidden>' +
+        '<button type="button" data-move-to="" data-movefile="' + f.id + '"' + (f.section_id == null ? ' class="on" aria-current="true"' : '') + '><span class="gd-move-check">✓</span>' + esc(t('gd_section_uncategorized')) + '</button>' +
+        sections.map((s) => '<button type="button" data-move-to="' + s.id + '" data-movefile="' + f.id + '"' + (Number(f.section_id) === Number(s.id) ? ' class="on" aria-current="true"' : '') + '><span class="gd-move-check">✓</span>' + esc(s.title) + '</button>').join('') +
+      '</div>';
+    return '<div class="file" data-fav="' + (isFav ? '1' : '0') + '" data-pick="' + (isPick ? '1' : '0') + '" data-cover="' + (isCover ? '1' : '0') + '"' + (show ? '' : ' hidden') + '><div class="ph">' +
       '<img loading="lazy" src="' + esc(ownerThumbUrl(g.id, f.id)) + '" alt="' + esc(f.filename) + '" onerror="__shotakImgErr(this)" data-alt-src="' + esc(ownerFileUrl(g.id, f.id, false)) + '">' +
+      (isCover ? '<span class="cover-badge">' + esc(t('gd_rail_cover_badge')) + '</span>' : '') +
       '<a class="corner-btn tr" href="' + esc(ownerFileUrl(g.id, f.id, false)) + '" download="' + esc(f.filename) + '" aria-label="' + esc(t('aria_dl_photo')) + '">' + ICO_DOWN + '</a>' +
       '<button class="corner-btn bl danger" data-delfile="' + f.id + '" type="button" aria-label="' + esc(t('aria_del_photo')) + '">' + ICO_TRASH + '</button>' +
+      moveMenu +
       '</div></div>';
-    }).join('') + '</div>';
+  }
+
+  function fileTilesHtml(files, g, favCounts, coverFileId, pickedSet) {
+    return '<div class="files' + (gdCompact ? ' compact' : '') + '">' + files.map((f) => fileTileHtml(f, g, favCounts, coverFileId, pickedSet)).join('') + '</div>';
+  }
+
+  // Owner grid: flat when there are no sections (exactly the old
+  // markup), grouped under section headers once sections exist —
+  // uncategorized first, then sections in order. An empty section
+  // still shows its header (so it can be renamed / deleted); an
+  // empty gallery with no sections shows the plain empty state.
+  function filesHtml(g, favCounts, coverFileId, pickedSet) {
+    const picks = pickedSet || new Set();
+    const sections = (g.sections || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id));
+    if (!sections.length) {
+      if (!g.files.length) return '<div class="empty">' + esc(t('files_empty')) + '</div>';
+      return fileTilesHtml(g.files, g, favCounts, coverFileId, picks);
+    }
+    const inSection = (f, sid) => Number(f.section_id) === Number(sid);
+    const uncat = g.files.filter((f) => f.section_id == null || !sections.some((s) => inSection(f, s.id)));
+    const groups = [];
+    if (uncat.length) groups.push({ id: null, title: t('gd_section_uncategorized'), files: uncat });
+    for (const s of sections) groups.push({ id: s.id, title: s.title, files: g.files.filter((f) => inSection(f, s.id)) });
+    return groups.map((gr) =>
+      '<div class="gd-group" data-section="' + (gr.id == null ? '' : gr.id) + '">' +
+      '<div class="gd-group-head"><h3>' + esc(gr.title) + ' <span class="gd-group-count">' + gr.files.length + '</span></h3>' +
+      (gr.id == null ? '' : '<span class="gd-group-actions">' +
+        '<button class="gd-group-btn" data-sec-rename="' + gr.id + '" type="button">' + esc(t('gd_section_rename')) + '</button>' +
+        '<button class="gd-group-btn danger" data-sec-delete="' + gr.id + '" type="button">' + esc(t('gd_section_delete')) + '</button></span>') +
+      '</div>' +
+      (gr.files.length ? fileTilesHtml(gr.files, g, favCounts, coverFileId, picks) : '<p class="hint gd-group-empty">' + esc(t('gd_section_empty')) + '</p>') +
+      '</div>').join('');
+  }
+
+  // Re-apply the toolbar filter to the tiles already on the page.
+  // A group with no visible tile hides too (an empty section keeps
+  // its header only while no filter is active).
+  function applyGdFilter() {
+    document.querySelectorAll('#files-wrap .file').forEach((el) => {
+      const show = gdFilter === 'all'
+        || (gdFilter === 'fav' && el.getAttribute('data-fav') === '1')
+        || (gdFilter === 'picks' && el.getAttribute('data-pick') === '1')
+        || (gdFilter === 'cover' && el.getAttribute('data-cover') === '1');
+      el.hidden = !show;
+    });
+    document.querySelectorAll('#files-wrap .gd-group').forEach((gr) => {
+      gr.hidden = gdFilter !== 'all' && !gr.querySelector('.file:not([hidden])');
+    });
   }
 
   function bindFileDeletes(g) {
@@ -2461,6 +3090,68 @@
           const del = await api('/api/galleries/' + g.id + '/photos/' + b.getAttribute('data-delfile'), { method: 'DELETE' });
           if (del && del.cloudDeleted === false) toast(t('toast_cloud_fail_photo'));
           else toast(t('toast_photo_deleted'));
+          renderGalleryDetail(g.id);
+        } catch (err) { toast(err.message); }
+      };
+    });
+  }
+
+  // Move one photo into a section from its tile: the bottom-right
+  // corner button toggles the tile's menu; picking an item PATCHes
+  // the photo's section (null = uncategorized) and the page
+  // re-renders, so the photo lands under its new section header with
+  // fresh counts. Favorite / pick / cover state is untouched by the
+  // move (it comes from the server data, not the section). The menu
+  // closes on an outside click or Escape — a tap, not a hover, so it
+  // works on touch. Nothing is bound when the gallery has no
+  // sections (the tiles have no move button at all then).
+  function bindFileMoves(g) {
+    const sections = (g.sections || []).slice().sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id));
+    if (!sections.length) return;
+    function closeAllMenus() {
+      document.querySelectorAll('#files-wrap .gd-move-menu:not([hidden])').forEach((m) => { m.hidden = true; });
+      document.querySelectorAll('#files-wrap [data-movebtn][aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    }
+    document.querySelectorAll('#files-wrap [data-movebtn]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const menu = document.querySelector('#files-wrap [data-movemenu="' + btn.getAttribute('data-movebtn') + '"]');
+        if (!menu) return;
+        const willOpen = menu.hidden;
+        closeAllMenus();
+        if (!willOpen) return;
+        menu.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        const closeOnDoc = (ev) => {
+          if (!menu.contains(ev.target) && ev.target !== btn && !btn.contains(ev.target)) {
+            menu.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('click', closeOnDoc);
+            document.removeEventListener('keydown', closeOnKey);
+          }
+        };
+        const closeOnKey = (ev) => {
+          if (ev.key === 'Escape') {
+            menu.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('click', closeOnDoc);
+            document.removeEventListener('keydown', closeOnKey);
+          }
+        };
+        document.addEventListener('click', closeOnDoc);
+        document.addEventListener('keydown', closeOnKey);
+      };
+    });
+    document.querySelectorAll('#files-wrap [data-move-to]').forEach((item) => {
+      item.onclick = async (e) => {
+        e.stopPropagation();
+        const fileId = item.getAttribute('data-movefile');
+        const raw = item.getAttribute('data-move-to');
+        const dest = raw === '' ? null : Number(raw);
+        const destTitle = raw === '' ? t('gd_section_uncategorized') : (sections.find((s) => Number(s.id) === dest) || {}).title || '';
+        try {
+          await api('/api/galleries/' + g.id + '/photos/' + fileId + '/section', { method: 'PATCH', body: JSON.stringify({ section_id: dest }) });
+          toast(t('gd_section_moved', { section: destTitle }));
           renderGalleryDetail(g.id);
         } catch (err) { toast(err.message); }
       };
@@ -3234,7 +3925,7 @@
       ensureShell('galleries');
       await renderGalleries();
     } else if (parts[0] === 'gallery' && parts[1]) {
-      ensureShell('galleries');
+      ensureShell('galleries', 'rail');
       await renderGalleryDetail(parts[1]);
     } else if (parts[0] === 'settings') {
       ensureShell('settings');

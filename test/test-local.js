@@ -145,7 +145,7 @@ async function signup(email, password, name) {
 // the issued URL (local driver: back to this server's /api/upload-put)
 // -> upload-confirm. Returns the confirm response {status, body}.
 const pic = (name, n = 3) => ({ name, type: 'image/jpeg', buf: jpeg(n) });
-async function uploadPhotos(gid, token, files) {
+async function uploadPhotos(gid, token, files, sectionId) {
   const r = await json('POST', `/api/galleries/${gid}/upload-urls`,
     { files: files.map((f) => ({ name: f.name, size: f.buf.length, type: f.type })) }, token);
   const body = await r.json().catch(() => ({}));
@@ -155,7 +155,7 @@ async function uploadPhotos(gid, token, files) {
     const put = await fetch(u.url, { method: 'PUT', headers: { 'Content-Type': u.contentType }, body: f.buf });
     if (!put.ok) throw new Error(`PUT ${u.key} failed: ${put.status}`);
   }
-  const c = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: body.urls.map((u) => u.key) }, token);
+  const c = await json('POST', `/api/galleries/${gid}/upload-confirm`, { keys: body.urls.map((u) => u.key), section_id: sectionId ?? null }, token);
   return { status: c.status, body: await c.json().catch(() => ({})) };
 }
 
@@ -226,6 +226,38 @@ try {
   const detail = await r.json();
   check('owner gallery detail (200, no files yet)', r.status === 200 && detail.files.length === 0);
 
+  // --- publish / unpublish (Pixells-style status pill) ---
+  check('new gallery is published by default (list + detail)', list.galleries[0].published === true && detail.published === true, `published=${detail.published}`);
+  r = await json('POST', '/api/galleries', { title: 'فرح النشر', password: 'client99', expiresInDays: 30 }, token1);
+  const pubGal = await r.json();
+  check('publish fixture gallery created (201)', r.status === 201, `id=${pubGal.id}`);
+  r = await json('GET', `/api/g/${pubGal.code}`);
+  check('published gallery is public (200)', r.status === 200);
+  r = await json('PATCH', `/api/galleries/${pubGal.id}`, { published: 'yes' }, token1);
+  check('non-boolean published rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${pubGal.id}`, { published: false }, token1);
+  check('unpublish (200 + published false)', r.status === 200 && (await r.json()).published === false);
+  r = await json('GET', `/api/g/${pubGal.code}`);
+  check('unpublished gallery is hidden (public meta 404)', r.status === 404, `got ${r.status}`);
+  r = await json('GET', `/api/g/${pubGal.code}/cover`);
+  check('unpublished gallery cover hidden (404)', r.status === 404, `got ${r.status}`);
+  r = await json('POST', `/api/g/${pubGal.code}/unlock`, { password: 'client99' });
+  check('unpublished gallery unlock hidden (404)', r.status === 404, `got ${r.status}`);
+  r = await json('PATCH', `/api/galleries/${pubGal.id}`, { published: true }, token1);
+  check('republish (200 + published true)', r.status === 200 && (await r.json()).published === true);
+  r = await json('GET', `/api/g/${pubGal.code}`);
+  check('republished gallery is public again (200)', r.status === 200);
+
+  // --- client password change (rail settings) ---
+  r = await json('PATCH', `/api/galleries/${pubGal.id}`, { password: 'abc' }, token1);
+  check('short client password rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${pubGal.id}`, { password: 'newpass99' }, token1);
+  check('client password changed (200)', r.status === 200);
+  r = await json('POST', `/api/g/${pubGal.code}/unlock`, { password: 'client99' });
+  check('old client password no longer unlocks (401)', r.status === 401, `got ${r.status}`);
+  r = await json('POST', `/api/g/${pubGal.code}/unlock`, { password: 'newpass99' });
+  check('new client password unlocks (200)', r.status === 200 && !!(await r.json()).token);
+
   // --- event date (Pixells-style galleries page + new-gallery modal) ---
   r = await json('POST', '/api/galleries', { title: 'فرح ديسمبر', password: 'client99', expiresInDays: 30, event_date: '2026-12-09' }, token1);
   const eventGal = await r.json();
@@ -243,6 +275,87 @@ try {
   check('event date clearable via PATCH (null)', r.status === 200 && (await r.json()).event_date === null);
   r = await json('PATCH', `/api/galleries/${eventGal.id}`, { event_date: 'tomorrow' }, token1);
   check('bad event date rejected on PATCH (400)', r.status === 400);
+
+  // --- gallery sections (Pixells "إضافة قسم") ---
+  r = await json('POST', '/api/galleries', { title: 'فرح الأقسام', password: 'client99', expiresInDays: 30 }, token1);
+  const secGal = await r.json();
+  check('section gallery created (201)', r.status === 201);
+  const secGid = secGal.id;
+  r = await json('GET', `/api/galleries/${secGid}`, undefined, token1);
+  const secDetail0 = await r.json();
+  check('detail starts with no sections', r.status === 200 && Array.isArray(secDetail0.sections) && secDetail0.sections.length === 0 && Array.isArray(secDetail0.files));
+  // create validation + ownership
+  r = await json('POST', `/api/galleries/${secGid}/sections`, { title: '' }, token1);
+  check('empty section title rejected (400)', r.status === 400);
+  r = await json('POST', `/api/galleries/${secGid}/sections`, {}, token1);
+  check('missing section title rejected (400)', r.status === 400);
+  r = await json('POST', `/api/galleries/${secGid}/sections`, { title: 'x'.repeat(101) }, token1);
+  check('section title over 100 chars rejected (400)', r.status === 400);
+  r = await json('POST', `/api/galleries/${secGid}/sections`, { title: 'التحضيرات' }, token2);
+  check('cross-owner section create rejected (403)', r.status === 403);
+  r = await json('POST', `/api/galleries/${secGid}/sections`, { title: 'التحضيرات' }, token1);
+  const sec1 = await r.json();
+  check('section created (201 + title + sort order 1)', r.status === 201 && sec1.title === 'التحضيرات' && sec1.sort_order === 1, `id=${sec1.id}`);
+  r = await json('POST', `/api/galleries/${secGid}/sections`, { title: 'الحفل' }, token1);
+  const sec2 = await r.json();
+  check('second section sorts after the first (sort order 2)', r.status === 201 && sec2.sort_order === 2);
+  // uploads: one uncategorized, two into the selected section
+  const upSec = await uploadPhotos(secGid, token1, [pic('sec-a.jpg', 2)]);
+  check('upload without a section lands uncategorized (section_id null)', upSec.status === 201 && upSec.body.added.length === 1 && upSec.body.added[0].section_id === null);
+  const upSec2 = await uploadPhotos(secGid, token1, [pic('sec-b.jpg', 2), pic('sec-c.jpg', 2)], sec1.id);
+  check('uploads into the selected section carry its id', upSec2.status === 201 && upSec2.body.added.length === 2 && upSec2.body.added.every((f) => f.section_id === sec1.id));
+  const secFileIds = [...upSec.body.added, ...upSec2.body.added].map((f) => f.id);
+  // upload-confirm with a section from another gallery is rejected
+  r = await json('POST', '/api/galleries', { title: 'فرح تاني', password: 'client99', expiresInDays: 30 }, token1);
+  const secGal2 = await r.json();
+  r = await json('POST', `/api/galleries/${secGal2.id}/sections`, { title: 'قسم غريب' }, token1);
+  const foreignSec = await r.json();
+  const upForeign = await uploadPhotos(secGid, token1, [pic('sec-d.jpg', 2)], foreignSec.id);
+  check('upload-confirm with another gallery’s section rejected (404)', upForeign.status === 404);
+  // detail carries sections + per-file section_id
+  r = await json('GET', `/api/galleries/${secGid}`, undefined, token1);
+  const secDetail = await r.json();
+  check('detail lists sections in order with per-file section_id', secDetail.sections.length === 2 && secDetail.sections[0].title === 'التحضيرات' && secDetail.sections[1].title === 'الحفل' && secDetail.files.find((f) => f.id === secFileIds[0]).section_id === null && secDetail.files.filter((f) => f.section_id === sec1.id).length === 2);
+  // photo assignment endpoint
+  r = await json('PATCH', `/api/galleries/${secGid}/photos/${secFileIds[0]}/section`, { section_id: sec2.id }, token1);
+  check('photo moves into a section (200)', r.status === 200 && (await r.json()).section_id === sec2.id);
+  r = await json('PATCH', `/api/galleries/${secGid}/photos/${secFileIds[0]}/section`, { section_id: null }, token1);
+  check('photo moves back to uncategorized (null)', r.status === 200 && (await r.json()).section_id === null);
+  r = await json('PATCH', `/api/galleries/${secGid}/photos/${secFileIds[0]}/section`, { section_id: sec2.id }, token2);
+  check('cross-owner photo assignment rejected (403)', r.status === 403);
+  r = await json('PATCH', `/api/galleries/${secGid}/photos/999999/section`, { section_id: sec2.id }, token1);
+  check('assigning a missing photo is 404', r.status === 404);
+  r = await json('PATCH', `/api/galleries/${secGid}/photos/${secFileIds[0]}/section`, { section_id: 999999 }, token1);
+  check('assigning to a missing section is 404', r.status === 404);
+  r = await json('PATCH', `/api/galleries/${secGid}/photos/${secFileIds[0]}/section`, { section_id: foreignSec.id }, token1);
+  check('assigning to another gallery’s section is 404', r.status === 404);
+  // rename
+  r = await json('PATCH', `/api/galleries/${secGid}/sections/${sec1.id}`, { title: '' }, token1);
+  check('rename to an empty title rejected (400)', r.status === 400);
+  r = await json('PATCH', `/api/galleries/${secGid}/sections/${sec1.id}`, { title: 'التجهيزات' }, token2);
+  check('cross-owner section rename rejected (403)', r.status === 403);
+  r = await json('PATCH', `/api/galleries/${secGid}/sections/999999`, { title: 'x' }, token1);
+  check('renaming a missing section is 404', r.status === 404);
+  r = await json('PATCH', `/api/galleries/${secGid}/sections/${sec1.id}`, { title: 'التجهيزات' }, token1);
+  check('section renamed (200)', r.status === 200 && (await r.json()).title === 'التجهيزات');
+  // delete: photos move to uncategorized, never deleted
+  r = await json('GET', `/api/galleries/${secGid}`, undefined, token1);
+  const beforeDel = await r.json();
+  const inSec1 = beforeDel.files.filter((f) => f.section_id === sec1.id).length;
+  r = await json('DELETE', `/api/galleries/${secGid}/sections/${sec1.id}`, undefined, token2);
+  check('cross-owner section delete rejected (403)', r.status === 403);
+  r = await json('DELETE', `/api/galleries/${secGid}/sections/999999`, undefined, token1);
+  check('deleting a missing section is 404', r.status === 404);
+  r = await json('DELETE', `/api/galleries/${secGid}/sections/${sec1.id}`, undefined, token1);
+  const delSec = await r.json();
+  check('section deleted (200 + moved count)', r.status === 200 && delSec.moved === inSec1, `moved=${delSec.moved} inSec1=${inSec1}`);
+  r = await json('GET', `/api/galleries/${secGid}`, undefined, token1);
+  const afterDel = await r.json();
+  check('deleting a section never deletes photos (same count, none left in the deleted section)', afterDel.files.length === secFileIds.length && afterDel.sections.length === 1 && afterDel.sections[0].title === 'الحفل' && afterDel.files.filter((f) => f.section_id === sec1.id).length === 0);
+  // public gallery hides sections entirely
+  r = await json('POST', `/api/g/${secGal.code}/unlock`, { password: 'client99' });
+  const unlockedSec = await r.json();
+  check('public unlock exposes no section data', r.status === 200 && Array.isArray(unlockedSec.files) && unlockedSec.files.every((f) => f.section_id === undefined) && unlockedSec.sections === undefined);
 
   // --- couple-name slugs ---
   r = await json('POST', '/api/galleries', { title: 'فرح سارة وأحمد', password: 'client99', expiresInDays: 30, bride_name: 'سارة', groom_name: 'أحمد' }, token1);
@@ -503,6 +616,22 @@ try {
   r = await fetch(`${BASE}/api/g/${missGal.code}/zip?token=${encodeURIComponent(missToken)}`);
   const missBody = await r.json().catch(() => ({}));
   check('ZIP with a missing photo rejected (409 + missing name)', r.status === 409 && Array.isArray(missBody.missing) && missBody.missing.includes('photo-missing.jpg'), JSON.stringify(missBody));
+
+  // --- owner ZIP + per-gallery stats (detail page rail) ---
+  // The main gallery has 3 files and was unlocked + ZIP-downloaded
+  // above, so opens >= 1 and zips >= 1 are real counts, not fixtures.
+  r = await fetch(`${BASE}/api/galleries/${gid}/zip`, { headers: { Authorization: `Bearer ${token1}` } });
+  const ownerZipBuf = Buffer.from(await r.arrayBuffer());
+  check('owner ZIP download (200, PK magic, 3 files)', r.status === 200 && ownerZipBuf.subarray(0, 2).toString() === 'PK' && r.headers.get('x-file-count') === '3', `bytes=${ownerZipBuf.length}`);
+  r = await fetch(`${BASE}/api/galleries/${gid}/zip`);
+  check('owner ZIP without auth rejected (401)', r.status === 401);
+  r = await fetch(`${BASE}/api/galleries/${gid}/zip`, { headers: { Authorization: `Bearer ${token2}` } });
+  check('owner ZIP for another photographer rejected (403)', r.status === 403);
+  r = await json('GET', `/api/galleries/${gid}/stats`, undefined, token1);
+  const galStats = await r.json();
+  check('gallery stats are real counts (opens >= 1, zips >= 1)', r.status === 200 && typeof galStats.opens === 'number' && galStats.opens >= 1 && typeof galStats.zips === 'number' && galStats.zips >= 1 && typeof galStats.downloads === 'number' && typeof galStats.opensMonth === 'number', JSON.stringify(galStats));
+  r = await json('GET', `/api/galleries/${gid}/stats`, undefined, token2);
+  check('gallery stats for another photographer rejected (403)', r.status === 403);
 
   // --- delete one photo ---
   r = await json('DELETE', `/api/galleries/${gid}/photos/${fileIds[2]}`, undefined, token1);
@@ -1212,20 +1341,97 @@ try {
   check('galleries page has no faked tabs (no brand-identity / trash sections)', !clientJs.includes('الهوية البصرية') && !clientJs.includes('المحذوفات'));
   check('new-gallery modal looks like the Pixells one (name + event date + create/cancel)', clientJs.includes('gal-modal-backdrop') && clientJs.includes("t('gal_modal_title')") && clientJs.includes("t('gal_modal_name')") && clientJs.includes("t('gal_modal_name_ph')") && clientJs.includes("t('gal_modal_date')") && clientJs.includes("t('gal_cancel')") && clientJs.includes("t('create_gallery')") && clientCss.includes('.gal-modal-backdrop') && clientCss.includes('.gal-modal'));
   check('gallery cards open the detail page on click, corner buttons copy / delete', clientJs.includes("location.hash = '#/gallery/' + card.getAttribute('data-id')") && clientJs.includes('gal-corner') && clientJs.includes('data-copy-link') && clientJs.includes('data-del'));
+  // Gallery detail page (Pixells screenshot): top bar with title +
+  // publish status + preview, toolbar, uniform grid, right rail.
+  check('gallery detail has the Pixells top bar (back, editable title + date, publish status, globe, preview)', clientJs.includes('gd-topbar') && clientJs.includes('gd-title-edit') && clientJs.includes('fmtShortDate') && clientJs.includes("t('gd_status_published')") && clientJs.includes("t('gd_status_unpublished')") && clientJs.includes("t('gd_preview')") && clientJs.includes('gd-globe') && clientJs.includes('gd-status-menu'));
+  check('gallery detail toolbar has upload + tile size + photo filter + add-section', clientJs.includes('gd-toolbar') && clientJs.includes("t('gd_upload_files')") && clientJs.includes('gd-size') && clientJs.includes('gd-filter') && clientJs.includes('applyGdFilter') && clientJs.includes("t('gd_add_section')") && clientJs.includes('gd-add-section'));
+  check('owner photo grid is uniform tiles (grid, not masonry)', clientCss.includes('.files { display: grid') && clientCss.includes('.files .file') && clientCss.includes('aspect-ratio: 1') && clientCss.includes('.files .ph > img') && clientCss.includes('object-fit: contain') && !clientCss.includes('.files { columns:'));
+  check('owner grid tiles carry filter data + a cover badge', clientJs.includes('data-fav=') && clientJs.includes('data-pick=') && clientJs.includes('data-cover=') && clientJs.includes('cover-badge') && clientJs.includes("t('gd_rail_cover_badge')"));
+  check('detail page swaps the sidebar for the settings rail (shell rail mode)', clientJs.includes("ensureShell('galleries', 'rail')") && clientJs.includes('function shellHtml(mode)') && clientJs.includes('shellMode !== mode') && clientJs.includes('gd-rail-panel') && clientJs.includes('gd-rail-cover') && clientJs.includes('data-rail-tab') && clientCss.includes('.gd-rail') && clientCss.includes('.gd-rail-tabs'));
+  check('rail has only real features (no store, no AI search)', clientJs.includes("t('gd_rail_sharing')") && clientJs.includes("t('gd_rail_downloads')") && clientJs.includes("t('gd_rail_delete')") && !clientJs.includes('gd_rail_store') && !clientJs.includes('المتجر') && !clientJs.includes('البحث بالذكاء'));
+  check('rail settings has publish switch + password change + owner downloads', clientJs.includes('gd-rail-pub') && clientJs.includes('gd-rail-password') && clientJs.includes('gd-rail-zip') && clientJs.includes('gd-rail-nozip') && clientJs.includes("t('gd_rail_dl_zip')") && clientJs.includes("t('gd_password_changed')"));
+  check('rail design has cover + fonts + details form', clientJs.includes('railDesignHtml') && clientJs.includes('coverSectionHtml(g)') && clientJs.includes('data-font') && clientJs.includes('f-edit-gallery'));
+  check('rail analytics shows real per-gallery stats', clientJs.includes('railAnalyticsHtml') && clientJs.includes("api('/api/galleries/' + id + '/stats')") && clientJs.includes('gd-stat-row'));
+  check('server publish hides the gallery everywhere public (meta, cover, unlock)', serverJsDash.includes('gallery.published === false') && serverJsDash.includes("published: g.published !== false") && serverJsDash.includes("typeof published !== 'boolean'"));
+  check('server has the owner ZIP (shared stream helper, no event) + stats endpoint', serverJsDash.includes('async function streamGalleryZip') && serverJsDash.includes("app.get('/api/galleries/:id/zip'") && serverJsDash.includes("app.get('/api/galleries/:id/stats'") && serverJsDash.includes('countGalleryEvents'));
+  check('published migration exists (Supabase) and the fresh schema has the column', fs.readFileSync(new URL('../supabase/migration-2026-12-07-gallery-published.sql', import.meta.url), 'utf8').includes('alter table galleries add column if not exists published boolean not null default true') && fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8').includes('published boolean not null default true'));
+  check('galleries list status understands unpublished (dot + filter option)', clientJs.includes("t('gal_status_unpublished')") && clientJs.includes('value="unpublished"') && clientJs.includes("filters.status === 'unpublished'"));
   check('event-date migration exists (Supabase) and the fresh schema has the column', fs.readFileSync(new URL('../supabase/migration-2026-12-07-event-date.sql', import.meta.url), 'utf8').includes('alter table galleries add column if not exists event_date date') && fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8').includes('event_date date'));
+  // Gallery sections (Pixells "إضافة قسم"): real table + photo column
+  // (delete never deletes photos: ON DELETE SET NULL), server CRUD +
+  // photo assignment + upload-confirm section, client toolbar button +
+  // upload picker + grouped grid + modal.
+  const secMigration = fs.readFileSync(new URL('../supabase/migration-2026-12-07-gallery-sections.sql', import.meta.url), 'utf8');
+  const secSchema = fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  check('sections migration exists (table + photo column + ON DELETE SET NULL)', secMigration.includes('create table if not exists gallery_sections') && secMigration.includes('alter table gallery_files add column if not exists section_id') && secMigration.includes('on delete set null') && secSchema.includes('create table if not exists gallery_sections') && secSchema.includes('section_id bigint references gallery_sections(id) on delete set null'));
+  check('server has section CRUD + photo assignment + upload-confirm section', serverJsDash.includes("app.post('/api/galleries/:id/sections'") && serverJsDash.includes("app.patch('/api/galleries/:id/sections/:sectionId'") && serverJsDash.includes("app.delete('/api/galleries/:id/sections/:sectionId'") && serverJsDash.includes("app.patch('/api/galleries/:id/photos/:fileId/section'") && serverJsDash.includes('section_id: sectionId') && serverJsDash.includes('cleanSectionTitle') && serverJsDash.includes('sections: sections.map'));
+  check('section delete moves photos to uncategorized (never deletes them)', serverJsDash.includes('deleteGallerySection') && fs.readFileSync(new URL('../lib/db.js', import.meta.url), 'utf8').includes('f.section_id = null; moved++'));
+  check('detail toolbar has the add-section button + upload-section picker', clientJs.includes('id="gd-add-section"') && clientJs.includes("t('gd_add_section')") && clientJs.includes('id="gd-upload-section"') && clientJs.includes("t('gd_section_upload_to')") && clientJs.includes("t('gd_section_uncategorized')") && clientJs.includes('gd-upside') && clientCss.includes('.gd-upside') && clientCss.includes('.gd-section-select-wrap'));
+  check('owner grid groups photos under section headers (uncategorized first, rename + delete)', clientJs.includes('gd-group') && clientJs.includes('gd-group-head') && clientJs.includes("t('gd_section_uncategorized')") && clientJs.includes('data-sec-rename') && clientJs.includes('data-sec-delete') && clientJs.includes("t('gd_section_delete_confirm')") && clientCss.includes('.gd-group') && clientCss.includes('.gd-group-head') && clientCss.includes('.gd-group-btn'));
+  check('section modal (create / rename) reuses the gallery modal pattern', clientJs.includes('id="gd-sec-modal"') && clientJs.includes("t('gd_section_create')") && clientJs.includes("t('gd_section_rename_title')") && clientJs.includes("t('gd_section_name')") && clientJs.includes("t('gd_section_name_ph')") && clientJs.includes('id="f-sec"') && clientJs.includes('openSectionModal') && clientJs.includes('bindSectionHeaders'));
+  check('uploads go into the selected section (confirm carries section_id)', clientJs.includes('section_id: gdSection') && clientJs.includes('gdSection = secSel.value'));
+  check('photo tiles have a move-to-section control (corner button + menu, PATCH endpoint, bound on render + upload refresh)', clientJs.includes('data-movebtn') && clientJs.includes('gd-move-menu') && clientJs.includes('data-move-to') && clientJs.includes("t('gd_section_move')") && clientJs.includes("t('gd_section_moved'") && clientJs.includes('function bindFileMoves(g)') && clientJs.includes('if (!sections.length) return;') && clientJs.includes("'/photos/' + fileId + '/section'") && clientJs.includes('bindFileMoves(g)') && clientJs.includes('bindFileMoves(fresh)') && clientCss.includes('.gd-move-menu') && clientCss.includes('.corner-btn.br'));
+  // The move control regroups photos: extract the owner-grid
+  // renderers and run them against a fake gallery (no DOM needed).
+  // A move is just a section_id change + re-render, so re-rendering
+  // with the changed id proves the grouping, the counts, the
+  // uncategorized return, and that filter + tile size still apply.
+  {
+    const start = clientJs.indexOf('function fileTileHtml(');
+    const end = clientJs.indexOf('function applyGdFilter()', start);
+    check('owner grid renderers extract for the move test', start !== -1 && end !== -1);
+    if (start !== -1 && end !== -1) {
+      const src = clientJs.slice(start, end);
+      const makeGrid = (filter, compact) => new Function('t', 'esc', 'ownerThumbUrl', 'ownerFileUrl', 'ICO_DOWN', 'ICO_TRASH', 'ICO_MOVE', 'gdFilter', 'gdCompact', src + '; return { filesHtml };')((k) => k, String, () => '/t.jpg', () => '/f.jpg', 'D', 'T', 'M', filter, compact);
+      const secs = [{ id: 10, title: 'التحضيرات', sort_order: 1 }, { id: 11, title: 'الحفل', sort_order: 2 }];
+      const files = [
+        { id: 1, filename: 'a.jpg', section_id: null },
+        { id: 2, filename: 'b.jpg', section_id: 10 },
+        { id: 3, filename: 'c.jpg', section_id: 11 },
+      ];
+      const gal = (fs, ss) => ({ id: 7, sections: ss, files: fs });
+      const grid = makeGrid('all', false);
+      const html = grid.filesHtml(gal(files, secs), {}, null, new Set());
+      check('move control exists on tiles when sections exist (button + menu + uncategorized option)', html.includes('data-movebtn="1"') && html.includes('data-movebtn="2"') && html.includes('gd-move-menu') && html.includes('data-move-to=""') && html.includes('data-move-to="10"') && html.includes('data-move-to="11"'));
+      const htmlNoSec = grid.filesHtml(gal(files, []), {}, null, new Set());
+      check('no move control on tiles when the gallery has zero sections', !htmlNoSec.includes('data-movebtn=') && !htmlNoSec.includes('gd-move-menu'));
+      // Move photo 1 (uncategorized) into section 10: the
+      // uncategorized group disappears and التحضيرات counts 2.
+      const moved = files.map((f) => f.id === 1 ? { ...f, section_id: 10 } : f);
+      const html2 = grid.filesHtml(gal(moved, secs), {}, null, new Set());
+      const iPrep = html2.indexOf('التحضيرات');
+      const iParty = html2.indexOf('الحفل');
+      const iFile1 = html2.indexOf('data-movebtn="1"');
+      check('moving a photo regroups it under the new section header with correct counts', iPrep !== -1 && iParty !== -1 && iFile1 > iPrep && iFile1 < iParty && html2.includes('<span class="gd-group-count">2</span>') && !html2.includes('<h3>gd_section_uncategorized'));
+      // Move photo 2 back to null: it returns to uncategorized.
+      const backNull = moved.map((f) => f.id === 2 ? { ...f, section_id: null } : f);
+      const html3 = grid.filesHtml(gal(backNull, secs), {}, null, new Set());
+      const iUncat = html3.indexOf('<h3>gd_section_uncategorized');
+      const iPrep3 = html3.indexOf('التحضيرات');
+      const iFile2 = html3.indexOf('data-movebtn="2"');
+      check('moving a photo to null returns it to uncategorized', iUncat !== -1 && iFile2 > iUncat && iFile2 < iPrep3);
+      // Filter + tile size still apply after a move: fav filter hides
+      // the two non-fav tiles, compact adds the class.
+      const favHtml = makeGrid('fav', false).filesHtml(gal(moved, secs), { 1: 2 }, null, new Set());
+      const before1 = favHtml.slice(0, favHtml.indexOf('data-movebtn="1"'));
+      check('fav filter still hides non-matching tiles after a move', (favHtml.match(/<div class="file"[^>]* hidden>/g) || []).length === 2 && !before1.slice(before1.lastIndexOf('<div class="file"')).includes('hidden'));
+      const compactHtml = makeGrid('all', true).filesHtml(gal(moved, secs), {}, null, new Set());
+      check('tile-size toggle still works after a move (compact class)', compactHtml.includes('<div class="files compact">') && html2.includes('<div class="files">'));
+    }
+  }
   check('galleries page has the create modal + gallery cards + activity', clientJs.includes('id="f-new"') && clientJs.includes('gal-modal') && clientJs.includes('data-copy-link') && clientJs.includes('data-del') && clientJs.includes('activity-wrap') && clientJs.includes("t('act_title')"));
   check('dashboard sidebar collapses on mobile (toggle + drawer css)', clientCss.includes('.dash-side-toggle') && clientCss.includes('.dash-side.open') && clientCss.includes('.dash-shell'));
   // App shell: the sidebar renders once and survives
   // navigation between signed-in photographer pages; only the main
   // content swaps. Public pages leave the shell entirely.
-  check('app shell renders once and swaps only the main content', clientJs.includes('function ensureShell') && clientJs.includes('function exitShell') && clientJs.includes('function contentEl') && clientJs.includes('id="app-content"') && clientJs.includes('if (!shellOn || shellLang !== lang)'));
+  check('app shell renders once and swaps only the main content', clientJs.includes('function ensureShell') && clientJs.includes('function exitShell') && clientJs.includes('function contentEl') && clientJs.includes('id="app-content"') && clientJs.includes('if (!shellOn || shellLang !== lang || shellMode !== mode)'));
   check('app shell covers the photographer pages (dashboard, gallery, examples, settings, admin)', clientJs.includes("ensureShell('dashboard')") && clientJs.includes("ensureShell('galleries')") && clientJs.includes("ensureShell('examples')") && clientJs.includes("ensureShell('settings')") && clientJs.includes("ensureShell('admin')"));
   check('app shell exits on public pages (landing, client gallery, auth, contact)', clientJs.includes('exitShell();') && clientJs.includes("exitShell();\n      await renderPublicGallery") && clientJs.includes("exitShell();\n      renderContact();") && clientJs.includes("exitShell();\n      renderLanding();"));
   check('app shell active nav follows the route', clientJs.includes('data-shell-nav') && clientJs.includes('function setShellActive') && clientJs.includes('data-shell-nav="dashboard"') && clientJs.includes('data-shell-nav="galleries"') && clientJs.includes('data-shell-nav="examples"') && clientJs.includes('data-shell-nav="settings"') && clientJs.includes('data-shell-nav="admin"'));
   check('signed-out examples still render the public layout (no shell)', clientJs.includes("else if (me) { ensureShell('examples'); renderExamples(); }") && clientJs.includes("else { exitShell(); renderExamples(); }"));
   check('example demo stays public even when signed in (client preview)', clientJs.includes("if (parts[1]) { exitShell(); renderExampleDemo(parts[1]); }"));
   check('dashboard quick action "new gallery" opens the galleries page and its create modal', clientJs.includes('pendingOpenNew') && clientJs.includes("location.hash = '#/galleries'") && clientJs.includes('function openNewGalleryModal'));
-  check('shell pages render into the shell main area, public pages into the plain view', clientJs.includes('function contentEl') && clientJs.includes("contentEl().innerHTML") && clientJs.includes("view.innerHTML = shellHtml()"));
+  check('shell pages render into the shell main area, public pages into the plain view', clientJs.includes('function contentEl') && clientJs.includes("contentEl().innerHTML") && clientJs.includes("view.innerHTML = shellHtml(mode)"));
   check('css has story-card 9:16 + fav + stars styles', clientCss.includes('story-card') && clientCss.includes('9/16') && clientCss.includes('fav-btn') && clientCss.includes('stars-pick'));
   check('client caps selection at 200 and uploads directly to storage (presigned PUT, 4 concurrent, progress)', clientJs.includes('MAX_SELECT_FILES = 200') && clientJs.includes('UPLOAD_CONCURRENCY = 4') && clientJs.includes('/upload-urls') && clientJs.includes('/upload-confirm') && clientJs.includes('XMLHttpRequest') && clientJs.includes('جارٍ رفع ') && clientJs.includes('لحد ٢٠٠ صورة في المرة'));
   check('css has upload progress bar styles', clientCss.includes('up-progress') && clientCss.includes('up-progress-bar'));
@@ -1326,7 +1532,7 @@ try {
   check('corner circles: download top-right + delete/heart bottom-left, icon-only with aria-labels', clientJs.includes('corner-btn tr') && clientJs.includes('corner-btn bl') && clientJs.includes("t('aria_dl_photo')") && clientJs.includes("t('aria_del_photo')") && clientJs.includes("t('aria_fav')") && clientJs.includes("t('aria_pick_album')") && clientJs.includes('ICO_DOWN') && clientJs.includes('ICO_TRASH') && !clientJs.includes('⬇ تحميل'));
   check('css positions corner circles top-right and bottom-left (physical sides) + cover section', clientCss.includes('.corner-btn') && clientCss.includes('.corner-btn.tr') && clientCss.includes('top: 10px') && clientCss.includes('right: 10px') && clientCss.includes('.corner-btn.bl') && clientCss.includes('bottom: 10px') && clientCss.includes('left: 10px') && clientCss.includes('border-radius: 50%') && clientCss.includes('.cover-now') && clientCss.includes('.cover-actions'));
   check('client has cover-photo upload in gallery settings (upload-urls -> PUT -> confirm -> PATCH cover)', clientJs.includes('صورة الغلاف') && clientJs.includes('ارفع صورة غلاف') && clientJs.includes('إزالة الغلاف') && clientJs.includes('uploadOnePhoto') && clientJs.includes('cover-file') && clientJs.includes('cover-save') && clientJs.includes('cover-remove') && clientJs.includes('coverSectionHtml') && clientJs.includes('bindCoverUpload') && clientJs.includes('MAX_COVER_BYTES'));
-  check('dashboard grid is masonry (columns, 2 mobile / 3 tablet / 4 desktop)', clientCss.includes('.files { columns: 2;') && clientCss.includes('@media (min-width: 640px) { .files { columns: 3; } }') && clientCss.includes('@media (min-width: 960px) { .files { columns: 4; } }') && clientCss.includes('.files .file') && clientCss.includes('break-inside: avoid'));
+  check('owner grid is uniform Pixells tiles (grid, not masonry) while the public grid stays masonry', clientCss.includes('.files { display: grid') && clientCss.includes('.files .file') && clientCss.includes('aspect-ratio: 1') && clientCss.includes('.pubgrid { columns: 2;'));
   check('public grid stays masonry with 2-4 columns (no 5-col stretch)', clientCss.includes('.pubgrid { columns: 2;') && clientCss.includes('@media (min-width: 1280px) { .pubgrid { columns: 4; } }') && !clientCss.includes('columns: 5'));
   check('hero stacks at the 720px mobile breakpoint (same as the hamburger)', clientCss.includes('@media (max-width: 720px)') && clientCss.includes('.pub-hero { grid-template-columns: 1fr;'));
 
@@ -1455,7 +1661,7 @@ try {
   });
   check('no Arabic text outside the I18N dictionary in client js (except the عربي toggle label)', badLines.length === 0, badLines.slice(0, 3).join(' | '));
   // EN dictionary covers the dashboard / forms / toasts / settings strings
-  const i18nKeys = ['pub_zip', 'pub_nozip', 'pub_zip_preparing', 'pub_nozip_progress', 'pub_nozip_done', 'dash_title', 'gal_tab', 'gal_search_ph', 'gal_filter_event', 'gal_filter_status', 'gal_status_all', 'gal_status_active', 'gal_status_expired', 'gal_sort_newest', 'gal_sort_oldest', 'gal_create_card', 'gal_no_results', 'gal_modal_title', 'gal_modal_name', 'gal_modal_name_ph', 'gal_modal_date', 'gal_modal_date_bad', 'gal_cancel', 'gal_clear_date', 'dash_welcome', 'dash_welcome_sub', 'dash_qa_title', 'dash_qa_new', 'dash_qa_new_d', 'dash_qa_copy', 'dash_qa_copy_d', 'dash_qa_examples', 'dash_qa_examples_d', 'dash_qa_admin', 'dash_qa_admin_d', 'dash_perf_title', 'dash_stat_active', 'dash_stat_views', 'dash_upgrade', 'dash_storage_of', 'dash_mb_unit', 'dash_gb_unit', 'dash_load_err', 'dash_side_dash', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing', 'show_title', 'feat_title', 'deck_prev', 'deck_next', 'deck_slide', 'how_title', 'how_sub', 'how_1_t', 'how_1_d', 'how_2_t', 'how_2_d', 'how_3_t', 'how_3_d', 'why_title', 'why_sub', 'why_t1_t', 'why_t1_d', 'why_t2_t', 'why_t2_d', 'why_t3_t', 'why_t3_d', 'why_t4_t', 'why_t4_d', 'why_t5_t', 'why_t5_d', 'why_t6_t', 'why_t6_d', 'why_today', 'testi_title', 'testi_anon', 'faq_title', 'faq_free_q', 'faq_free_a', 'faq_long_q', 'faq_long_a', 'faq_qual_q', 'faq_qual_a', 'faq_pass_q', 'faq_pass_a', 'faq_up_q', 'faq_up_a', 'cta_title', 'cta_sub', 'cta_btn', 'stats_galleries', 'stats_photos', 'nav_cta'];
+  const i18nKeys = ['pub_zip', 'pub_nozip', 'pub_zip_preparing', 'pub_nozip_progress', 'pub_nozip_done', 'dash_title', 'gal_tab', 'gal_search_ph', 'gal_filter_event', 'gal_filter_status', 'gal_status_all', 'gal_status_active', 'gal_status_expired', 'gal_status_unpublished', 'gal_sort_newest', 'gal_sort_oldest', 'gal_create_card', 'gal_no_results', 'gal_modal_title', 'gal_modal_name', 'gal_modal_name_ph', 'gal_modal_date', 'gal_modal_date_bad', 'gal_cancel', 'gal_clear_date', 'dash_welcome', 'dash_welcome_sub', 'dash_qa_title', 'dash_qa_new', 'dash_qa_new_d', 'dash_qa_copy', 'dash_qa_copy_d', 'dash_qa_examples', 'dash_qa_examples_d', 'dash_qa_admin', 'dash_qa_admin_d', 'dash_perf_title', 'dash_stat_active', 'dash_stat_views', 'dash_upgrade', 'dash_storage_of', 'dash_mb_unit', 'dash_gb_unit', 'dash_load_err', 'dash_side_dash', 'f_title', 'f_groom', 'f_bride', 'create_gallery', 'toast_gallery_deleted', 'up_title', 'up_sub', 'cover_title', 'cover_sub', 'font_title', 'set_social_title', 'set_save_logo', 'act_title', 'act_open', 'fav_title', 'testi_copy', 'aria_dl_photo', 'aria_pick_album', 'rel_now', 'rel_days', 'size_mb', 'size_kb', 'oauth_failed', 'doc_title', 'doc_desc', 'nav_menu', 'brand', 'loading', 'delete_btn', 'copied', 'nav_admin', 'adm_title', 'adm_sub', 'adm_denied', 'adm_denied_sub', 'adm_stat_users', 'adm_stat_galleries', 'adm_stat_photos', 'adm_stat_expired', 'adm_stat_msgs', 'adm_storage_title', 'adm_storage_used', 'adm_storage_free', 'adm_storage_shotak', 'adm_storage_mirsal', 'adm_storage_refresh', 'adm_storage_over', 'adm_storage_db_note', 'adm_per_user_title', 'adm_per_user_sub', 'adm_col_name', 'adm_col_email', 'adm_col_galleries', 'adm_col_photos', 'adm_col_gb', 'adm_col_joined', 'adm_col_title', 'adm_col_owner', 'adm_col_expires', 'adm_col_status', 'adm_col_link', 'adm_users_title', 'adm_galleries_title', 'adm_msgs_title', 'adm_msgs_empty', 'adm_no_users', 'adm_no_galleries', 'adm_status_expired', 'adm_status_active', 'adm_confirm_del_gallery', 'adm_toast_gallery_deleted', 'adm_page_prev', 'adm_page_next', 'adm_page_of', 'adm_gb_unit', 'adm_showing', 'show_title', 'feat_title', 'deck_prev', 'deck_next', 'deck_slide', 'how_title', 'how_sub', 'how_1_t', 'how_1_d', 'how_2_t', 'how_2_d', 'how_3_t', 'how_3_d', 'why_title', 'why_sub', 'why_t1_t', 'why_t1_d', 'why_t2_t', 'why_t2_d', 'why_t3_t', 'why_t3_d', 'why_t4_t', 'why_t4_d', 'why_t5_t', 'why_t5_d', 'why_t6_t', 'why_t6_d', 'why_today', 'testi_title', 'testi_anon', 'faq_title', 'faq_free_q', 'faq_free_a', 'faq_long_q', 'faq_long_a', 'faq_qual_q', 'faq_qual_a', 'faq_pass_q', 'faq_pass_a', 'faq_up_q', 'faq_up_a', 'cta_title', 'cta_sub', 'cta_btn', 'stats_galleries', 'stats_photos', 'nav_cta', 'gd_back', 'gd_preview', 'gd_status_published', 'gd_status_unpublished', 'gd_status_hint_unpub', 'gd_upload_files', 'gd_tile_size', 'gd_filter', 'gd_filter_all', 'gd_filter_fav', 'gd_filter_picks', 'gd_filter_cover', 'gd_add_section', 'gd_section_name', 'gd_section_name_ph', 'gd_section_create', 'gd_section_rename_title', 'gd_section_rename', 'gd_section_delete', 'gd_section_uncategorized', 'gd_section_upload_to', 'gd_section_empty', 'gd_section_delete_confirm', 'gd_section_created', 'gd_section_renamed', 'gd_section_deleted', 'gd_section_name_bad', 'gd_rail_settings', 'gd_rail_design', 'gd_rail_analytics', 'gd_rail_sharing', 'gd_rail_downloads', 'gd_rail_delete', 'gd_rail_password', 'gd_rail_dl_zip', 'gd_rail_dl_nozip', 'gd_rail_stats_photos', 'gd_rail_stats_opens', 'gd_rail_stats_opens_month', 'gd_rail_stats_downloads', 'gd_rail_stats_zips', 'gd_rail_stats_favs', 'gd_rail_stats_picks', 'gd_rail_collapse', 'gd_rail_cover_badge', 'gd_rail_no_cover', 'gd_published_toast', 'gd_unpublished_toast', 'gd_password_changed', 'gd_password_bad'];
   const i18nMissing = i18nKeys.filter((k) => !i18nSrc.includes("t('" + k + "'"));
   check('EN dictionary covers dashboard + forms + toasts + settings (keys used via t())', i18nMissing.length === 0, 'missing: ' + i18nMissing.join(', '));
   check('EN strings exist for dashboard + forms (not Arabic-only UI)', i18nSrc.includes('My galleries') && i18nSrc.includes('Upload photos') && i18nSrc.includes('Cover photo') && i18nSrc.includes('Recent activity') && i18nSrc.includes('Gallery details') && i18nSrc.includes('Social links') && i18nSrc.includes('Deliver your photos') && i18nSrc.includes('Gallery not found') && i18nSrc.includes('Delete this gallery permanently'));
