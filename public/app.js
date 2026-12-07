@@ -2235,7 +2235,6 @@
         '<div id="reviews-wrap"></div>' +
         '<div id="testi-wrap"></div>' +
         '<div id="pub-social">' + pubSocialHtml(meta) + '</div>' +
-        '<div id="pub-banner">' + pubBannerHtml() + '</div>' +
       '</div>';
 
     // Scroll-down arrow at the bottom of the cover hero.

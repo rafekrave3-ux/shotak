@@ -1094,7 +1094,9 @@ try {
   check('css has masonry grid (columns, break-inside, responsive)', clientCss.includes('.pubgrid') && clientCss.includes('columns:') && clientCss.includes('break-inside') && clientCss.includes('column-gap'));
   check('client has social links (icons + href builder + settings form)', clientJs.includes('SOCIAL_ICONS') && clientJs.includes('socialHref') && clientJs.includes('روابط التواصل') && clientJs.includes('pub-social'));
   check('client has public reviews (average + cards + public note)', clientJs.includes('reviews-wrap') && clientJs.includes('pub_reviews_title') && clientJs.includes('هيظهر للكل في صفحة المعرض') && clientJs.includes('reviews-avg'));
-  check('client has join banner (heading + signup link)', clientJs.includes('انضم إلى أفضل المصورين') && clientJs.includes('join-banner') && clientJs.includes('#/signup'));
+  check('client has join banner on example demo galleries (heading + signup link)', clientJs.includes('انضم إلى أفضل المصورين') && clientJs.includes('join-banner') && clientJs.includes('#/signup'));
+  const pubGalJs = clientJs.slice(clientJs.indexOf('async function renderPublicGallery'), clientJs.indexOf('function renderPubFiles'));
+  check('client gallery page has no join banner (clients never see photographer marketing)', pubGalJs.length > 0 && !pubGalJs.includes('pubBannerHtml') && !pubGalJs.includes('join-banner'));
   check('css has join banner with animated icons', clientCss.includes('join-banner') && clientCss.includes('join-float') && clientCss.includes('@keyframes join-float'));
   check('client has i18n dictionary (ar + en) + persisted toggle + RTL flip', clientJs.includes('I18N') && clientJs.includes('shotak_lang') && clientJs.includes('lang-toggle') && clientJs.includes('document.documentElement.dir') && clientJs.includes('Deliver your photos') && clientJs.includes('Join the best photographers'));
   check('client has top bar links (home, examples, contact) + new routes', clientJs.includes("t('nav_examples')") && clientJs.includes("t('nav_contact')") && clientJs.includes('#/examples') && clientJs.includes('#/contact') && clientJs.includes('renderExamples') && clientJs.includes('renderContact'));
