@@ -1938,6 +1938,17 @@ app.get('/api/g/:code/file/:fileId', ah(async (req, res) => {
   return streamStoredFile(req, res, file, disposition);
 }));
 
+// The ZIP file name: the couple's names when set ("Sara & Omar.zip"),
+// else the gallery title, else shotak-<code>.zip — the same rule as the
+// client-side ZIP (zipFileName in public/app.js). Illegal filename
+// characters are stripped so the name is safe on phones.
+function galleryZipName(gallery) {
+  const b = (gallery.bride_name || '').trim(), g = (gallery.groom_name || '').trim();
+  const couple = (b && g) ? (b + ' & ' + g) : (b || g || gallery.title || '');
+  const clean = String(couple).replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  return (clean || ('shotak-' + gallery.code)) + '.zip';
+}
+
 // Stream one gallery as a ZIP: HEAD-check every photo first (the
 // 409 missing-file check is unchanged: a short ZIP is never
 // delivered silently), then fetch originals in small parallel
@@ -1961,7 +1972,7 @@ async function streamGalleryZip(res, gallery, log, { quality = 'original', clien
   }
   if (log) await fireEvent(gallery.id, 'zip', null, clientRef);
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename="shotak-${gallery.code}.zip"`);
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(galleryZipName(gallery))}`);
   if (quality === 'original') res.setHeader('X-Total-Bytes', String(totalBytes));
   res.setHeader('X-File-Count', String(files.length));
   const archive = archiver('zip', { zlib: { level: 1 } }); // store-ish: photos are already compressed

@@ -3264,7 +3264,7 @@
         if (!res.ok) throw new Error(t('pub_zip_fail'));
         return res.blob();
       }, (done, total) => { setStatus(t('pub_zip_progress', { done, total })); });
-      triggerBlobDownload(blob, zipFileName(g.code || g.slug || ('gallery-' + g.id)));
+      triggerBlobDownload(blob, zipFileName(coupleNames(g), g.code || g.slug || ('gallery-' + g.id)));
       setStatus(t('pub_zip_done', { n: files.length }));
     } catch (err) {
       toast(err.message || t('pub_zip_fail'));
@@ -5406,8 +5406,12 @@
     seen.add(out);
     return out;
   }
-  // One-file ZIP name for a gallery.
-  function zipFileName(code) {
+  // One-file ZIP name for a gallery: the couple's names when set
+  // ("Sara & Omar.zip"), else the gallery title, else shotak-<code>.zip.
+  // Illegal filename characters are stripped so the name is safe on phones.
+  function zipFileName(displayName, code) {
+    const clean = String(displayName || '').replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (clean) return clean + '.zip';
     return 'shotak-' + code + '.zip';
   }
   // Lazy-load the vendored zip.js (UMD, defines the `zip` global) the
@@ -5613,7 +5617,7 @@
           }
           return res.blob();
         }, (done, total) => { btn.textContent = t('pub_zip_progress', { done, total }); });
-        triggerBlobDownload(blob, zipFileName(pub.code));
+        triggerBlobDownload(blob, zipFileName(coupleNames(pub.meta || {}), pub.code));
         btn.textContent = t('pub_zip_done', { n: files.length });
       } catch (err) {
         toast(err.message || t('pub_zip_fail'));
