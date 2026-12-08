@@ -216,6 +216,11 @@
       pub_zip_preparing: 'جارٍ تجهيز الـ ZIP…',
       pub_nozip_progress: 'بنحمّل صورة {done} من {total}',
       pub_nozip_done: 'تم تحميل {n} صورة',
+      pub_zip_progress: 'بنجهز ملف التحميل… صورة {done} من {total}',
+      pub_zip_done: 'تم تحميل {n} صورة في ملف واحد',
+      pub_zip_fail: 'تعذّر تجهيز ملف التحميل — جرّب تاني',
+      pub_zip_lib_fail: 'تعذّر تحميل مكتبة الضغط — جرّب تاني',
+      pub_nozip_more: 'كمّل تحميل باقي الصور ({n} متبقية)',
       pub_favs: 'المفضلة ❤ ({n})', pub_no_favs: 'مفيش صور مفضلة لسه — دوس على القلب 🤍 على أي صورة تعجبك.',
       pub_no_photos: 'لسه مفيش صور في المعرض ده.', pub_no_match: 'مفيش صور مطابقة للفلتر ده.',
       pub_album_counter: 'صور الألبوم: {n} / {limit}',
@@ -748,6 +753,11 @@
       pub_zip_preparing: 'Preparing ZIP…',
       pub_nozip_progress: 'Downloading photo {done} of {total}',
       pub_nozip_done: 'Downloaded {n} photos',
+      pub_zip_progress: 'Preparing your download… photo {done} of {total}',
+      pub_zip_done: 'Downloaded {n} photos in one file',
+      pub_zip_fail: 'Could not prepare the download — please try again',
+      pub_zip_lib_fail: 'Could not load the compression library — please try again',
+      pub_nozip_more: 'Download the remaining photos ({n} left)',
       pub_favs: 'Favorites ❤ ({n})', pub_no_favs: 'No favorites yet — tap the 🤍 on any photo you like.',
       pub_no_photos: 'No photos in this gallery yet.', pub_no_match: 'No photos match this filter.',
       pub_album_counter: 'Album photos: {n} / {limit}',
@@ -2117,6 +2127,11 @@
   let gdData = null;
   let gdFilter = 'all';
   let gdCompact = false;
+  // Owner no-ZIP queue: 5 photos per tap (see downloadOwnerNozip).
+  // Resets whenever the gallery re-renders, so a stale queue never
+  // downloads photos that were deleted or filtered out meanwhile.
+  let gdNozipQueue = [];
+  let gdNozipTotal = 0;
   // Gallery sections: which section new uploads go to (null =
   // uncategorized). Survives re-renders like the filter; resets when
   // switching galleries or when the section no longer exists.
@@ -3017,6 +3032,10 @@
     const el = contentEl();
     if (!el) return;
     if (!gdData || !gdData.g) { el.innerHTML = ''; return; }
+    // A re-render can change the file list, so drop any half-finished
+    // no-ZIP queue (see downloadOwnerNozip).
+    gdNozipQueue = [];
+    gdNozipTotal = 0;
     if (gdView === 'grid') { el.innerHTML = gdGridHtml(); bindGdGrid(); return; }
     if (gdView === 'sharing') { el.innerHTML = sharingPageHtml(); bindSharingPage(); return; }
     if (gdView === 'downloads') { el.innerHTML = downloadsPageHtml(); bindDownloadsPage(); return; }
@@ -3212,6 +3231,84 @@
         '<p class="hint" id="dl-status"></p></div>' +
     '</div>';
   }
+  // Owner "Download all as ZIP": the same client-side build as the
+  // public gallery — the server ZIP cannot stream a big gallery in
+  // 10 seconds. Owner files always download as originals; no PIN or
+  // gate here (the photographer owns the gallery). If the zip library
+  // itself cannot load, the old server ZIP link is used instead.
+  async function downloadOwnerZip(btn) {
+    const g = gdData.g;
+    const files = g.files || [];
+    if (!files.length || btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    const status = document.getElementById('dl-status');
+    const setStatus = (msg) => { if (status) status.textContent = msg; };
+    const restore = () => { btn.disabled = false; btn.textContent = label; };
+    btn.textContent = t('pub_zip_preparing');
+    let zipLib = null;
+    try { zipLib = await loadZipJs(); }
+    catch (err) {
+      toast(t('pub_zip_lib_fail'));
+      const a = document.createElement('a');
+      a.href = '/api/galleries/' + g.id + '/zip?token=' + encodeURIComponent(getToken() || '');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      restore();
+      return;
+    }
+    try {
+      const blob = await buildZipBlob(zipLib, files, async (f) => {
+        const res = await fetch(ownerFileUrl(g.id, f.id, false));
+        if (!res.ok) throw new Error(t('pub_zip_fail'));
+        return res.blob();
+      }, (done, total) => { setStatus(t('pub_zip_progress', { done, total })); });
+      triggerBlobDownload(blob, zipFileName(g.code || g.slug || ('gallery-' + g.id)));
+      setStatus(t('pub_zip_done', { n: files.length }));
+    } catch (err) {
+      toast(err.message || t('pub_zip_fail'));
+      setStatus('');
+    } finally {
+      setTimeout(restore, 2500);
+    }
+  }
+  // Owner "Download without ZIP": 5 photos per tap, like the public
+  // gallery — phones block a long run of automatic downloads.
+  async function downloadOwnerNozip(btn) {
+    const g = gdData.g;
+    if (btn.disabled) return;
+    const status = document.getElementById('dl-status');
+    const setStatus = (msg) => { if (status) status.textContent = msg; };
+    if (!gdNozipQueue.length) {
+      const files = g.files || [];
+      if (!files.length) return;
+      gdNozipQueue = files.slice();
+      gdNozipTotal = files.length;
+    }
+    btn.disabled = true;
+    const origLabel = t('gd_rail_dl_nozip');
+    const batch = gdNozipQueue.splice(0, NOZIP_BATCH);
+    for (let i = 0; i < batch.length; i++) {
+      const done = gdNozipTotal - gdNozipQueue.length - batch.length + i + 1;
+      setStatus(t('pub_nozip_progress', { done, total: gdNozipTotal }));
+      const a = document.createElement('a');
+      a.href = ownerFileUrl(g.id, batch[i].id, false);
+      a.download = batch[i].filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (i < batch.length - 1) await new Promise((r) => setTimeout(r, 200));
+    }
+    btn.disabled = false;
+    if (gdNozipQueue.length) {
+      btn.textContent = t('pub_nozip_more', { n: gdNozipQueue.length });
+    } else {
+      setStatus(t('pub_nozip_done', { n: gdNozipTotal }));
+      gdNozipTotal = 0;
+      setTimeout(() => { btn.textContent = origLabel; }, 2500);
+    }
+  }
   function bindDownloadsPage() {
     const g = gdData.g;
     const apply = async (patch) => {
@@ -3255,36 +3352,9 @@
       apply({ download_limit: v });
     };
     const zipBtn = document.getElementById('dl-zip-btn');
-    if (zipBtn) zipBtn.onclick = () => {
-      const a = document.createElement('a');
-      a.href = '/api/galleries/' + g.id + '/zip?token=' + encodeURIComponent(getToken() || '');
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    };
+    if (zipBtn) zipBtn.onclick = () => { downloadOwnerZip(zipBtn); };
     const nozipBtn = document.getElementById('dl-nozip');
-    if (nozipBtn) nozipBtn.onclick = async () => {
-      const files = g.files;
-      if (!files.length || nozipBtn.disabled) return;
-      nozipBtn.disabled = true;
-      const label = nozipBtn.textContent;
-      const status = document.getElementById('dl-status');
-      try {
-        for (let i = 0; i < files.length; i++) {
-          if (status) status.textContent = t('pub_nozip_progress', { done: i + 1, total: files.length });
-          const a = document.createElement('a');
-          a.href = ownerFileUrl(g.id, files[i].id, false);
-          a.download = files[i].filename;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
-        }
-        if (status) status.textContent = t('pub_nozip_done', { n: files.length });
-      } finally {
-        setTimeout(() => { nozipBtn.disabled = false; nozipBtn.textContent = label; }, 2500);
-      }
-    };
+    if (nozipBtn) nozipBtn.onclick = () => { downloadOwnerNozip(nozipBtn); };
   }
 
   // ---- AI Search ----
@@ -5265,14 +5335,16 @@
   // Run `proceed(pin)` with the download PIN (null when none is
   // needed, the stored PIN when already entered, or the PIN the
   // visitor just typed in the modal).
-  function withDownloadPin(kind, proceed) {
+  function withDownloadPin(kind, proceed, onCancel) {
     if (!downloadPinNeeded(kind)) { proceed(null); return; }
     if (pub.pin) { proceed(pub.pin); return; }
-    openPinModal(kind, (pin) => { pub.pin = pin; proceed(pin); });
+    openPinModal(kind, (pin) => { pub.pin = pin; proceed(pin); }, onCancel);
   }
   // PIN modal: a 4-digit input. The PIN is verified by the download
   // itself (download-check) — a wrong PIN shows a friendly error.
-  function openPinModal(kind, onOk) {
+  // `onCancel` runs when the visitor dismisses the modal (cancel
+  // button, backdrop, Escape) so the caller can restore its button.
+  function openPinModal(kind, onOk, onCancel) {
     const modal = document.createElement('div');
     modal.className = 'gal-modal-backdrop';
     modal.innerHTML = '<div class="gal-modal" role="dialog" aria-modal="true">' +
@@ -5281,17 +5353,17 @@
       '<p class="err" id="e-pin"></p>' +
       '<div class="gal-modal-actions"><button class="btn ghost" type="button" id="pin-cancel">' + esc(t('gal_cancel')) + '</button><button class="btn accent" type="submit">' + esc(t('pub_pin_ok')) + '</button></div></form></div>';
     document.body.appendChild(modal);
-    const close = () => modal.remove();
-    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-    modal.querySelector('#pin-cancel').onclick = close;
-    modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    const close = (cancelled) => { modal.remove(); if (cancelled && onCancel) onCancel(); };
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(true); });
+    modal.querySelector('#pin-cancel').onclick = () => close(true);
+    modal.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(true); });
     const input = modal.querySelector('#pin-input');
     if (input) input.focus();
     modal.querySelector('#f-pin').onsubmit = (e) => {
       e.preventDefault();
       const pin = String(input.value || '').trim();
       if (!/^\d{4}$/.test(pin)) { modal.querySelector('#e-pin').textContent = t('pub_pin_wrong'); return; }
-      close();
+      close(false);
       onOk(pin);
     };
   }
@@ -5301,47 +5373,172 @@
     return d;
   }
 
-  // Download the shown photos one by one as plain JPEGs — no ZIP, so it
-  // works on phones that cannot open ZIP files. Uses the same per-photo
-  // download URL as the corner download button (the server answers with
-  // Content-Disposition: attachment). Sequential with a short pause so
-  // the browser does not block the burst, with live progress on the
-  // button itself.
-  async function downloadShownPhotos(btn) {
-    let files = pubShownFiles();
-    if (!files.length || btn.disabled) return;
-    btn.disabled = true;
-    const label = btn.textContent;
+  // ---- client-side ZIP (one file, one tap) ----
+  // The server ZIP endpoint cannot stream a big gallery: the hosting
+  // plan kills the function after 10 seconds, so a ZIP of dozens of
+  // photos dies mid-stream. The ZIP is built here instead, in the
+  // browser, from the per-photo download URLs (each fetch runs the
+  // server single-photo gate, so PIN / limit / activity logging keep
+  // working). Entries are stored uncompressed (level 0 — JPEGs are
+  // already compressed), fetched in parallel batches of 5, and the zip
+  // bytes stream through a TransformStream: only the current batch and
+  // the finished blob are held, never all photos at once. The finished
+  // blob is saved with ONE anchor click — a single automatic download
+  // is allowed by phone browsers; only many-in-a-row get blocked.
+  const ZIP_FETCH_BATCH = 5;
+  const NOZIP_BATCH = 5;
+  // Split an array into chunks of `size` (last chunk may be smaller).
+  function chunkFiles(arr, size) {
+    const out = [];
+    for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+    return out;
+  }
+  // ZIP entry name: two photos can share a filename, and extracting a
+  // zip with duplicate names drops all but one — suffix repeats.
+  function uniqueZipName(name, seen) {
+    if (!seen.has(name)) { seen.add(name); return name; }
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    let i = 2;
+    while (seen.has(base + ' (' + i + ')' + ext)) i++;
+    const out = base + ' (' + i + ')' + ext;
+    seen.add(out);
+    return out;
+  }
+  // One-file ZIP name for a gallery.
+  function zipFileName(code) {
+    return 'shotak-' + code + '.zip';
+  }
+  // Lazy-load the vendored zip.js (UMD, defines the `zip` global) the
+  // same way face-api.js is loaded — only when a ZIP is requested, so
+  // the library is never downloaded for visitors who only browse.
+  let zipJsPromise = null;
+  function loadZipJs() {
+    if (window.zip) return Promise.resolve(window.zip);
+    if (zipJsPromise) return zipJsPromise;
+    zipJsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = '/vendor/zip.min.js';
+      s.onload = () => {
+        if (window.zip) {
+          try { window.zip.configure({ useWebWorkers: false }); } catch {}
+          resolve(window.zip);
+        } else { zipJsPromise = null; reject(new Error('zip lib failed to load')); }
+      };
+      s.onerror = () => { zipJsPromise = null; reject(new Error('zip lib failed to load')); };
+      document.head.appendChild(s);
+    });
+    return zipJsPromise;
+  }
+  // Save a Blob as one download (one programmatic click).
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  // Build ONE zip Blob from `files`: `fetchOne(file)` returns a Blob
+  // for one photo. `onProgress(done, total)` fires after each entry.
+  // Throws on the first failed fetch or write; the partial stream is
+  // closed so nothing hangs.
+  async function buildZipBlob(zipLib, files, fetchOne, onProgress) {
+    const stream = new TransformStream();
+    const blobPromise = new Response(stream.readable, { headers: { 'Content-Type': 'application/zip' } }).blob();
+    blobPromise.catch(() => {}); // the abort path below may reject it; never unhandled
+    const writer = new zipLib.ZipWriter(stream.writable);
+    const seen = new Set();
+    let done = 0;
     try {
-      await new Promise((resolve) => {
-        withDownloadPin('single', async (pin) => {
-          try {
-            const check = await checkDownload('single', pin);
-            // A download limit caps how many of the shown photos go.
-            if (check.remaining != null && files.length > check.remaining) {
-              files = files.slice(0, check.remaining);
-              if (!files.length) { toast(t('pub_dl_limit')); return; }
-              toast(t('pub_dl_limit'));
-            }
-            for (let i = 0; i < files.length; i++) {
-              btn.textContent = t('pub_nozip_progress', { done: i + 1, total: files.length });
-              const a = document.createElement('a');
-              a.href = files[i].url + '&ref=' + encodeURIComponent(getClientRef()) + (pin ? '&pin=' + encodeURIComponent(pin) : '');
-              a.download = files[i].filename;
-              document.body.appendChild(a);
-              a.click();
-              a.remove();
-              if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
-            }
-            btn.textContent = t('pub_nozip_done', { n: files.length });
-          } catch (err) { toast(err.message); }
-          resolve();
+      for (const batch of chunkFiles(files, ZIP_FETCH_BATCH)) {
+        const blobs = await Promise.all(batch.map((f) => fetchOne(f)));
+        for (let j = 0; j < batch.length; j++) {
+          await writer.add(uniqueZipName(batch[j].filename, seen), new zipLib.BlobReader(blobs[j]), { level: 0 });
+          done++;
+          if (onProgress) onProgress(done, files.length);
+        }
+      }
+      await writer.close();
+    } catch (err) {
+      try { await writer.close(); } catch {}
+      try { await stream.writable.abort(); } catch {}
+      throw err;
+    }
+    return blobPromise;
+  }
+
+  // Download the shown photos one by one as plain JPEGs — no ZIP, so it
+  // works on phones that cannot open ZIP files. Phones block a long run
+  // of automatic downloads, so only 5 go per tap: the button then turns
+  // into "download the rest", and every tap is a fresh gesture the
+  // browser allows. Uses the same per-photo download URL as the corner
+  // download button (the server answers with Content-Disposition:
+  // attachment). Live progress on the button itself. The queue resets
+  // whenever the gallery re-renders (a filter change changes the shown
+  // photos, so a stale queue would download the wrong set).
+  let pubNozipQueue = [];
+  let pubNozipTotal = 0;
+  async function downloadShownPhotos(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    // Canonical label (not the button's current text: after a batch it
+    // shows the "download the rest" text, which would go stale).
+    const origLabel = t('pub_nozip', { n: pubShownFiles().length });
+    let finished = false;
+    try {
+      if (!pubNozipQueue.length) {
+        // Fresh run: PIN once, gate once, then cap by the limit.
+        let files = pubShownFiles();
+        if (!files.length) return;
+        let pin = null;
+        let cancelled = false;
+        await new Promise((resolve) => {
+          withDownloadPin('single', (p) => { pin = p; resolve(); }, () => { cancelled = true; resolve(); });
         });
-      });
+        if (cancelled) return;
+        try {
+          const check = await checkDownload('single', pin);
+          if (!check.ok) { toast(check.message || check.error || t('pub_dl_limit')); return; }
+          if (check.remaining != null && files.length > check.remaining) {
+            files = files.slice(0, check.remaining);
+            if (!files.length) { toast(t('pub_dl_limit')); return; }
+            toast(t('pub_dl_limit'));
+          }
+        } catch (err) { toast(err.message); return; }
+        pubNozipQueue = files.map((f) => ({ file: f, pin }));
+        pubNozipTotal = files.length;
+      }
+      const batch = pubNozipQueue.splice(0, NOZIP_BATCH);
+      for (let i = 0; i < batch.length; i++) {
+        const done = pubNozipTotal - pubNozipQueue.length - batch.length + i + 1;
+        btn.textContent = t('pub_nozip_progress', { done, total: pubNozipTotal });
+        const a = document.createElement('a');
+        a.href = batch[i].file.url + '&ref=' + encodeURIComponent(getClientRef()) + (batch[i].pin ? '&pin=' + encodeURIComponent(batch[i].pin) : '');
+        a.download = batch[i].file.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (i < batch.length - 1) await new Promise((r) => setTimeout(r, 200));
+      }
+      if (pubNozipQueue.length) {
+        btn.textContent = t('pub_nozip_more', { n: pubNozipQueue.length });
+      } else {
+        btn.textContent = t('pub_nozip_done', { n: pubNozipTotal });
+        pubNozipTotal = 0;
+        finished = true;
+      }
     } finally {
-      // Re-enable after a beat so the done state is readable; the next
-      // render restores the original label.
-      setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 2500);
+      // Re-enable right away; the label restores only when the whole
+      // run is done (or aborted) — while photos remain, the button
+      // keeps its "download the rest" label for the next tap.
+      btn.disabled = false;
+      if (finished || !pubNozipQueue.length) {
+        setTimeout(() => { btn.textContent = origLabel; }, 2500);
+      }
     }
   }
 
@@ -5366,8 +5563,14 @@
     });
   }
 
-  // Whole-gallery ZIP: same PIN + limit gate, verified before the
-  // browser navigates to the ZIP link.
+  // Whole-gallery ZIP, built in the browser as ONE file: the server ZIP
+  // endpoint cannot stream a big gallery (the hosting plan kills the
+  // function after 10 seconds), so the shown photos are fetched here in
+  // batches of 5 and stored into a single zip file, saved with one tap.
+  // The PIN + limit gate runs once up front, and every photo fetch runs
+  // the server single-photo gate, so limits and activity logging keep
+  // working. If the zip library itself cannot load, the old server ZIP
+  // link is used instead (fine for small galleries).
   function startZipDownload(btn) {
     if (btn.getAttribute('aria-disabled') === 'true') return;
     const label = btn.textContent;
@@ -5376,22 +5579,49 @@
       btn.removeAttribute('aria-disabled');
       btn.style.pointerEvents = '';
     };
-    withDownloadPin('zip', async (pin) => {
-      if (pin) {
-        try {
-          const check = await checkDownload('zip', pin);
-          if (!check.ok) { toast(check.message || check.error || t('pub_dl_limit')); restoreBtn(); return; }
-        } catch (err) { toast(err.message); restoreBtn(); return; }
-      }
-      btn.textContent = t('pub_zip_preparing');
-      btn.setAttribute('aria-disabled', 'true');
-      btn.style.pointerEvents = 'none';
+    const serverZipUrl = '/api/g/' + pub.code + '/zip?token=' + encodeURIComponent(pub.token) + '&ref=' + encodeURIComponent(getClientRef());
+    const fallbackToServerZip = (pin) => {
+      toast(t('pub_zip_lib_fail'));
       const a = document.createElement('a');
-      a.href = '/api/g/' + pub.code + '/zip?token=' + encodeURIComponent(pub.token) + '&ref=' + encodeURIComponent(getClientRef()) + (pin ? '&pin=' + encodeURIComponent(pin) : '');
+      a.href = serverZipUrl + (pin ? '&pin=' + encodeURIComponent(pin) : '');
       document.body.appendChild(a);
       a.click();
       a.remove();
-    });
+      restoreBtn();
+    };
+    withDownloadPin('zip', async (pin) => {
+      const files = pubShownFiles();
+      if (!files.length) return;
+      try {
+        const check = await checkDownload('zip', pin);
+        if (!check.ok) { toast(check.message || check.error || t('pub_dl_limit')); restoreBtn(); return; }
+        if (check.remaining != null && files.length > check.remaining) { toast(t('pub_dl_limit')); restoreBtn(); return; }
+      } catch (err) { toast(err.message); restoreBtn(); return; }
+      btn.textContent = t('pub_zip_preparing');
+      btn.setAttribute('aria-disabled', 'true');
+      btn.style.pointerEvents = 'none';
+      let zipLib = null;
+      try { zipLib = await loadZipJs(); }
+      catch (err) { fallbackToServerZip(pin); return; }
+      try {
+        const blob = await buildZipBlob(zipLib, files, async (f) => {
+          const res = await fetch(f.url + '&ref=' + encodeURIComponent(getClientRef()) + (pin ? '&pin=' + encodeURIComponent(pin) : ''));
+          if (!res.ok) {
+            let msg = t('pub_zip_fail');
+            try { const d = await res.json(); if (d && d.error) msg = d.error; } catch {}
+            throw new Error(msg);
+          }
+          return res.blob();
+        }, (done, total) => { btn.textContent = t('pub_zip_progress', { done, total }); });
+        triggerBlobDownload(blob, zipFileName(pub.code));
+        btn.textContent = t('pub_zip_done', { n: files.length });
+      } catch (err) {
+        toast(err.message || t('pub_zip_fail'));
+        restoreBtn();
+        return;
+      }
+      setTimeout(restoreBtn, 2500);
+    }, () => { restoreBtn(); });
   }
 
   function pubFilesHtml() {
@@ -5442,6 +5672,10 @@
   function renderPubFiles() {
     const wrap = document.getElementById('pub-files');
     if (!wrap || !pub) return;
+    // A re-render changes the shown photos (filter/fav/pick/face), so
+    // a half-finished no-ZIP queue would download the wrong set.
+    pubNozipQueue = [];
+    pubNozipTotal = 0;
     wrap.innerHTML = pubFilesHtml();
     document.getElementById('fav-filter').onclick = () => { pub.favOnly = !pub.favOnly; pub.pickOnly = false; pub.faceSelected = null; pub.faceColor = null; renderPubFiles(); };
     const zipDl = document.getElementById('zip-dl');
